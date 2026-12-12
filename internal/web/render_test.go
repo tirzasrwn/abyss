@@ -25,7 +25,7 @@ func TestRenderGFMTableTaskAndFootnote(t *testing.T) {
 
 func TestRenderMermaidFenceKeepsSource(t *testing.T) {
 	out := string(renderMarkdown("x.md", []byte(
-		"```mermaid\nflowchart TD\nA-->B\n```\n\n```go\nfmt.Println(\"hi\")\n```\n",
+		"```mermaid\nflowchart TD\nA-->B\nB[\"<x>\"]-->C\n```\n\n```go\nfmt.Println(\"hi\")\n```\n",
 	)))
 
 	if !strings.Contains(out, `<pre class="mermaid">`) {
@@ -33,6 +33,9 @@ func TestRenderMermaidFenceKeepsSource(t *testing.T) {
 	}
 	if !strings.Contains(out, "A--&gt;B") {
 		t.Errorf("mermaid source not escaped inside pre:\n%s", out)
+	}
+	if !strings.Contains(out, "&lt;x&gt;") || strings.Contains(out, `<x>`) {
+		t.Errorf("mermaid < not escaped inside pre:\n%s", out)
 	}
 	if strings.Contains(out, `class="mermaid"><code`) || strings.Contains(out, `<code class="language-mermaid">`) {
 		t.Errorf("mermaid fence must not emit a code child:\n%s", out)
@@ -57,10 +60,22 @@ func TestRenderRewritesRelativeImages(t *testing.T) {
 		"![d](data:image/png;base64,AAA)",
 		"![e](../secret.png)",
 		"![f](#frag)",
+		"![g](shot..png)",
+		"![h](a/..b/x.png)",
 	}, "\n\n"))))
 
 	if !strings.Contains(out, `src="/files/agent/2026/12/shot.png"`) {
 		t.Errorf("relative image not rewritten:\n%s", out)
+	}
+	// Only a real ".." segment escapes; dot-dot inside a filename does not.
+	for _, want := range []string{
+		`src="/files/agent/2026/12/shot..png"`,
+		`src="/files/agent/2026/12/a/..b/x.png"`,
+		`src="../secret.png"`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("image rewrite wrong, want %s:\n%s", want, out)
+		}
 	}
 	for _, want := range []string{
 		`src="/abs.png"`,
@@ -144,5 +159,51 @@ func TestSearchMarksAllTokens(t *testing.T) {
 	}
 	if !strings.Contains(body, "&lt;b&gt;raw&lt;/b&gt;") {
 		t.Errorf("escaped snippet missing:\n%s", body)
+	}
+	if !strings.Contains(body, `/n/agent/2026/12/2026-12-12-cache.md?q=cache&#43;flow`) {
+		t.Errorf("result link missing urlquery q:\n%s", body)
+	}
+}
+
+func TestPreviewImageRel(t *testing.T) {
+	h := newTestServer().Handler()
+
+	rec := postForm(t, h, "/preview", map[string]string{
+		"rel":  "agent/2026/12/x.md",
+		"body": "![shot](shot.png)",
+	})
+	if got := rec.Body.String(); !strings.Contains(got, `src="/files/agent/2026/12/shot.png"`) {
+		t.Errorf("preview ignored valid rel: %q", got)
+	}
+
+	for _, rel := range []string{"../secret.md", "/abs/x.md", "x.txt", ""} {
+		rec := postForm(t, h, "/preview", map[string]string{
+			"rel":  rel,
+			"body": "![shot](shot.png)",
+		})
+		got := rec.Body.String()
+		if !strings.Contains(got, `src="/files/shot.png"`) {
+			t.Errorf("rel %q not ignored, got %q", rel, got)
+		}
+		if strings.Contains(got, "..") {
+			t.Errorf("rel %q escaped /files/: %q", rel, got)
+		}
+	}
+}
+
+func TestHighlightBadToken(t *testing.T) {
+	got := string(highlight("\xff", "some snippet"))
+	if got != "some snippet" {
+		t.Errorf("invalid token changed snippet: %q", got)
+	}
+	if strings.Contains(got, "<mark>") {
+		t.Errorf("invalid token produced marks: %q", got)
+	}
+}
+
+func TestHighlightPrefersLongestToken(t *testing.T) {
+	got := string(highlight("ca cache", "cache"))
+	if got != "<mark>cache</mark>" {
+		t.Errorf("short token won over long one: %q", got)
 	}
 }

@@ -43,6 +43,9 @@ func TestFilesServesImage(t *testing.T) {
 	if got := rec.Header().Get("Cache-Control"); got != "private, max-age=60" {
 		t.Errorf("cache-control %q", got)
 	}
+	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Errorf("x-content-type-options %q, want nosniff", got)
+	}
 	if rec.Body.String() != string(data) {
 		t.Errorf("body mismatch: %q", rec.Body.String())
 	}
@@ -52,6 +55,8 @@ func TestFilesRejectsTraversalAndMarkdown(t *testing.T) {
 	root := t.TempDir()
 	writeRepoFile(t, root, "agent/2026/12/note.md", []byte("# note"))
 	writeRepoFile(t, root, "agent/2026/12/shot.exe", []byte("MZ"))
+	writeRepoFile(t, root, "docs/2026/12/x.png", []byte("png"))
+	writeRepoFile(t, root, "foo.json", []byte("{}"))
 	h := filesServer(t, root)
 
 	for _, target := range []string{
@@ -61,6 +66,8 @@ func TestFilesRejectsTraversalAndMarkdown(t *testing.T) {
 		"/files/agent/2026/12/shot.exe",
 		"/files/agent",
 		"/files/agent/2026/12/missing.png",
+		"/files/docs/2026/12/x.png",
+		"/files/foo.json",
 	} {
 		rec := do(t, h, http.MethodGet, target, "", nil, nil)
 		if rec.Code != http.StatusNotFound {

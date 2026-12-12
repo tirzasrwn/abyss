@@ -106,7 +106,7 @@ func rewriteImages(doc ast.Node, dir string) {
 
 func rewriteImageSrc(dir, src string) string {
 	if src == "" || strings.HasPrefix(src, "#") || strings.HasPrefix(src, "/") ||
-		strings.Contains(src, `\`) || strings.Contains(src, "..") {
+		strings.Contains(src, `\`) || hasDotDotSegment(src) {
 		return src
 	}
 	if u, err := url.Parse(src); err == nil && u.IsAbs() {
@@ -115,18 +115,35 @@ func rewriteImageSrc(dir, src string) string {
 	return path.Join("/files", dir, src)
 }
 
+// hasDotDotSegment reports whether src climbs out of the note directory. Only
+// a real ".." segment counts; "shot..png" and "a/..b/x.png" stay put.
+func hasDotDotSegment(src string) bool {
+	for _, seg := range strings.Split(src, "/") {
+		if seg == ".." {
+			return true
+		}
+	}
+	return false
+}
+
 // highlight escapes a search snippet and wraps every query token in <mark>.
 // The snippet is escaped piecewise, so note text can never become live HTML.
 func highlight(q, snippet string) template.HTML {
 	tokens := strings.Fields(q)
+	escaped := template.HTMLEscapeString(snippet)
 	if len(tokens) == 0 {
-		return template.HTML(template.HTMLEscapeString(snippet))
+		return template.HTML(escaped)
 	}
+	// Longest first so "ca|cache" matches "cache" whole, not its prefix.
+	slices.SortStableFunc(tokens, func(a, b string) int { return len(b) - len(a) })
 	parts := make([]string, len(tokens))
 	for i, tok := range tokens {
 		parts[i] = regexp.QuoteMeta(tok)
 	}
-	re := regexp.MustCompile("(?i)" + strings.Join(parts, "|"))
+	re, err := regexp.Compile("(?i)" + strings.Join(parts, "|"))
+	if err != nil {
+		return template.HTML(escaped)
+	}
 
 	var b strings.Builder
 	last := 0
@@ -422,7 +439,11 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write([]byte(renderMarkdown(r.PostFormValue("rel"), []byte(r.PostFormValue("body")))))
+	rel := r.PostFormValue("rel")
+	if !safeRef(rel) {
+		rel = ""
+	}
+	_, _ = w.Write([]byte(renderMarkdown(rel, []byte(r.PostFormValue("body")))))
 }
 
 func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {

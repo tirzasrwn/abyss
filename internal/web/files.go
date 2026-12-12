@@ -29,6 +29,9 @@ func safeFileRef(rel string) (string, bool) {
 	if rel == "" || strings.HasPrefix(rel, "/") || strings.Contains(rel, `\`) {
 		return "", false
 	}
+	if !strings.HasPrefix(rel, "human/") && !strings.HasPrefix(rel, "agent/") {
+		return "", false
+	}
 	for _, seg := range strings.Split(rel, "/") {
 		if seg == "" || seg == "." || seg == ".." {
 			return "", false
@@ -62,6 +65,7 @@ func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request) {
 
 	h := w.Header()
 	h.Set("Content-Type", ct)
+	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Cache-Control", "private, max-age=60")
 	if ct == "image/svg+xml" {
 		h.Set("Content-Security-Policy", "default-src 'none'")
