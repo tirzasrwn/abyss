@@ -1,5 +1,5 @@
-/* Editor glue: CodeMirror init, toolbar, Ctrl/Cmd-S, dirty guard, preview.
-   Plain script, no build step; served from the embedded assets. */
+/* Editor glue: CodeMirror init, split preview, toolbar, Ctrl/Cmd-S and the
+   dirty guard. Plain script, no build step; served from the embedded assets. */
 (function () {
   "use strict";
 
@@ -7,6 +7,8 @@
   if (!textarea) return;
 
   var form = document.getElementById("note-form") || textarea.form;
+  var sourcePane = document.getElementById("source-pane");
+  var rel = document.body.getAttribute("data-rel") || "";
   var cm = null;
 
   if (window.CodeMirror && textarea.tagName === "TEXTAREA") {
@@ -17,8 +19,37 @@
       lineWrapping: true,
       viewportMargin: Infinity
     });
-    cm.setSize(null, "60vh");
   }
+
+  // CodeMirror owns its own scroller, so it needs a pixel height matching the
+  // source pane; recompute whenever the window (and therefore the pane) moves.
+  function sourceHeight() {
+    if (!sourcePane) return 0;
+    var used = 0;
+    var toolbar = sourcePane.querySelector(".toolbar");
+    if (toolbar) {
+      used = toolbar.offsetHeight + (parseFloat(getComputedStyle(toolbar).marginBottom) || 0);
+    }
+    return Math.max(sourcePane.clientHeight - used, 0);
+  }
+
+  function sizeEditor() {
+    if (!cm) return;
+    var height = sourceHeight();
+    if (height <= 0) return;
+    cm.setSize("100%", height + "px");
+    cm.refresh();
+  }
+
+  var resizeFrame = 0;
+  window.addEventListener("resize", function () {
+    if (resizeFrame) return;
+    resizeFrame = window.requestAnimationFrame(function () {
+      resizeFrame = 0;
+      sizeEditor();
+    });
+  });
+  window.addEventListener("load", sizeEditor);
 
   function value() {
     return cm ? cm.getValue() : textarea.value;
@@ -103,34 +134,55 @@
   });
 
   var preview = document.getElementById("preview");
-  if (!preview) return;
+  if (!preview) {
+    sizeEditor();
+    return;
+  }
 
   var timer = null;
+  var inflight = null;
+
   function renderPreview() {
+    timer = null;
+    if (inflight) inflight.abort();
+    var controller = new AbortController();
+    inflight = controller;
+
+    var params = new URLSearchParams();
+    params.set("body", value());
+    if (rel) params.set("rel", rel);
+
     fetch("/preview", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ body: value() }).toString()
+      body: params.toString(),
+      signal: controller.signal
     }).then(function (response) {
+      if (inflight !== controller) return "";
       return response.ok ? response.text() : "";
     }).then(function (html) {
+      if (!html || inflight !== controller) return;
       preview.innerHTML = html;
+      // enhance() is idempotent per root; drop the marker so a swapped tree
+      // gets mermaid, highlighting and marks again.
+      preview.removeAttribute("data-abyss-enhanced");
       if (window.abyssViewer && window.abyssViewer.enhance) {
-        preview.removeAttribute("data-abyss-enhanced");
         window.abyssViewer.enhance(preview);
       }
-    }).catch(function () {
+    }).catch(function (error) {
+      if (error && error.name === "AbortError") return;
       /* preview is best-effort; a failed round-trip keeps the last render */
     });
   }
 
   function schedulePreview() {
-    clearTimeout(timer);
-    timer = setTimeout(renderPreview, 350);
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(renderPreview, 150);
   }
 
   if (cm) cm.on("change", schedulePreview);
   else textarea.addEventListener("input", schedulePreview);
 
+  sizeEditor();
   schedulePreview();
 })();

@@ -118,12 +118,17 @@ a:hover {
   text-underline-offset: 0.18em;
 }
 
-/* The reading column: 78 mono characters is jr's book-like measure. */
+/* The page uses the whole window; prose keeps no artificial measure. */
 main {
-  max-width: min(78ch, 100%);
+  max-width: none;
   margin: 0 auto;
-  padding: 1.5rem 1.25rem 4rem;
+  padding: 1.5rem 2rem 4rem;
   min-width: 0;
+}
+
+/* Leave room for the fixed TOC rail instead of capping the reading column. */
+@media (min-width: 1200px) {
+  body:has(nav.toc) main { padding-right: 17rem; }
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -575,10 +580,75 @@ nav.toc .toc-title {
   cursor: zoom-out;
 }
 
-/* Editor: CodeMirror keeps its own theme; the textarea and preview use ours. */
-.editor { max-width: min(78ch, 100%); }
-
+/* Editor: CodeMirror keeps its own theme; the textarea and preview use ours.
+ * Source and preview sit 50/50 above 900px and stack below it; each pane owns
+ * its scrolling so the page itself never grows to the length of the note. */
 form#note-form { margin-top: 1rem; }
+
+#editor-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+  margin: 1rem 0;
+  align-items: stretch;
+}
+
+#source-pane,
+#preview-pane {
+  min-width: 0;
+  min-height: 0;
+}
+
+#source-pane {
+  display: flex;
+  flex-direction: column;
+  height: clamp(24rem, calc(100vh - 16rem), 54rem);
+}
+
+#source-pane .toolbar { flex: 0 0 auto; }
+
+#preview-pane {
+  height: clamp(24rem, calc(100vh - 16rem), 54rem);
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid var(--surface1);
+  border-radius: 8px;
+  background: var(--base);
+  overflow-y: auto;
+}
+
+#preview-pane #preview {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+#source-pane .CodeMirror,
+#source-pane #body {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  border: 1px solid var(--surface1);
+  border-radius: 8px;
+  overflow-y: auto;
+}
+
+#source-pane .CodeMirror { height: auto; }
+
+@media (min-width: 900px) {
+  #editor-split { grid-template-columns: 1fr 1fr; }
+}
+
+/* Save/cancel bar stays reachable while either pane scrolls. */
+.actions.sticky-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 60;
+  margin: 0;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--surface0);
+  background: color-mix(in srgb, var(--base) 92%, transparent);
+  backdrop-filter: blur(6px);
+}
 
 .toolbar {
   display: flex;

@@ -47,7 +47,7 @@ func TestStyleHasViewerTokens(t *testing.T) {
 		"fira-code-700.woff2",
 		"font: 16px/1.6",
 		"text-align: justify",
-		"min(78ch, 100%)",
+		"max-width: none",
 		"max-height: 80vh",
 		"prefers-color-scheme: light",
 		"prefers-color-scheme: dark",
