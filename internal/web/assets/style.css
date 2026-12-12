@@ -941,7 +941,7 @@ body.editor-page #note-form {
 body.editor-page #editor-split { flex: 1; min-height: 0; }
 body.editor-page #source-pane,
 body.editor-page #preview-pane { height: auto; min-height: 0; display: flex; flex-direction: column; }
-body.editor-page #preview-pane { overflow: auto; }
+body.editor-page #preview-pane { overflow: hidden; }
 body.editor-page #source-pane .CodeMirror { height: 100%; }
 
 .theme-toggle {
@@ -1043,7 +1043,7 @@ body.editor-page { height: 100dvh; }
 /* Toolbar becomes a slim vertical rail on the left of the source pane. */
 #source-pane {
   display: grid;
-  grid-template-columns: 3.2rem minmax(0, 1fr);
+  grid-template-columns: 2.2rem minmax(0, 1fr);
   grid-template-areas: "tools editor";
   gap: 0.35rem;
 }
@@ -1056,15 +1056,30 @@ body.editor-page { height: 100dvh; }
 }
 #source-pane .toolbar button {
   width: 100%;
-  white-space: nowrap;
-  font-size: 0.8rem;
+  padding: 0.15rem 0;
+  line-height: 1.4;
   text-align: center;
+  font-size: 0.85rem;
 }
 #source-pane .CodeMirror,
 #source-pane #body { grid-area: editor; min-width: 0; }
 body.editor-page #source-pane {
   display: grid;
-  grid-template-columns: 3.2rem minmax(0, 1fr);
+  grid-template-columns: 2.2rem minmax(0, 1fr);
   grid-template-areas: "tools editor";
   flex-direction: row;
 }
+
+/* Save/cancel live in the header on editor pages. */
+.save-note {
+  padding: 0.2rem 0.7rem;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface1);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.cancel-note { color: var(--subtext0); font-size: 0.85rem; }
+.cancel-note:hover { color: var(--text); }

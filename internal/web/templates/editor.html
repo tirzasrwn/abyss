@@ -7,17 +7,15 @@
     <input id="tags" name="tags" class="editor-tags" list="known-tags" value="{{.TagsText}}" aria-label="tags" placeholder="tags: a, b">
     <datalist id="known-tags">{{range .Tags}}<option value="{{.}}">{{end}}</datalist>
     <span class="editor-spacer"></span>
-    <button type="submit">save</button>
-    <a href="/n/{{.Rel}}">cancel</a>
   </div>
   <div id="editor-split">
     <section id="source-pane" aria-label="markdown source">
       <div class="toolbar" role="toolbar" aria-label="formatting">
         <button type="button" data-wrap="heading" title="heading">H</button>
         <button type="button" data-wrap="bold" title="bold"><b>B</b></button>
-        <button type="button" data-wrap="code" title="code"><code>&lt;/&gt;</code></button>
-        <button type="button" data-wrap="link" title="link">link</button>
-        <button type="button" data-wrap="list" title="list">• list</button>
+        <button type="button" data-wrap="code" title="code">&lt;/&gt;</button>
+        <button type="button" data-wrap="link" title="link">↗</button>
+        <button type="button" data-wrap="list" title="list">•</button>
       </div>
       <textarea id="body" name="body" rows="24">{{.BodyText}}</textarea>
     </section>

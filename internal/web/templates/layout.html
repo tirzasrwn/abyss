@@ -51,6 +51,10 @@
     </form>
   </div>
   {{end}}
+  {{if .Editor}}
+  <button type="submit" form="note-form" class="save-note">save</button>
+  <a class="cancel-note" href="/n/{{.Rel}}">cancel</a>
+  {{end}}
   <a class="new-note" href="/new">new note</a>
 </header>
 <main>

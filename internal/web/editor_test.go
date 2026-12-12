@@ -65,8 +65,8 @@ func TestEditorStyleSplitContract(t *testing.T) {
 		}
 	}
 
-	if block := cssBlock(css, "body.editor-page #preview-pane"); !strings.Contains(block, "overflow: auto") {
-		t.Errorf("#preview-pane must scroll locally, block:\n%s", block)
+	if block := cssBlock(css, "body.editor-page #preview-pane"); !strings.Contains(block, "overflow: hidden") {
+		t.Errorf("#preview-pane is driven by the source scroll, block:\n%s", block)
 	}
 	if !strings.Contains(css, "#source-pane #body") || !strings.Contains(css, "overflow-y: auto") {
 		t.Error("#source-pane must scroll locally")

@@ -142,6 +142,19 @@
   var timer = null;
   var inflight = null;
 
+  // One scrollbar: the source drives the preview.
+  var previewPane = document.getElementById("preview-pane");
+  var srcScroller = cm ? cm.getScrollerElement() : textarea;
+  function syncFromSource() {
+    if (!previewPane) return;
+    var max = previewPane.scrollHeight - previewPane.clientHeight;
+    if (max <= 0) return;
+    var srcMax = srcScroller.scrollHeight - srcScroller.clientHeight;
+    if (srcMax <= 0) return;
+    previewPane.scrollTop = Math.round((srcScroller.scrollTop / srcMax) * max);
+  }
+  srcScroller.addEventListener("scroll", syncFromSource);
+
   function renderPreview() {
     timer = null;
     if (inflight) inflight.abort();
