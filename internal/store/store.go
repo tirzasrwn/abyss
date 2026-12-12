@@ -2,6 +2,8 @@ package store
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"time"
 
 	"abyss/internal/gitx"
@@ -76,8 +78,40 @@ func (s *Store) Update(w WriteOpts, ref string, body []byte) (Note, error) {
 
 func (s *Store) Delete(w WriteOpts, ref string) error { return ErrNotAllowed }
 
-func (s *Store) ReadActor(a Actor, ref string) (Note, error) { return Note{}, ErrNotAllowed }
+func (s *Store) ReadActor(a Actor, ref string) (Note, error) {
+	rel, err := Resolve(s.repo, ref)
+	if err != nil {
+		return Note{}, err
+	}
+	data, err := os.ReadFile(filepath.Join(s.repo, filepath.FromSlash(rel)))
+	if err != nil {
+		return Note{}, err
+	}
+	return Parse(rel, data)
+}
 
-func (s *Store) List(f Filter) ([]Note, error) { return nil, nil }
+func (s *Store) List(f Filter) ([]Note, error) {
+	notes, err := ListNotes(s.repo)
+	if err != nil {
+		return nil, err
+	}
+	out := notes[:0]
+	for _, n := range notes {
+		if f.Project != "" && n.Project != f.Project {
+			continue
+		}
+		if f.Author != "" && n.Author != f.Author {
+			continue
+		}
+		out = append(out, n)
+	}
+	return out, nil
+}
 
-func (s *Store) Projects() ([]ProjectCount, error) { return nil, nil }
+func (s *Store) Projects() ([]ProjectCount, error) {
+	notes, err := ListNotes(s.repo)
+	if err != nil {
+		return nil, err
+	}
+	return CountProjects(notes), nil
+}
