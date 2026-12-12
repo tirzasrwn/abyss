@@ -4,7 +4,7 @@
 <nav id="toc" class="toc" aria-label="table of contents" hidden style="display:none"></nav>
 <article class="note">
   <header>
-    {{if ne (printf "%.3s" .Body) "<h1"}}<h1>{{.Note.Title}}</h1>{{end}}
+    {{if not .HasH1}}<h1>{{.Note.Title}}</h1>{{end}}
     <p class="meta">
       project <span class="project-name">{{.Note.Project}}</span>
       · {{.Note.Author}}
