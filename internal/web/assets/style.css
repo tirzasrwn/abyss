@@ -787,7 +787,8 @@ form#note-form { margin-top: 1rem; }
   overflow-y: auto;
 }
 
-#source-pane .CodeMirror { height: auto; }
+/* CodeMirror draws its own scrollbar; the wrapper must not add a second one. */
+#source-pane .CodeMirror { height: auto; overflow: hidden; }
 
 @media (min-width: 900px) {
   #editor-split { grid-template-columns: 1fr 1fr; }
@@ -941,7 +942,7 @@ body.editor-page #note-form {
 body.editor-page #editor-split { flex: 1; min-height: 0; }
 body.editor-page #source-pane,
 body.editor-page #preview-pane { height: auto; min-height: 0; display: flex; flex-direction: column; }
-body.editor-page #preview-pane { overflow: hidden; }
+body.editor-page #preview-pane { overflow: auto; }
 body.editor-page #source-pane .CodeMirror { height: 100%; }
 
 .theme-toggle {
