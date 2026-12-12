@@ -1,0 +1,535 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"abyss/internal/config"
+	"abyss/internal/gitx"
+	"abyss/internal/search"
+	"abyss/internal/store"
+	"abyss/internal/web"
+)
+
+func cmdInit(args []string, stdout, stderr io.Writer) int {
+	p, err := parseArgs(args, []string{"remote", "username", "email", "clone"}, nil)
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	if len(p.pos) != 0 {
+		return usage(stderr, "init takes no positional arguments")
+	}
+	remote, username, email := p.values["remote"], p.values["username"], p.values["email"]
+	if remote == "" || username == "" || email == "" {
+		return usage(stderr, "init requires --remote, --username and --email")
+	}
+
+	cfg, err := config.Load()
+	if err != nil {
+		cfg = config.Config{}
+	}
+	if cfg.Addr == "" {
+		cfg.Addr = "127.0.0.1:7777"
+	}
+	if cfg.Clone == "" {
+		home, _ := os.UserHomeDir()
+		cfg.Clone = filepath.Join(home, ".local", "share", "abyss")
+	}
+	if v := p.values["clone"]; v != "" {
+		cfg.Clone = v
+	}
+	cfg.Remote, cfg.Username, cfg.Email = remote, username, email
+
+	key, err := initKey(stdin)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if key == "" {
+		return fail(stderr, errors.New("init: API key required on stdin or in ABYSS_API_KEY"))
+	}
+	cfg.APIKey = key
+
+	// Save before any network call so askpass can read the key from the file.
+	if err := config.Save(config.Path(), cfg); err != nil {
+		return fail(stderr, err)
+	}
+
+	id := gitx.Ident{Name: username, Email: email}
+	env := cfg.GitEnv()
+	hasRefs, err := remoteHasRefs(remote, env)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if hasRefs {
+		if err := gitx.Clone(cfg.Clone, remote, id, env); err != nil {
+			return fail(stderr, err)
+		}
+		return 0
+	}
+
+	if err := gitx.Init(cfg.Clone, remote, id, env); err != nil {
+		return fail(stderr, err)
+	}
+	repo, err := gitx.Open(cfg.Clone)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	repo.Ident = id
+	marker := filepath.Join(cfg.Clone, ".gitignore")
+	if _, statErr := os.Stat(marker); errors.Is(statErr, os.ErrNotExist) {
+		if err := os.WriteFile(marker, []byte("# abyss\n"), 0o644); err != nil {
+			return fail(stderr, err)
+		}
+		if err := repo.Commit([]string{".gitignore"}, "abyss: init"); err != nil {
+			return fail(stderr, err)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	if err := repo.Sync(ctx, env); err != nil {
+		return fail(stderr, err)
+	}
+	return 0
+}
+
+func initKey(in io.Reader) (string, error) {
+	if !isTerminal(in) {
+		if in == nil {
+			in = strings.NewReader("")
+		}
+		b, err := io.ReadAll(in)
+		if err != nil {
+			return "", err
+		}
+		if k := strings.TrimSpace(string(b)); k != "" {
+			return k, nil
+		}
+	}
+	return strings.TrimSpace(os.Getenv("ABYSS_API_KEY")), nil
+}
+
+func remoteHasRefs(remote string, env []string) (bool, error) {
+	cmd := exec.Command("git", "ls-remote", remote)
+	cmd.Env = append(os.Environ(), env...)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return false, fmt.Errorf("init: cannot reach remote: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return strings.TrimSpace(string(out)) != "", nil
+}
+
+func cmdNew(args []string, stdout, stderr io.Writer) int {
+	p, err := parseArgs(args, []string{"project", "title", "author", "file"}, []string{"allow-human-write"})
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	if len(p.pos) != 0 {
+		return usage(stderr, "new takes no positional arguments")
+	}
+	if strings.TrimSpace(p.values["project"]) == "" {
+		return usage(stderr, "new requires --project")
+	}
+	actor, err := actorFlag(p)
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	allow := p.bools["allow-human-write"]
+	if err := requireHumanFlag(actor, allow); err != nil {
+		return fail(stderr, err)
+	}
+	e, err := openEnv()
+	if err != nil {
+		return fail(stderr, err)
+	}
+	body, err := readBody(p.values["file"], stdin)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	n, err := e.st.Create(store.CreateOpts{
+		Project:    p.values["project"],
+		Title:      p.values["title"],
+		Body:       body,
+		Actor:      actor,
+		AllowHuman: allow,
+	})
+	if err != nil {
+		return fail(stderr, err)
+	}
+	fmt.Fprintln(stdout, n.Rel)
+	return 0
+}
+
+func cmdRead(args []string, stdout, stderr io.Writer) int {
+	p, err := parseArgs(args, nil, nil)
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	if len(p.pos) != 1 {
+		return usage(stderr, "read needs exactly one ref")
+	}
+	e, err := openEnv()
+	if err != nil {
+		return fail(stderr, err)
+	}
+	rel, err := store.Resolve(e.repo.Dir, p.pos[0])
+	if err != nil {
+		return fail(stderr, err)
+	}
+	data, err := os.ReadFile(filepath.Join(e.repo.Dir, filepath.FromSlash(rel)))
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if _, err := stdout.Write(data); err != nil {
+		return fail(stderr, err)
+	}
+	return 0
+}
+
+func cmdEdit(args []string, in io.Reader, stdout, stderr io.Writer) int {
+	p, err := parseArgs(args, []string{"author", "file"}, []string{"allow-human-write", "force"})
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	if len(p.pos) != 1 {
+		return usage(stderr, "edit needs exactly one ref")
+	}
+	actor, err := actorFlag(p)
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	allow := p.bools["allow-human-write"]
+	if err := requireHumanFlag(actor, allow); err != nil {
+		return fail(stderr, err)
+	}
+	if p.values["file"] == "" && isTerminal(in) {
+		return fail(stderr, errors.New("edit needs a body: pass --file PATH or pipe stdin"))
+	}
+	e, err := openEnv()
+	if err != nil {
+		return fail(stderr, err)
+	}
+	ref := p.pos[0]
+	cur, err := e.st.ReadActor(actor, ref)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	body, err := readBody(p.values["file"], in)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if _, err := e.st.Update(store.WriteOpts{
+		Actor:      actor,
+		AllowHuman: allow,
+		IfUpdated:  cur.Updated,
+		Force:      p.bools["force"],
+	}, ref, body); err != nil {
+		return fail(stderr, err)
+	}
+	return 0
+}
+
+func cmdRm(args []string, stdout, stderr io.Writer) int {
+	p, err := parseArgs(args, []string{"author"}, []string{"allow-human-write"})
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	if len(p.pos) != 1 {
+		return usage(stderr, "rm needs exactly one ref")
+	}
+	actor, err := actorFlag(p)
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	allow := p.bools["allow-human-write"]
+	if err := requireHumanFlag(actor, allow); err != nil {
+		return fail(stderr, err)
+	}
+	e, err := openEnv()
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if err := e.st.Delete(store.WriteOpts{Actor: actor, AllowHuman: allow}, p.pos[0]); err != nil {
+		return fail(stderr, err)
+	}
+	return 0
+}
+
+func cmdLs(args []string, stdout, stderr io.Writer) int {
+	p, err := parseArgs(args, []string{"project", "author"}, []string{"json"})
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	if len(p.pos) != 0 {
+		return usage(stderr, "ls takes no positional arguments")
+	}
+	filter := store.Filter{Project: canonicalOrRaw(p.values["project"])}
+	if p.values["author"] != "" {
+		actor, err := actorFlag(p)
+		if err != nil {
+			return usage(stderr, err.Error())
+		}
+		filter.Author = actor
+	}
+	e, err := openEnv()
+	if err != nil {
+		return fail(stderr, err)
+	}
+	notes, err := e.st.List(filter)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if p.bools["json"] {
+		out := make([]noteOut, 0, len(notes))
+		for _, n := range notes {
+			out = append(out, noteToOut(n))
+		}
+		if err := writeJSON(stdout, out); err != nil {
+			return fail(stderr, err)
+		}
+		return 0
+	}
+	for _, n := range notes {
+		fmt.Fprintf(stdout, "%s\t%s\t%s\n", n.Rel, oneLine(n.Project), oneLine(n.Title))
+	}
+	return 0
+}
+
+func cmdProjects(args []string, stdout, stderr io.Writer) int {
+	p, err := parseArgs(args, nil, []string{"json"})
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	if len(p.pos) != 0 {
+		return usage(stderr, "projects takes no positional arguments")
+	}
+	e, err := openEnv()
+	if err != nil {
+		return fail(stderr, err)
+	}
+	projects, err := e.st.Projects()
+	if err != nil {
+		return fail(stderr, err)
+	}
+	out := make([]projectOut, 0, len(projects))
+	for _, pc := range projects {
+		name := pc.Project
+		if name == "" {
+			name = "(none)"
+		}
+		out = append(out, projectOut{Project: name, Count: pc.Count})
+	}
+	if p.bools["json"] {
+		if err := writeJSON(stdout, out); err != nil {
+			return fail(stderr, err)
+		}
+		return 0
+	}
+	for _, pc := range out {
+		fmt.Fprintf(stdout, "%s\t%d\n", pc.Project, pc.Count)
+	}
+	return 0
+}
+
+func cmdSearch(args []string, stdout, stderr io.Writer) int {
+	p, err := parseArgs(args, []string{"project", "limit"}, []string{"json"})
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	if len(p.pos) == 0 {
+		return usage(stderr, "search needs a query")
+	}
+	limit := 0
+	if v := p.values["limit"]; v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			return usage(stderr, "search: --limit must be a non-negative integer")
+		}
+		limit = n
+	}
+	e, err := openEnv()
+	if err != nil {
+		return fail(stderr, err)
+	}
+	notes, err := e.st.List(store.Filter{Project: canonicalOrRaw(p.values["project"])})
+	if err != nil {
+		return fail(stderr, err)
+	}
+	hits := search.Query(notes, strings.Join(p.pos, " "), limit)
+	if p.bools["json"] {
+		out := make([]hitOut, 0, len(hits))
+		for _, h := range hits {
+			out = append(out, hitToOut(h))
+		}
+		if err := writeJSON(stdout, out); err != nil {
+			return fail(stderr, err)
+		}
+		return 0
+	}
+	for _, h := range hits {
+		fmt.Fprintf(stdout, "%s\t%d\t%s\n", h.Note.Rel, h.Score, oneLine(h.Snippet))
+	}
+	return 0
+}
+
+func cmdContext(args []string, stdout, stderr io.Writer) int {
+	p, err := parseArgs(args, []string{"limit"}, nil)
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	if len(p.pos) != 1 {
+		return usage(stderr, "context needs exactly one project")
+	}
+	limit := 0
+	if v := p.values["limit"]; v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			return usage(stderr, "context: --limit must be a non-negative integer")
+		}
+		limit = n
+	}
+	project, err := store.CanonicalProject(p.pos[0])
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	e, err := openEnv()
+	if err != nil {
+		return fail(stderr, err)
+	}
+	notes, err := e.st.List(store.Filter{})
+	if err != nil {
+		return fail(stderr, err)
+	}
+	for i, n := range search.Context(notes, project, limit) {
+		if i > 0 {
+			fmt.Fprintln(stdout)
+		}
+		fmt.Fprintf(stdout, "## %s\n\n", n.Rel)
+		if _, err := stdout.Write(n.Body); err != nil {
+			return fail(stderr, err)
+		}
+		if len(n.Body) == 0 || n.Body[len(n.Body)-1] != '\n' {
+			fmt.Fprintln(stdout)
+		}
+	}
+	return 0
+}
+
+func cmdSync(args []string, stdout, stderr io.Writer) int {
+	p, err := parseArgs(args, nil, []string{"json"})
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	if len(p.pos) != 0 {
+		return usage(stderr, "sync takes no positional arguments")
+	}
+	e, err := openEnv()
+	if err != nil {
+		return fail(stderr, err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	if err := e.repo.Sync(ctx, e.cfg.GitEnv()); err != nil {
+		var conflict *gitx.ConflictError
+		if errors.As(err, &conflict) {
+			if len(conflict.Files) > 0 {
+				fmt.Fprintf(stderr, "abyss: sync conflict: %s\n", strings.Join(conflict.Files, ", "))
+			} else {
+				fmt.Fprintf(stderr, "abyss: sync conflict: %v\n", err)
+			}
+			return 1
+		}
+		return fail(stderr, err)
+	}
+	if p.bools["json"] {
+		if err := writeJSON(stdout, map[string]bool{"synced": true}); err != nil {
+			return fail(stderr, err)
+		}
+	}
+	return 0
+}
+
+func cmdServe(args []string, stdout, stderr io.Writer) int {
+	p, err := parseArgs(args, []string{"addr"}, nil)
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	if len(p.pos) != 0 {
+		return usage(stderr, "serve takes no positional arguments")
+	}
+	e, err := openEnv()
+	if err != nil {
+		return fail(stderr, err)
+	}
+	cfg := e.cfg
+	if addr := p.values["addr"]; addr != "" {
+		cfg.Addr = addr
+	}
+	syncFn := func(ctx context.Context) error { return e.repo.Sync(ctx, cfg.GitEnv()) }
+	if err := web.New(cfg, e.st, e.repo, syncFn).Run(context.Background()); err != nil {
+		return fail(stderr, err)
+	}
+	return 0
+}
+
+func cmdSkill(args []string, stdout, stderr io.Writer) int {
+	p, err := parseArgs(args, []string{"install"}, nil)
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	if len(p.pos) != 0 {
+		return usage(stderr, "skill takes no positional arguments")
+	}
+	path := p.values["install"]
+	if path == "" {
+		if _, err := io.WriteString(stdout, SkillDoc()); err != nil {
+			return fail(stderr, err)
+		}
+		return 0
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return fail(stderr, err)
+	}
+	if err := os.WriteFile(path, []byte(SkillDoc()), 0o644); err != nil {
+		return fail(stderr, err)
+	}
+	return 0
+}
+
+func cmdAskpass(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		return 1
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		fmt.Fprintf(stderr, "abyss: %v\n", err)
+		return 1
+	}
+	prompt := strings.ToLower(args[0])
+	switch {
+	case strings.Contains(prompt, "username"):
+		fmt.Fprintln(stdout, cfg.Username)
+	case strings.Contains(prompt, "password"):
+		fmt.Fprintln(stdout, cfg.APIKey)
+	default:
+		return 1
+	}
+	return 0
+}
+
+func canonicalOrRaw(project string) string {
+	if project == "" {
+		return ""
+	}
+	if canonical, err := store.CanonicalProject(project); err == nil {
+		return canonical
+	}
+	return project
+}
