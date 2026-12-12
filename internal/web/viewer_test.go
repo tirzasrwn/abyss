@@ -169,6 +169,7 @@ func TestViewerJSPinsContract(t *testing.T) {
 		"startOnLoad: false",
 		"securityLevel: \"strict\"",
 		"suppressErrorRendering: true",
+		"dropMermaidArtifacts",
 		"theme: \"base\"",
 		"getComputedStyle",
 		"prefers-color-scheme",

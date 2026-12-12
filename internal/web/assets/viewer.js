@@ -205,8 +205,18 @@
     });
   }
 
-  function mermaidFailed(block, err) {
+  // mermaid v10 appends its own big "Syntax error" diagram to the body; the
+  // inline line below is the only error the reader should see.
+  function dropMermaidArtifacts(id) {
+    ["d" + id, id].forEach(function (nodeId) {
+      var node = document.getElementById(nodeId);
+      if (node && !node.closest(".note-body pre.mermaid")) node.remove();
+    });
+  }
+
+  function mermaidFailed(block, err, id) {
     block.setAttribute("data-mermaid-state", "error");
+    dropMermaidArtifacts(id);
     var line = document.createElement("span");
     line.className = "mermaid-error";
     line.textContent = "diagram error: " + ((err && err.message) || String(err));
@@ -223,7 +233,7 @@
     try {
       result = window.mermaid.render(id, source);
     } catch (err) {
-      mermaidFailed(block, err);
+      mermaidFailed(block, err, id);
       return;
     }
     Promise.resolve(result).then(function (out) {
@@ -234,7 +244,7 @@
       block.classList.add("mermaid-rendered");
       block.setAttribute("aria-label", "diagram");
     }).catch(function (err) {
-      mermaidFailed(block, err);
+      mermaidFailed(block, err, id);
     });
   }
 
