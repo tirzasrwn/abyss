@@ -12,7 +12,7 @@ import (
 	"abyss/internal/store"
 )
 
-const usageLine = "usage: abyss <init|new|read|edit|rm|ls|projects|search|context|sync|serve|skill|askpass>"
+const usageLine = "usage: abyss <init|new|read|edit|rm|ls|tags|search|context|migrate-tags|sync|serve|skill|askpass>"
 
 // stdin is swappable in tests so --file - and TTY detection can be exercised
 // without a terminal. A nil reader means "a TTY with nothing to read".
@@ -67,11 +67,16 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	case "ls":
 		return cmdLs(rest, stdout, stderr)
 	case "projects", "tags":
+		if cmd == "projects" {
+			fmt.Fprintln(stderr, "abyss: projects is deprecated, use tags")
+		}
 		return cmdTags(rest, stdout, stderr)
 	case "search":
 		return cmdSearch(rest, stdout, stderr)
 	case "context":
 		return cmdContext(rest, stdout, stderr)
+	case "migrate-tags":
+		return cmdMigrateTags(rest, stdout, stderr)
 	case "sync":
 		return cmdSync(rest, stdout, stderr)
 	case "serve":
@@ -98,10 +103,19 @@ func fail(w io.Writer, err error) int {
 	return 1
 }
 
+// warnProject reports the deprecated single-project flag while the CLI keeps
+// accepting it as one tag.
+func warnProject(p *parsed, stderr io.Writer) {
+	if strings.TrimSpace(p.values["project"]) != "" {
+		fmt.Fprintln(stderr, "abyss: --project is deprecated, use --tag")
+	}
+}
+
 // parsed is the result of a flag surface that accepts flags anywhere relative
 // to positional arguments, unlike the stdlib flag package.
 type parsed struct {
 	values map[string]string
+	lists  map[string][]string
 	bools  map[string]bool
 	pos    []string
 }
@@ -115,7 +129,7 @@ func parseArgs(args, valueFlags, boolFlags []string) (*parsed, error) {
 	for _, f := range boolFlags {
 		switches[f] = true
 	}
-	p := &parsed{values: map[string]string{}, bools: map[string]bool{}}
+	p := &parsed{values: map[string]string{}, lists: map[string][]string{}, bools: map[string]bool{}}
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		if arg == "--" {
@@ -142,6 +156,7 @@ func parseArgs(args, valueFlags, boolFlags []string) (*parsed, error) {
 				val = args[i]
 			}
 			p.values[name] = val
+			p.lists[name] = append(p.lists[name], val)
 		default:
 			return nil, fmt.Errorf("unknown flag %q", arg)
 		}

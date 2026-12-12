@@ -24,12 +24,21 @@ type tagOut struct {
 	Count int    `json:"count"`
 }
 
-type hitOut struct {
-	Rel     string   `json:"rel"`
-	Score   int      `json:"score"`
-	Snippet string   `json:"snippet"`
-	Tags    []string `json:"tags"`
-	Title   string   `json:"title"`
+type searchOut struct {
+	Query string          `json:"query"`
+	Notes []searchNoteOut `json:"notes"`
+}
+
+type searchNoteOut struct {
+	Rel     string     `json:"rel"`
+	Title   string     `json:"title"`
+	Tags    []string   `json:"tags"`
+	Matches []matchOut `json:"matches"`
+}
+
+type matchOut struct {
+	Line    int    `json:"line"`
+	Snippet string `json:"snippet"`
 }
 
 type contextOut struct {
@@ -52,14 +61,25 @@ func noteToOut(n store.Note) noteOut {
 	}
 }
 
-func hitToOut(h search.Hit) hitOut {
-	return hitOut{
-		Rel:     h.Note.Rel,
-		Score:   h.Score,
-		Snippet: h.Snippet,
-		Tags:    h.Note.Tags,
-		Title:   h.Note.Title,
+func searchToOut(query string, hits []search.Hit, perLine map[string][]search.Match) searchOut {
+	out := searchOut{Query: query, Notes: make([]searchNoteOut, 0, len(hits))}
+	for _, h := range hits {
+		tags := h.Note.Tags
+		if tags == nil {
+			tags = []string{}
+		}
+		matches := make([]matchOut, 0, len(perLine[h.Note.Rel]))
+		for _, m := range perLine[h.Note.Rel] {
+			matches = append(matches, matchOut{Line: m.Line, Snippet: m.Snippet})
+		}
+		out.Notes = append(out.Notes, searchNoteOut{
+			Rel:     h.Note.Rel,
+			Title:   h.Note.Title,
+			Tags:    tags,
+			Matches: matches,
+		})
 	}
+	return out
 }
 
 func contextToOut(n store.Note) contextOut {

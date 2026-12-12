@@ -19,6 +19,11 @@ import (
 	"abyss/internal/web"
 )
 
+const (
+	searchMatchesPerNote = 10
+	searchMaxNotes       = 100
+)
+
 func cmdInit(args []string, stdout, stderr io.Writer) int {
 	p, err := parseArgs(args, []string{"remote", "username", "email", "clone"}, nil)
 	if err != nil {
@@ -141,16 +146,18 @@ func remoteHasRefs(parent context.Context, remote string, env []string) (bool, e
 }
 
 func cmdNew(args []string, stdout, stderr io.Writer) int {
-	p, err := parseArgs(args, []string{"project", "title", "author", "file"}, []string{"allow-human-write"})
+	p, err := parseArgs(args, []string{"tag", "tags", "project", "title", "author", "file"}, []string{"allow-human-write"})
 	if err != nil {
 		return usage(stderr, err.Error())
 	}
 	if len(p.pos) != 0 {
 		return usage(stderr, "new takes no positional arguments")
 	}
-	if strings.TrimSpace(p.values["project"]) == "" {
-		return usage(stderr, "new requires --project")
+	tags := tagsFromFlags(p)
+	if len(tags) == 0 {
+		return usage(stderr, "new requires at least one --tag")
 	}
+	warnProject(p, stderr)
 	actor, err := actorFlag(p)
 	if err != nil {
 		return usage(stderr, err.Error())
@@ -168,7 +175,7 @@ func cmdNew(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	n, err := e.st.Create(store.CreateOpts{
-		Tags:       tagsFromFlags(p),
+		Tags:       tags,
 		Title:      p.values["title"],
 		Body:       body,
 		Actor:      actor,
@@ -208,13 +215,14 @@ func cmdRead(args []string, stdout, stderr io.Writer) int {
 }
 
 func cmdEdit(args []string, in io.Reader, stdout, stderr io.Writer) int {
-	p, err := parseArgs(args, []string{"author", "file", "if-updated"}, []string{"allow-human-write", "force"})
+	p, err := parseArgs(args, []string{"tag", "tags", "project", "author", "file", "if-updated"}, []string{"allow-human-write", "force"})
 	if err != nil {
 		return usage(stderr, err.Error())
 	}
 	if len(p.pos) != 1 {
 		return usage(stderr, "edit needs exactly one ref")
 	}
+	warnProject(p, stderr)
 	var loaded time.Time
 	if v := p.values["if-updated"]; v != "" {
 		loaded, err = time.Parse(time.RFC3339, v)
@@ -250,11 +258,16 @@ func cmdEdit(args []string, in io.Reader, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
+	var tags []string
+	if t := tagsFromFlags(p); len(t) > 0 {
+		tags = t
+	}
 	if _, err := e.st.Update(store.WriteOpts{
 		Actor:      actor,
 		AllowHuman: allow,
 		IfUpdated:  ifUpdated,
 		Force:      p.bools["force"],
+		Tags:       tags,
 	}, ref, body); err != nil {
 		return fail(stderr, err)
 	}
@@ -295,6 +308,7 @@ func cmdLs(args []string, stdout, stderr io.Writer) int {
 	if len(p.pos) != 0 {
 		return usage(stderr, "ls takes no positional arguments")
 	}
+	warnProject(p, stderr)
 	filter := store.Filter{Tag: canonicalOrRaw(firstNonEmpty(p.values["tag"], p.values["project"]))}
 	if p.values["author"] != "" {
 		actor, err := actorFlag(p)
@@ -363,6 +377,36 @@ func cmdTags(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+func cmdMigrateTags(args []string, stdout, stderr io.Writer) int {
+	p, err := parseArgs(args, nil, []string{"dry-run"})
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	if len(p.pos) != 0 {
+		return usage(stderr, "migrate-tags takes no positional arguments")
+	}
+	e, err := openEnv()
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if clean, files, err := e.repo.Clean(); err != nil {
+		return fail(stderr, err)
+	} else if !clean {
+		return fail(stderr, fmt.Errorf("%w: %s", gitx.ErrDirty, strings.Join(files, ", ")))
+	}
+	rep, err := store.MigrateTags(e.repo.Dir, e.repo, p.bools["dry-run"])
+	if err != nil {
+		return fail(stderr, err)
+	}
+	fmt.Fprintf(stdout, "changed %d, untagged %d\n", len(rep.Changed), len(rep.Untagged))
+	if rep.DryRun {
+		for _, rel := range rep.Changed {
+			fmt.Fprintln(stdout, rel)
+		}
+	}
+	return 0
+}
+
 func cmdSearch(args []string, stdout, stderr io.Writer) int {
 	p, err := parseArgs(args, []string{"tag", "project", "limit"}, []string{"json"})
 	if err != nil {
@@ -371,6 +415,7 @@ func cmdSearch(args []string, stdout, stderr io.Writer) int {
 	if len(p.pos) == 0 {
 		return usage(stderr, "search needs a query")
 	}
+	warnProject(p, stderr)
 	limit := 0
 	if v := p.values["limit"]; v != "" {
 		n, err := strconv.Atoi(v)
@@ -389,11 +434,14 @@ func cmdSearch(args []string, stdout, stderr io.Writer) int {
 	}
 	hits := search.Query(notes, strings.Join(p.pos, " "), limit)
 	if p.bools["json"] {
-		out := make([]hitOut, 0, len(hits))
-		for _, h := range hits {
-			out = append(out, hitToOut(h))
+		query := strings.Join(p.pos, " ")
+		// Matches adds the per-line detail; Query still decides membership and
+		// order, which keeps tab output and the JSON note list in step.
+		perLine := make(map[string][]search.Match)
+		for _, nh := range search.Matches(notes, query, searchMatchesPerNote, searchMaxNotes) {
+			perLine[nh.Note.Rel] = nh.Matches
 		}
-		if err := writeJSON(stdout, out); err != nil {
+		if err := writeJSON(stdout, searchToOut(query, hits, perLine)); err != nil {
 			return fail(stderr, err)
 		}
 		return 0
@@ -575,9 +623,10 @@ func canonicalOrRaw(tag string) string {
 	return tag
 }
 
-// tagsFromFlags collects --tags a,b and the deprecated --project as tags.
+// tagsFromFlags collects repeated --tag, --tags a,b and the deprecated
+// --project as tags.
 func tagsFromFlags(p *parsed) []string {
-	var tags []string
+	tags := append([]string(nil), p.lists["tag"]...)
 	for _, part := range strings.Split(p.values["tags"], ",") {
 		if v := strings.TrimSpace(part); v != "" {
 			tags = append(tags, v)

@@ -415,16 +415,26 @@ func TestSearchOutputAndJSON(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("json code %d, stderr %q", code, errs)
 	}
-	var hits []struct {
-		Rel     string `json:"rel"`
-		Score   int    `json:"score"`
-		Snippet string `json:"snippet"`
+	var env struct {
+		Query string `json:"query"`
+		Notes []struct {
+			Rel     string   `json:"rel"`
+			Tags    []string `json:"tags"`
+			Title   string   `json:"title"`
+			Matches []struct {
+				Line    int    `json:"line"`
+				Snippet string `json:"snippet"`
+			} `json:"matches"`
+		} `json:"notes"`
 	}
-	if err := json.Unmarshal([]byte(out), &hits); err != nil {
+	if err := json.Unmarshal([]byte(out), &env); err != nil {
 		t.Fatalf("json: %v (%q)", err, out)
 	}
-	if len(hits) != 1 || hits[0].Rel != n.Rel || hits[0].Score <= 0 {
-		t.Fatalf("hits %+v", hits)
+	if env.Query != "redis" || len(env.Notes) != 1 || env.Notes[0].Rel != n.Rel {
+		t.Fatalf("envelope %+v", env)
+	}
+	if len(env.Notes[0].Tags) != 1 || env.Notes[0].Tags[0] != "demo" || env.Notes[0].Title != n.Title {
+		t.Fatalf("note %+v", env.Notes[0])
 	}
 }
 
