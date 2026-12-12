@@ -1,5 +1,6 @@
 {{define "content"}}
 <h1>Search</h1>
+<div id="search-static">
 {{if .Query}}
 <p class="meta">{{len .Hits}} result(s) for “{{.Query}}”</p>
 {{range .Hits}}
@@ -14,5 +15,10 @@
 {{else}}
 <p class="empty">Type a query above.</p>
 {{end}}
+</div>
+<div id="search-live" hidden>
+  <p class="search-status meta" aria-live="polite"></p>
+  <div class="search-results"></div>
+</div>
 <p class="back"><a href="/">← all notes</a></p>
 {{end}}

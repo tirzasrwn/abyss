@@ -13,6 +13,9 @@ const (
 	defaultQueryLimit   = 20
 	defaultContextLimit = 50
 	snippetLen          = 160
+	matchSnippetLen     = 200
+	defaultMatchesNote  = 10
+	defaultMatchesTotal = 100
 )
 
 type Hit struct {
@@ -29,6 +32,22 @@ type Hit struct {
 // every token) hits the path or title; this is intentional and matches the
 // spec's "title/path hit +10". A query that matches nothing returns nil.
 func Query(notes []store.Note, q string, limit int) []Hit {
+	hits := rank(notes, q)
+	if hits == nil {
+		return nil
+	}
+	if limit <= 0 {
+		limit = defaultQueryLimit
+	}
+	if len(hits) > limit {
+		hits = hits[:limit]
+	}
+	return hits
+}
+
+// rank scores and orders every candidate note. Query and Matches share it so
+// candidacy and ordering cannot drift.
+func rank(notes []store.Note, q string) []Hit {
 	tokens := strings.Fields(strings.ToLower(q))
 	if len(tokens) == 0 {
 		return nil
@@ -73,13 +92,6 @@ func Query(notes []store.Note, q string, limit int) []Hit {
 		}
 		return hits[i].Note.Rel < hits[j].Note.Rel
 	})
-
-	if limit <= 0 {
-		limit = defaultQueryLimit
-	}
-	if len(hits) > limit {
-		hits = hits[:limit]
-	}
 	return hits
 }
 
@@ -198,27 +210,32 @@ func indexFoldOne(s, tok string) int {
 // clampLine trims a single line to snippetLen bytes, keeping the window around
 // pos and never slicing through a UTF-8 rune.
 func clampLine(line string, pos int) string {
+	return clampLineTo(line, pos, snippetLen)
+}
+
+// clampLineTo is clampLine with an explicit byte ceiling.
+func clampLineTo(line string, pos, limit int) string {
 	line = strings.TrimSuffix(line, "\r")
-	if len(line) <= snippetLen {
+	if len(line) <= limit {
 		return strings.TrimSpace(line)
 	}
-	start := pos - snippetLen/2
+	start := pos - limit/2
 	if start < 0 {
 		start = 0
 	}
-	if start > len(line)-snippetLen {
-		start = len(line) - snippetLen
+	if start > len(line)-limit {
+		start = len(line) - limit
 	}
 	// Move start forward to a rune boundary (never past pos, itself a boundary).
 	for start < len(line) && !utf8.RuneStart(line[start]) {
 		start++
 	}
-	end := start + snippetLen
+	end := start + limit
 	if end > len(line) {
 		end = len(line)
 	}
 	// Move end back to a rune boundary so the window never splits a rune and
-	// stays within snippetLen bytes.
+	// stays within limit bytes.
 	for end > start && end < len(line) && !utf8.RuneStart(line[end]) {
 		end--
 	}
@@ -236,8 +253,8 @@ func hasTag(tags []string, want string) bool {
 
 // Match is one source line that contains a query token.
 type Match struct {
-	Line    int
-	Snippet string
+	Line    int    `json:"line"`
+	Snippet string `json:"snippet"`
 }
 
 // NoteHits is a note with every matching line, used by the JSON/live search.
@@ -247,6 +264,52 @@ type NoteHits struct {
 	Matches []Match
 }
 
-// Matches returns at most perNote matches for each of at most maxNotes notes.
-// The per-line implementation lands with the live-search task.
-func Matches(notes []store.Note, q string, perNote, maxNotes int) []NoteHits { return nil }
+// Matches returns at most perNote source lines for each of at most maxNotes
+// notes. Candidacy and ordering are Query's. A line is listed once even when
+// several tokens hit it. A note that qualifies only through its path or title
+// keeps an empty (non-nil) Matches so JSON renders [].
+func Matches(notes []store.Note, q string, perNote, maxNotes int) []NoteHits {
+	hits := rank(notes, q)
+	if hits == nil {
+		return nil
+	}
+	if perNote <= 0 {
+		perNote = defaultMatchesNote
+	}
+	if maxNotes <= 0 {
+		maxNotes = defaultMatchesTotal
+	}
+	if len(hits) > maxNotes {
+		hits = hits[:maxNotes]
+	}
+
+	tokens := strings.Fields(strings.ToLower(q))
+	out := make([]NoteHits, 0, len(hits))
+	for _, h := range hits {
+		out = append(out, NoteHits{
+			Note:    h.Note,
+			Score:   h.Score,
+			Matches: lineMatches(h.Note.Body, tokens, perNote),
+		})
+	}
+	return out
+}
+
+// lineMatches scans the body in source order and returns one match per line
+// containing any token, capped at perNote.
+func lineMatches(body []byte, tokens []string, perNote int) []Match {
+	matches := []Match{}
+	for i, line := range strings.Split(string(body), "\n") {
+		if !containsAny(strings.ToLower(line), tokens) {
+			continue
+		}
+		matches = append(matches, Match{
+			Line:    i + 1,
+			Snippet: clampLineTo(line, indexFold(line, tokens), matchSnippetLen),
+		})
+		if len(matches) == perNote {
+			break
+		}
+	}
+	return matches
+}
