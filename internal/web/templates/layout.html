@@ -34,9 +34,9 @@
     <input type="search" name="q" value="{{.Query}}" placeholder="search notes" aria-label="search notes" autocomplete="off">
     <div id="quick-results" class="quick" hidden></div>
   </form>
-  <button type="button" id="theme-toggle" class="theme-toggle" aria-label="toggle color theme" title="switch theme">dark</button>
+  <button type="button" id="theme-toggle" class="theme-toggle" aria-label="toggle color theme" title="switch color theme">◐</button>
   <div class="sync">
-    <span class="sync-state sync-{{.SyncState}}">{{.SyncState}}</span>
+    {{if ne .SyncState "idle"}}<span class="sync-state sync-{{.SyncState}}">{{.SyncState}}</span>{{end}}
     {{if .SyncAt}}<span class="meta">synced {{.SyncAt}}</span>{{end}}
     {{if .SyncErr}}<span class="sync-err" title="{{.SyncErr}}">{{.SyncErr}}</span>{{end}}
     <form method="post" action="/sync"><button type="submit">sync now</button></form>

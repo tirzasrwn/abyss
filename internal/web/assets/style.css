@@ -955,3 +955,66 @@ body.editor-page #source-pane .CodeMirror { height: 100%; }
   cursor: pointer;
 }
 .theme-toggle:hover { color: var(--text); border-color: var(--overlay0); }
+
+/* Minimal chrome pass: quieter header, compact editor controls. */
+header.site { padding: 0.55rem 1rem; gap: 0.6rem; }
+.theme-toggle {
+  padding: 0.1rem 0.3rem;
+  border: 0;
+  background: none;
+  color: var(--subtext0);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.theme-toggle:hover { color: var(--text); }
+.note-actions { gap: 0.6rem; }
+.note-actions a,
+.note-actions button {
+  padding: 0.1rem 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--subtext0);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.note-actions a:hover,
+.note-actions button:hover { color: var(--accent); }
+.toolbar { gap: 0.15rem; }
+.toolbar button {
+  padding: 0.1rem 0.4rem;
+  border: 0;
+  background: none;
+  color: var(--text);
+  opacity: 0.55;
+}
+.toolbar button:hover { opacity: 1; background: var(--surface0); border-radius: 4px; }
+.editor-title,
+.editor-tags {
+  border: 0;
+  border-bottom: 1px solid var(--surface0);
+  border-radius: 0;
+  background: transparent;
+}
+.editor-bar { gap: 0.75rem; }
+.editor-bar button[type="submit"] {
+  padding: 0.25rem 0.9rem;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface1);
+  color: var(--text);
+}
+.editor-bar a { color: var(--subtext0); font-size: 0.85rem; }
+.meta { font-size: 0.82rem; }
+.tag { font-size: 0.78rem; }
+nav.toc { font-size: 0.78rem; opacity: 0.88; }
+#progress { height: 2px; }
+.page-title {
+  margin: 0.2rem 0 0.6rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--subtext0);
+  border: 0;
+}

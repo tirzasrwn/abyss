@@ -15,7 +15,7 @@
     cm = window.CodeMirror.fromTextArea(textarea, {
       mode: "markdown",
       theme: "catppuccin",
-      lineNumbers: true,
+      lineNumbers: false,
       lineWrapping: true,
       viewportMargin: Infinity
     });
