@@ -1,6 +1,13 @@
 package config
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+)
 
 // Config is the on-disk configuration at ~/.config/abyss/config.
 type Config struct {
@@ -12,14 +19,141 @@ type Config struct {
 	Addr     string
 }
 
-func Path() string { return "" }
+// Path returns $ABYSS_CONFIG when set, else <user config dir>/abyss/config.
+func Path() string {
+	if p := os.Getenv("ABYSS_CONFIG"); p != "" {
+		return p
+	}
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		home, _ := os.UserHomeDir()
+		dir = filepath.Join(home, ".config")
+	}
+	return filepath.Join(dir, "abyss", "config")
+}
 
-func Load() (Config, error) { return Config{}, errors.New("config: not implemented") }
+func Load() (Config, error) { return LoadFrom(Path()) }
 
-func LoadFrom(path string) (Config, error) { return Config{}, errors.New("config: not implemented") }
+// LoadFrom reads path; a missing file yields the default config.
+func LoadFrom(path string) (Config, error) {
+	c := Config{Clone: defaultClone(), Addr: "127.0.0.1:7777"}
+	fi, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return c, nil
+	}
+	if err != nil {
+		return Config{}, err
+	}
+	if fi.Mode().Perm()&0o077 != 0 {
+		return Config{}, fmt.Errorf("config %s is readable by others; run: chmod 600 %s", path, path)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Config{}, err
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		key = strings.ToLower(strings.TrimSpace(key))
+		value = strings.TrimSpace(value)
+		switch key {
+		case "remote":
+			c.Remote = value
+		case "username":
+			c.Username = value
+		case "email":
+			c.Email = value
+		case "api_key":
+			c.APIKey = value
+		case "clone":
+			c.Clone = expandHome(value)
+		case "addr":
+			c.Addr = value
+		}
+	}
+	return c, nil
+}
 
-func Save(path string, c Config) error { return errors.New("config: not implemented") }
+// Save writes all keys with mode 0600.
+func Save(path string, c Config) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	lines := []string{
+		"remote = " + c.Remote,
+		"username = " + c.Username,
+		"email = " + c.Email,
+		"api_key = " + c.APIKey,
+		"clone = " + c.Clone,
+		"addr = " + c.Addr,
+	}
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		return err
+	}
+	return os.Chmod(path, 0o600)
+}
 
-func (c Config) Validate() error { return errors.New("config: not implemented") }
+func (c Config) Validate() error {
+	for _, f := range []struct{ name, value string }{
+		{"remote", c.Remote},
+		{"username", c.Username},
+		{"email", c.Email},
+		{"api_key", c.APIKey},
+	} {
+		if strings.TrimSpace(f.value) == "" {
+			return fmt.Errorf("config: %s is required", f.name)
+		}
+	}
+	if !strings.HasPrefix(strings.ToLower(c.Remote), "https://") {
+		return fmt.Errorf("config: remote must be an https:// URL")
+	}
+	host, _, err := net.SplitHostPort(c.Addr)
+	if err != nil {
+		return fmt.Errorf("config: addr %q is not host:port", c.Addr)
+	}
+	if host != "localhost" {
+		if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
+			return fmt.Errorf("config: addr %q is not loopback", c.Addr)
+		}
+	}
+	return nil
+}
 
-func (c Config) GitEnv() []string { return nil }
+// GitEnv never carries the API key; askpass reads it from the config file.
+func (c Config) GitEnv() []string {
+	exe, err := os.Executable()
+	if err != nil || exe == "" {
+		exe = os.Args[0]
+	}
+	return []string{
+		"GIT_ASKPASS=" + exe,
+		"ABYSS_CONFIG=" + Path(),
+		"GIT_TERMINAL_PROMPT=0",
+	}
+}
+
+func defaultClone() string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return "~/.local/share/abyss"
+	}
+	return filepath.Join(home, ".local", "share", "abyss")
+}
+
+func expandHome(p string) string {
+	if p == "~" || strings.HasPrefix(p, "~/") {
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			if p == "~" {
+				return home
+			}
+			return filepath.Join(home, p[2:])
+		}
+	}
+	return p
+}
