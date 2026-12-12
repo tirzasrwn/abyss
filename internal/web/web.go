@@ -11,17 +11,23 @@ import (
 	"abyss/internal/store"
 )
 
+type Notes interface {
+	List(store.Filter) ([]store.Note, error)
+	ReadActor(store.Actor, string) (store.Note, error)
+	Projects() ([]store.ProjectCount, error)
+}
+
 type Server struct {
 	Cfg      config.Config
-	Store    *store.Store
+	Store    Notes
 	Repo     *gitx.Repo
 	Now      func() time.Time
 	SyncFn   func(context.Context) error
 	Interval time.Duration
 }
 
-func New(cfg config.Config, st *store.Store, repo *gitx.Repo, syncFn func(context.Context) error) *Server {
-	return &Server{Cfg: cfg, Store: st, Repo: repo, SyncFn: syncFn}
+func New(cfg config.Config, notes Notes, repo *gitx.Repo, syncFn func(context.Context) error) *Server {
+	return &Server{Cfg: cfg, Store: notes, Repo: repo, SyncFn: syncFn, Now: time.Now, Interval: 10 * time.Minute}
 }
 
 func (s *Server) Handler() http.Handler {
