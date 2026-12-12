@@ -1,0 +1,69 @@
+/* Catppuccin theme for highlight.js, using the palette variables from style.css. */
+.hljs {
+	background: transparent;
+	color: var(--text);
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-doctag {
+	color: var(--mauve);
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-addition {
+	color: var(--green);
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-symbol,
+.hljs-bullet {
+	color: var(--peach);
+}
+
+.hljs-comment,
+.hljs-quote {
+	color: var(--overlay0);
+	font-style: italic;
+}
+
+.hljs-title,
+.hljs-title.function_,
+.hljs-function,
+.hljs-section,
+.hljs-name {
+	color: var(--blue);
+}
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-params {
+	color: var(--yellow);
+}
+
+.hljs-built_in,
+.hljs-type,
+.hljs-class .hljs-title {
+	color: var(--teal);
+}
+
+.hljs-deletion {
+	color: var(--red);
+}
+
+.hljs-meta,
+.hljs-link {
+	color: var(--lavender);
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
