@@ -1,0 +1,177 @@
+package web
+
+import (
+	"abyss/internal/store"
+	"errors"
+	"net/http"
+	"os"
+	"path"
+	"strings"
+	"time"
+)
+
+func (s *Server) handleNote(w http.ResponseWriter, r *http.Request) {
+	rel := r.PathValue("path")
+	if rel == "" {
+		http.NotFound(w, r)
+		return
+	}
+	if trimmed, ok := strings.CutSuffix(rel, "/edit"); ok {
+		if !safeRef(trimmed) {
+			http.NotFound(w, r)
+			return
+		}
+		s.handleEdit(w, r, trimmed)
+		return
+	}
+	if !safeRef(rel) {
+		http.NotFound(w, r)
+		return
+	}
+	note, err := s.Store.ReadActor(store.Human, rel)
+	if errors.Is(err, os.ErrNotExist) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	if note.Title == "" {
+		note.Title = strings.TrimSuffix(path.Base(rel), ".md")
+	}
+	body := renderMarkdown(note.Rel, note.Body)
+	s.renderPage(w, s.view, pageData{
+		Title: note.Title,
+		Note:  &note,
+		Body:  body,
+		HasH1: strings.Contains(string(body), "<h1"),
+		Query: r.URL.Query().Get("q"),
+		Rel:   note.Rel,
+	})
+}
+
+func (s *Server) handleEdit(w http.ResponseWriter, r *http.Request, rel string) {
+	note, err := s.Store.ReadActor(store.Human, rel)
+	if errors.Is(err, os.ErrNotExist) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	s.renderPage(w, s.editor, pageData{
+		Title:    "edit " + note.Title,
+		Editor:   true,
+		Note:     &note,
+		Rel:      note.Rel,
+		BodyText: string(note.Body),
+		Updated:  note.Updated.Format(time.RFC3339),
+		Tags:     s.tagNames(),
+	})
+}
+
+func (s *Server) handleNotePost(w http.ResponseWriter, r *http.Request) {
+	rel := r.PathValue("path")
+	if rel == "" {
+		http.NotFound(w, r)
+		return
+	}
+	if trimmed, ok := strings.CutSuffix(rel, "/delete"); ok {
+		if !safeRef(trimmed) {
+			http.NotFound(w, r)
+			return
+		}
+		s.handleDelete(w, r, trimmed)
+		return
+	}
+	if !safeRef(rel) {
+		http.NotFound(w, r)
+		return
+	}
+	s.handleSave(w, r, rel)
+}
+
+// safeRef rejects anything that is not a repo-relative markdown note path, so
+// URL-encoded traversal never reaches the store.
+
+func (s *Server) handleSave(w http.ResponseWriter, r *http.Request, rel string) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	body := []byte(r.PostFormValue("body"))
+	updated, ok := parseUpdated(r.PostFormValue("updated"))
+	if !ok {
+		http.Error(w, "bad request: updated is missing or not RFC3339", http.StatusBadRequest)
+		return
+	}
+	force := r.PostFormValue("force") != ""
+
+	note, err := s.Store.Update(store.WriteOpts{
+		Actor: store.Human, IfUpdated: updated, Force: force,
+	}, rel, body)
+	if errors.Is(err, store.ErrStale) {
+		s.renderConflict(w, rel, r.PostFormValue("updated"), string(body))
+		return
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	s.Touch()
+	http.Redirect(w, r, "/n/"+note.Rel, http.StatusSeeOther)
+}
+
+func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request, rel string) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if r.PostFormValue("confirm") == "" {
+		http.Error(w, "delete needs confirmation", http.StatusBadRequest)
+		return
+	}
+	updated, ok := parseUpdated(r.PostFormValue("updated"))
+	if !ok {
+		http.Error(w, "bad request: updated is missing or not RFC3339", http.StatusBadRequest)
+		return
+	}
+	force := r.PostFormValue("force") != ""
+
+	err := s.Store.Delete(store.WriteOpts{
+		Actor: store.Human, IfUpdated: updated, Force: force,
+	}, rel)
+	if errors.Is(err, store.ErrStale) {
+		s.renderDeleteConflict(w, rel, r.PostFormValue("updated"))
+		return
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	s.Touch()
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	rel := r.PostFormValue("rel")
+	if !safeRef(rel) {
+		rel = ""
+	}
+	_, _ = w.Write([]byte(renderMarkdown(rel, []byte(r.PostFormValue("body")))))
+}

@@ -233,3 +233,20 @@ func hasTag(tags []string, want string) bool {
 	}
 	return false
 }
+
+// Match is one source line that contains a query token.
+type Match struct {
+	Line    int
+	Snippet string
+}
+
+// NoteHits is a note with every matching line, used by the JSON/live search.
+type NoteHits struct {
+	Note    store.Note
+	Score   int
+	Matches []Match
+}
+
+// Matches returns at most perNote matches for each of at most maxNotes notes.
+// The per-line implementation lands with the live-search task.
+func Matches(notes []store.Note, q string, perNote, maxNotes int) []NoteHits { return nil }
