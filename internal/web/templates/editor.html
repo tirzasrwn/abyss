@@ -1,0 +1,21 @@
+{{define "content"}}
+<p class="back"><a href="/n/{{.Rel}}">← note</a></p>
+<h1>Edit: {{.Note.Title}}</h1>
+{{if .Err}}<p class="error">{{.Err}}</p>{{end}}
+<form method="post" action="/n/{{.Rel}}" id="note-form">
+  <input type="hidden" name="updated" value="{{.Updated}}">
+  <div class="toolbar" role="toolbar" aria-label="formatting">
+    <button type="button" data-wrap="heading" title="heading">H</button>
+    <button type="button" data-wrap="bold" title="bold"><b>B</b></button>
+    <button type="button" data-wrap="code" title="code"><code>&lt;/&gt;</code></button>
+    <button type="button" data-wrap="link" title="link">link</button>
+    <button type="button" data-wrap="list" title="list">• list</button>
+  </div>
+  <textarea id="body" name="body" rows="24">{{.BodyText}}</textarea>
+  <div id="preview" class="note-body preview" aria-live="polite"></div>
+  <p class="actions">
+    <button type="submit">save</button>
+    <a href="/n/{{.Rel}}">cancel</a>
+  </p>
+</form>
+{{end}}

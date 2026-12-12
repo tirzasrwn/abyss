@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"abyss/internal/config"
@@ -21,13 +22,16 @@ import (
 //go:embed templates/*.html
 var tmplFS embed.FS
 
-//go:embed assets/style.css
+//go:embed assets
 var assetsFS embed.FS
 
 type Notes interface {
 	List(store.Filter) ([]store.Note, error)
 	ReadActor(store.Actor, string) (store.Note, error)
 	Projects() ([]store.ProjectCount, error)
+	Create(store.CreateOpts) (store.Note, error)
+	Update(store.WriteOpts, string, []byte) (store.Note, error)
+	Delete(store.WriteOpts, string) error
 }
 
 type Server struct {
@@ -38,9 +42,19 @@ type Server struct {
 	SyncFn   func(context.Context) error
 	Interval time.Duration
 
-	index  *template.Template
-	view   *template.Template
-	search *template.Template
+	index    *template.Template
+	view     *template.Template
+	search   *template.Template
+	editor   *template.Template
+	newNote  *template.Template
+	conflict *template.Template
+
+	// syncMu guards the auto-sync state read by the header on every render.
+	syncMu    sync.Mutex
+	syncAt    time.Time
+	syncState string
+	syncErr   string
+	resetCh   chan struct{}
 
 	// searchFn is a seam over internal/search.Query: that package is built by a
 	// separate task, so tests inject an in-memory implementation.
@@ -49,16 +63,21 @@ type Server struct {
 
 func New(cfg config.Config, notes Notes, repo *gitx.Repo, syncFn func(context.Context) error) *Server {
 	return &Server{
-		Cfg:      cfg,
-		Store:    notes,
-		Repo:     repo,
-		SyncFn:   syncFn,
-		Now:      time.Now,
-		Interval: 10 * time.Minute,
-		index:    mustPage("index.html"),
-		view:     mustPage("view.html"),
-		search:   mustPage("search.html"),
-		searchFn: search.Query,
+		Cfg:       cfg,
+		Store:     notes,
+		Repo:      repo,
+		SyncFn:    syncFn,
+		Now:       time.Now,
+		Interval:  10 * time.Minute,
+		index:     mustPage("index.html"),
+		view:      mustPage("view.html"),
+		search:    mustPage("search.html"),
+		editor:    mustPage("editor.html"),
+		newNote:   mustPage("new.html"),
+		conflict:  mustPage("conflict.html"),
+		resetCh:   make(chan struct{}, 1),
+		syncState: "idle",
+		searchFn:  search.Query,
 	}
 }
 
@@ -70,7 +89,12 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /", s.handleIndex)
 	mux.HandleFunc("GET /search", s.handleSearch)
+	mux.HandleFunc("GET /new", s.handleNewForm)
+	mux.HandleFunc("POST /new", s.handleCreate)
+	mux.HandleFunc("POST /preview", s.handlePreview)
+	mux.HandleFunc("POST /sync", s.handleSync)
 	mux.HandleFunc("GET /n/{path...}", s.handleNote)
+	mux.HandleFunc("POST /n/{path...}", s.handleNotePost)
 
 	static, err := fs.Sub(assetsFS, "assets")
 	if err != nil {
@@ -90,6 +114,8 @@ func (s *Server) Run(ctx context.Context) error {
 		return err
 	}
 
+	go s.syncLoop(ctx)
+
 	srv := &http.Server{Addr: addr, Handler: s.Handler()}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
@@ -107,8 +133,90 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 }
 
-// Touch is a no-op until the auto-sync task wires the debounced timer.
-func (s *Server) Touch() {}
+// Touch arms (or re-arms) the auto-sync timer. Every successful mutation calls
+// it; the timer exists only while Run is alive. The send is non-blocking so a
+// burst of writes coalesces into one pending reset.
+func (s *Server) Touch() {
+	select {
+	case s.resetCh <- struct{}{}:
+	default:
+	}
+}
+
+// syncLoop is the single goroutine that owns the debounce timer. It waits for
+// reset signals, a fire, or shutdown. Success goes idle until the next Touch;
+// failure re-arms at the same interval so sync keeps retrying while serving.
+func (s *Server) syncLoop(ctx context.Context) {
+	var timer *time.Timer
+	var fire <-chan time.Time
+	for {
+		select {
+		case <-ctx.Done():
+			if timer != nil {
+				timer.Stop()
+			}
+			return
+		case <-s.resetCh:
+			s.setState("pending")
+			if timer == nil {
+				timer = time.NewTimer(s.Interval)
+			} else {
+				if !timer.Stop() {
+					select {
+					case <-timer.C:
+					default:
+					}
+				}
+				timer.Reset(s.Interval)
+			}
+			fire = timer.C
+		case <-fire:
+			fire = nil
+			if s.runSync(ctx) != nil {
+				timer.Reset(s.Interval)
+				fire = timer.C
+			}
+		}
+	}
+}
+
+// runSync performs one sync under a 60s ceiling and records the outcome.
+func (s *Server) runSync(ctx context.Context) error {
+	if s.SyncFn == nil {
+		s.recordSync(nil)
+		return nil
+	}
+	sctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	err := s.SyncFn(sctx)
+	s.recordSync(err)
+	return err
+}
+
+func (s *Server) recordSync(err error) {
+	s.syncMu.Lock()
+	defer s.syncMu.Unlock()
+	if err != nil {
+		s.syncState = "failed"
+		s.syncErr = err.Error()
+		return
+	}
+	s.syncState = "idle"
+	s.syncErr = ""
+	s.syncAt = s.Now()
+}
+
+func (s *Server) setState(state string) {
+	s.syncMu.Lock()
+	s.syncState = state
+	s.syncMu.Unlock()
+}
+
+func (s *Server) syncStatus() (at time.Time, state, errText string) {
+	s.syncMu.Lock()
+	defer s.syncMu.Unlock()
+	return s.syncAt, s.syncState, s.syncErr
+}
 
 func checkLoopbackAddr(addr string) error {
 	host, _, err := net.SplitHostPort(addr)

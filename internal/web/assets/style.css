@@ -102,3 +102,71 @@ ul.notes li { padding: 0.2rem 0; display: flex; gap: 0.75rem; justify-content: s
 
 article.hit { border-bottom: 1px solid var(--surface); padding-bottom: 0.75rem; margin-bottom: 1rem; }
 article.hit h2 { margin: 0 0 0.2rem; font-size: 1.05rem; }
+
+/* Header: sync status and the new-note link. */
+.sync { display: flex; gap: 0.5rem; align-items: center; margin-left: auto; }
+.sync form { margin: 0; }
+.sync-state {
+  font-size: 0.8rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--subtext);
+  text-transform: lowercase;
+}
+.sync-state.sync-pending { color: var(--accent); }
+.sync-state.sync-failed { color: var(--code); }
+.sync-err {
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  color: var(--code);
+}
+.new-note { font-weight: 600; }
+.sync button, .actions button, .toolbar button {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--surface);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+/* Editor and forms. */
+form#note-form { margin-top: 1rem; }
+.toolbar { display: flex; gap: 0.35rem; margin-bottom: 0.5rem; flex-wrap: wrap; }
+.toolbar button { padding: 0.25rem 0.55rem; }
+#body {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--surface);
+  border-radius: 6px;
+  background: var(--base);
+  color: var(--text);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+.preview {
+  margin-top: 1rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--surface);
+}
+.field { display: flex; gap: 0.75rem; align-items: center; }
+.field label { min-width: 4.5rem; color: var(--subtext); }
+.field input[type="text"], .field input:not([type]), .field select {
+  flex: 1;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--surface);
+  border-radius: 6px;
+  background: var(--base);
+  color: var(--text);
+}
+.actions { display: flex; gap: 1rem; align-items: center; margin-top: 0.75rem; }
+form.delete { display: flex; gap: 0.5rem; align-items: center; margin: 0; }
+.error {
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid var(--code);
+  background: var(--mantle);
+  border-radius: 4px;
+}

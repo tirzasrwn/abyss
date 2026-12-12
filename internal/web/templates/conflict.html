@@ -1,0 +1,16 @@
+{{define "content"}}
+<p class="back"><a href="/n/{{.Rel}}">← note</a></p>
+<h1>This note changed</h1>
+<p class="error">{{.Err}}</p>
+<form method="post" action="/n/{{.Rel}}">
+  <input type="hidden" name="updated" value="{{.Updated}}">
+  <p class="field">
+    <label><input type="checkbox" name="force"> overwrite the version on disk</label>
+  </p>
+  <textarea id="body" name="body" rows="24">{{.BodyText}}</textarea>
+  <p class="actions">
+    <button type="submit">save anyway</button>
+    <a href="/n/{{.Rel}}">discard my text</a>
+  </p>
+</form>
+{{end}}
