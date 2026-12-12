@@ -196,15 +196,16 @@ func (n Note) Format() []byte {
 }
 
 func splitFrontmatter(data []byte) (fm, body []byte, ok bool) {
-	var rest []byte
+	var marker []byte
 	switch {
-	case bytes.HasPrefix(data, []byte("---\r\n")):
-		rest = data[5:]
 	case bytes.HasPrefix(data, []byte("---\n")):
-		rest = data[4:]
+		marker = []byte("---\n")
+	case bytes.HasPrefix(data, []byte("---\r\n")):
+		marker = []byte("---\r\n")
 	default:
 		return nil, nil, false
 	}
+	rest := data[len(marker):]
 	for pos := 0; pos <= len(rest); {
 		i := bytes.IndexByte(rest[pos:], '\n')
 		line := rest[pos:]

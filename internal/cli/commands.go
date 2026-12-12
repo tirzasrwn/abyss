@@ -398,12 +398,18 @@ func cmdMigrateTags(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
-	fmt.Fprintf(stdout, "changed %d, untagged %d\n", len(rep.Changed), len(rep.Untagged))
-	if rep.DryRun {
-		for _, rel := range rep.Changed {
-			fmt.Fprintln(stdout, rel)
+	for _, ch := range rep.Notes {
+		project := ch.Project
+		if project == "" {
+			project = "(none)"
 		}
+		if ch.Untagged {
+			fmt.Fprintf(stdout, "%s: %s → untagged\n", ch.Rel, project)
+			continue
+		}
+		fmt.Fprintf(stdout, "%s: project=%s → tags=%v\n", ch.Rel, ch.Project, ch.Tags)
 	}
+	fmt.Fprintf(stdout, "changed %d, untagged %d\n", len(rep.Changed), len(rep.Untagged))
 	return 0
 }
 

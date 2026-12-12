@@ -225,7 +225,10 @@ func TestMigrateTagsCLI(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("dry run code %d, stderr %q", code, errs)
 	}
-	if !strings.Contains(out, "changed 1, untagged 0") || !strings.Contains(out, rel) {
+	if !strings.Contains(out, rel+": project=legacy → tags=[legacy]") {
+		t.Fatalf("dry run missing mapping: %q", out)
+	}
+	if !strings.Contains(out, "changed 1, untagged 0") {
 		t.Fatalf("dry run output %q", out)
 	}
 	if after := f.read(rel); after != before {
@@ -238,6 +241,9 @@ func TestMigrateTagsCLI(t *testing.T) {
 	code, out, errs = runCLI(t, strings.NewReader(""), "migrate-tags")
 	if code != 0 {
 		t.Fatalf("code %d, stderr %q", code, errs)
+	}
+	if !strings.Contains(out, rel+": project=legacy → tags=[legacy]") {
+		t.Fatalf("real run missing mapping: %q", out)
 	}
 	if !strings.Contains(out, "changed 1, untagged 0") {
 		t.Fatalf("output %q", out)
@@ -257,11 +263,85 @@ func TestMigrateTagsCLI(t *testing.T) {
 	}
 
 	code, out, _ = runCLI(t, strings.NewReader(""), "migrate-tags")
-	if code != 0 || !strings.Contains(out, "changed 0, untagged 0") {
+	if code != 0 || out != "changed 0, untagged 0\n" {
 		t.Fatalf("second run code %d out %q", code, out)
 	}
 	if after := countCommits(t, f.repoDir); after != beforeCommits+1 {
 		t.Fatalf("second run committed")
+	}
+}
+
+func TestMigrateTagsCLIBodyOnlyUntagged(t *testing.T) {
+	f := newFixture(t)
+	rel := "agent/2018/03/2018-03-04-body-only.md"
+	const body = "plain body\nsecond line\n"
+	p := filepath.Join(f.repoDir, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.repo.Commit([]string{rel}, "seed body-only"); err != nil {
+		t.Fatalf("seed commit: %v", err)
+	}
+
+	code, out, errs := runCLI(t, strings.NewReader(""), "migrate-tags")
+	if code != 0 {
+		t.Fatalf("code %d, stderr %q", code, errs)
+	}
+	if !strings.Contains(out, rel+": (none) → untagged") || !strings.Contains(out, "changed 1, untagged 1") {
+		t.Fatalf("output %q", out)
+	}
+	got := f.read(rel)
+	if !strings.HasPrefix(got, "---\n") {
+		t.Fatalf("frontmatter not added: %q", got)
+	}
+	note, err := store.Parse(rel, []byte(got))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if len(note.Tags) != 1 || note.Tags[0] != "untagged" || string(note.Body) != body {
+		t.Fatalf("note tags=%v body=%q", note.Tags, note.Body)
+	}
+}
+
+func TestMigrateTagsRefusesDirtyWorktree(t *testing.T) {
+	f := newFixture(t)
+	rel := "agent/2020/01/2020-01-02-legacy.md"
+	doc := "---\nproject: Legacy\ntitle: Legacy\n---\n\nbody\n"
+	p := filepath.Join(f.repoDir, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.repo.Commit([]string{rel}, "seed legacy"); err != nil {
+		t.Fatalf("seed commit: %v", err)
+	}
+	before := f.read(rel)
+	beforeCommits := countCommits(t, f.repoDir)
+	dirty := filepath.Join(f.repoDir, "notes.txt")
+	if err := os.WriteFile(dirty, []byte("uncommitted\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	code, out, errs := runCLI(t, strings.NewReader(""), "migrate-tags")
+	if code != 1 {
+		t.Fatalf("code %d, want 1 (stderr %q)", code, errs)
+	}
+	if out != "" {
+		t.Fatalf("stdout %q", out)
+	}
+	if !strings.Contains(errs, "uncommitted changes") || !strings.Contains(errs, "notes.txt") {
+		t.Fatalf("stderr %q", errs)
+	}
+	if after := f.read(rel); after != before {
+		t.Fatalf("migration rewrote a note despite dirty worktree")
+	}
+	if after := countCommits(t, f.repoDir); after != beforeCommits {
+		t.Fatalf("migration committed despite dirty worktree")
 	}
 }
 
