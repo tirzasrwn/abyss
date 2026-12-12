@@ -1,20 +1,30 @@
 {{define "content"}}
 <h1>Recent notes</h1>
-{{if .Groups}}
-{{range .Groups}}
-<section class="project">
-  <h2><span class="project-name">{{.Name}}</span> <span class="count">{{.Count}}</span></h2>
-  <ul class="notes">
-  {{range .Notes}}
-    <li>
-      <a href="/n/{{.Rel}}">{{.Title}}</a>
-      <span class="meta">{{.Author}} · {{.Updated.Format "2006-01-02"}}</span>
-    </li>
+{{if .Notes}}
+{{template "note-list" .Notes}}
+{{else}}
+<p class="empty">No notes yet.</p>
+{{end}}
+{{if .TagCounts}}
+<section class="tags-index">
+  <h2>tags</h2>
+  <ul class="tag-cloud">
+  {{range .TagCounts}}
+    <li><a class="tag" href="/tags/{{.Tag}}">{{.Tag}}</a> <span class="count">{{.Count}}</span></li>
   {{end}}
   </ul>
 </section>
 {{end}}
-{{else}}
-<p class="empty">No notes yet.</p>
 {{end}}
+
+{{define "note-list"}}
+<ul class="notes">
+{{range .}}
+  <li>
+    <a href="/n/{{.Rel}}">{{.Title}}</a>
+    <span class="meta">{{.Author}} · {{.Updated.Format "2006-01-02"}}</span>
+    {{range .Tags}}<a class="tag" href="/tags/{{.}}">{{.}}</a> {{end}}
+  </li>
+{{end}}
+</ul>
 {{end}}

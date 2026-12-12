@@ -1,10 +1,11 @@
 package web
 
 import (
-	"abyss/internal/store"
 	"net/http"
 	"slices"
 	"strings"
+
+	"abyss/internal/store"
 )
 
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
@@ -19,9 +20,22 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.renderPage(w, s.index, pageData{Title: "notes", Groups: groupByTag(notes, counts)})
+	sortRecent(notes)
+	s.renderPage(w, s.index, pageData{Title: "notes", Notes: notes, TagCounts: counts})
 }
 
+// sortRecent orders notes newest first, path breaking ties so the list is
+// stable across calls.
+func sortRecent(notes []store.Note) {
+	slices.SortFunc(notes, func(a, b store.Note) int {
+		if c := b.Updated.Compare(a.Updated); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Rel, b.Rel)
+	})
+}
+
+// tagNames lists existing tag slugs for the form datalist, alphabetically.
 func (s *Server) tagNames() []string {
 	counts, err := s.Store.Tags()
 	if err != nil {
@@ -34,45 +48,3 @@ func (s *Server) tagNames() []string {
 	slices.Sort(names)
 	return names
 }
-
-func groupByTag(notes []store.Note, counts []store.TagCount) []projectGroup {
-	byName := make(map[string][]store.Note)
-	for _, n := range notes {
-		name := "(untagged)"
-		if len(n.Tags) > 0 {
-			name = n.Tags[0]
-		}
-		byName[name] = append(byName[name], n)
-	}
-
-	known := make(map[string]int, len(counts))
-	for _, pc := range counts {
-		known[pc.Tag] = pc.Count
-	}
-
-	groups := make([]projectGroup, 0, len(byName))
-	for name, ns := range byName {
-		slices.SortFunc(ns, func(a, b store.Note) int {
-			if c := b.Updated.Compare(a.Updated); c != 0 {
-				return c
-			}
-			return strings.Compare(a.Rel, b.Rel)
-		})
-		count, ok := known[name]
-		if !ok {
-			count = len(ns)
-		}
-		groups = append(groups, projectGroup{Name: name, Count: count, Notes: ns})
-	}
-
-	slices.SortFunc(groups, func(a, b projectGroup) int {
-		if a.Count != b.Count {
-			return b.Count - a.Count
-		}
-		return strings.Compare(a.Name, b.Name)
-	})
-	return groups
-}
-
-// parseTags splits a comma-separated form value; canonicalization happens in
-// the store.

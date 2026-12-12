@@ -1,0 +1,17 @@
+{{define "content"}}
+<p class="back"><a href="/">← all notes</a></p>
+<h1>tag: {{.Tag}}</h1>
+{{template "note-list" .Notes}}
+{{end}}
+
+{{define "note-list"}}
+<ul class="notes">
+{{range .}}
+  <li>
+    <a href="/n/{{.Rel}}">{{.Title}}</a>
+    <span class="meta">{{.Author}} · {{.Updated.Format "2006-01-02"}}</span>
+    {{range .Tags}}<a class="tag" href="/tags/{{.}}">{{.}}</a> {{end}}
+  </li>
+{{end}}
+</ul>
+{{end}}
