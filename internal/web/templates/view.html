@@ -1,13 +1,4 @@
 {{define "content"}}
-<p class="back"><a href="/">← all notes</a></p>
-<div class="actions note-actions">
-  <a href="/n/{{.Note.Rel}}/edit">edit</a>
-  <form method="post" action="/n/{{.Note.Rel}}/delete" class="delete">
-    <input type="hidden" name="updated" value="{{.Note.Updated.Format "2006-01-02T15:04:05Z07:00"}}">
-    <label><input type="checkbox" name="confirm"> confirm delete</label>
-    <button type="submit">delete</button>
-  </form>
-</div>
 <div id="progress" aria-hidden="true" hidden style="display:none"></div>
 <nav id="toc" class="toc" aria-label="table of contents" hidden style="display:none"></nav>
 <article class="note">

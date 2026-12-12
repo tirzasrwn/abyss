@@ -268,3 +268,98 @@
     renderNotes(null, '');
   }
 })();
+
+// Minimal quick results under the header box on every page except /search,
+// where the full result list already lives.
+(function () {
+  'use strict';
+
+  var form = document.querySelector('header.site form.search');
+  var input = form && form.querySelector('input[name="q"]');
+  var box = document.getElementById('quick-results');
+  if (!form || !input || !box || document.getElementById('search-live')) return;
+
+  var timer = null;
+  var controller = null;
+
+  function hide() {
+    box.hidden = true;
+    box.textContent = '';
+  }
+
+  function show(notes, q) {
+    box.textContent = '';
+    if (!notes.length) {
+      hide();
+      return;
+    }
+    notes.slice(0, 8).forEach(function (note) {
+      var row = document.createElement('a');
+      row.className = 'quick-row';
+      row.href = '/n/' + note.rel + '?q=' + encodeURIComponent(q);
+      var title = document.createElement('span');
+      title.className = 'quick-title';
+      title.textContent = note.title || note.rel;
+      row.appendChild(title);
+      if (note.matches && note.matches.length) {
+        var snippet = document.createElement('span');
+        snippet.className = 'quick-snippet';
+        snippet.textContent = note.matches[0].snippet;
+        row.appendChild(snippet);
+      }
+      box.appendChild(row);
+    });
+    box.hidden = false;
+  }
+
+  function run(q) {
+    if (controller) controller.abort();
+    if (!q.trim()) {
+      hide();
+      return;
+    }
+    controller = new AbortController();
+    fetch('/search.json?q=' + encodeURIComponent(q), { signal: controller.signal })
+      .then(function (response) { return response.ok ? response.json() : { notes: [] }; })
+      .then(function (data) { show(data.notes || [], q); })
+      .catch(function () {});
+  }
+
+  input.addEventListener('input', function () {
+    if (timer) window.clearTimeout(timer);
+    timer = window.setTimeout(function () { run(input.value); }, 140);
+  });
+
+  input.addEventListener('keydown', function (event) {
+    var rows = box.querySelectorAll('a.quick-row');
+    if (event.key === 'Escape') {
+      hide();
+      return;
+    }
+    if (!rows.length) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      rows[0].focus();
+    }
+  });
+
+  box.addEventListener('keydown', function (event) {
+    var rows = Array.prototype.slice.call(box.querySelectorAll('a.quick-row'));
+    var i = rows.indexOf(document.activeElement);
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      rows[(i + 1) % rows.length].focus();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (i <= 0) input.focus();
+      else rows[i - 1].focus();
+    } else if (event.key === 'Escape') {
+      hide();
+      input.focus();
+    }
+  });
+
+  document.addEventListener('click', function (event) {
+    if (!form.contains(event.target)) hide();
+  });
+})();

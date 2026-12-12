@@ -50,3 +50,35 @@ func TestSaveBlankTagsKeepsNote(t *testing.T) {
 		t.Fatalf("body changed despite refusal: %q", fake.notes[0].Body)
 	}
 }
+
+func TestSaveTitle(t *testing.T) {
+	note := testNote("human/2026/12/2026-12-12-t.md", "alpha", "Old", "body")
+	fake := &fakeNotes{notes: []store.Note{note}}
+	h := newServerWith(fake).Handler()
+	form := url.Values{"body": {"body"}, "title": {"New title"}, "updated": {note.Updated.Format("2006-01-02T15:04:05Z07:00")}}
+	rec := do(t, h, http.MethodPost, "/n/"+note.Rel, "", strings.NewReader(form.Encode()), map[string]string{
+		"Origin": "http://127.0.0.1:7777", "Content-Type": "application/x-www-form-urlencoded",
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	if fake.notes[0].Title != "New title" {
+		t.Fatalf("title = %q", fake.notes[0].Title)
+	}
+}
+
+func TestSaveBlankTitleRefused(t *testing.T) {
+	note := testNote("human/2026/12/2026-12-12-t.md", "alpha", "Old", "body")
+	fake := &fakeNotes{notes: []store.Note{note}}
+	h := newServerWith(fake).Handler()
+	form := url.Values{"body": {"body"}, "title": {"  "}, "updated": {note.Updated.Format("2006-01-02T15:04:05Z07:00")}}
+	rec := do(t, h, http.MethodPost, "/n/"+note.Rel, "", strings.NewReader(form.Encode()), map[string]string{
+		"Origin": "http://127.0.0.1:7777", "Content-Type": "application/x-www-form-urlencoded",
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status %d, want 400", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "title is required") {
+		t.Fatalf("missing title error: %s", rec.Body.String())
+	}
+}

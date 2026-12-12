@@ -57,7 +57,7 @@
 
 /* Catppuccin Macchiato (dark). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     color-scheme: dark;
     --base: #24273a;
     --mantle: #1e2030;
@@ -81,6 +81,32 @@
     --teal: #8bd5ca;
   }
 }
+
+
+/* Manual override set by the theme toggle. */
+:root[data-theme="macchiato"] {
+    color-scheme: dark;
+    --base: #24273a;
+    --mantle: #1e2030;
+    --crust: #181926;
+    --surface0: #363a4f;
+    --surface1: #494d64;
+    --surface2: #5b6078;
+    --overlay0: #6e738d;
+    --overlay1: #8087a2;
+    --overlay2: #939ab7;
+    --text: #cad3f5;
+    --subtext0: #a5adcb;
+    --subtext1: #b8c0e0;
+    --blue: #8aadf4;
+    --lavender: #b7bdf8;
+    --red: #ed8796;
+    --green: #a6da95;
+    --yellow: #eed49f;
+    --peach: #f5a97f;
+    --mauve: #c6a0f6;
+    --teal: #8bd5ca;
+  }
 
 * { box-sizing: border-box; }
 
@@ -819,10 +845,13 @@ form#note-form { margin-top: 1rem; }
 .field select { flex: 1; }
 
 .note-actions {
-  justify-content: flex-end;
-  margin: 0 0 0.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
   font-size: 0.9rem;
 }
+.note-actions .delete { display: flex; margin: 0; }
 
 .actions {
   display: flex;
@@ -841,3 +870,88 @@ form.delete { display: flex; gap: 0.5rem; align-items: center; margin: 0; }
   background: var(--mantle);
   text-align: left;
 }
+
+/* Minimal quick results under the header search box. */
+.quick {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  width: min(38rem, 80vw);
+  padding: 0.25rem;
+  border: 1px solid var(--surface0);
+  border-radius: 8px;
+  background: var(--mantle);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  max-height: 60vh;
+  overflow: auto;
+  z-index: 95;
+}
+.quick-row { display: block; padding: 0.35rem 0.5rem; border-radius: 5px; }
+.quick-row:hover, .quick-row:focus { background: var(--surface0); text-decoration: none; }
+.quick-title { display: block; color: var(--text); }
+.quick-snippet {
+  display: block;
+  color: var(--subtext0);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+
+/* Split editor: the page itself never scrolls; each pane does. */
+body.editor-page { overflow: hidden; }
+body.editor-page main {
+  max-width: none;
+  height: calc(100dvh - 3.35rem);
+  padding: 0.75rem 1.25rem 1rem;
+  display: flex;
+  flex-direction: column;
+}
+body.editor-page #note-form {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.editor-bar { display: flex; align-items: center; gap: 0.5rem; }
+.editor-spacer { flex: 1; }
+.editor-title {
+  flex: 0 1 42%;
+  font: inherit;
+  font-weight: 700;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--surface0);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+}
+.editor-tags {
+  flex: 0 1 20rem;
+  min-width: 8rem;
+  font: inherit;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--surface0);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+}
+.editor-bar button { padding: 0.3rem 0.8rem; }
+body.editor-page #editor-split { flex: 1; min-height: 0; }
+body.editor-page #source-pane,
+body.editor-page #preview-pane { height: auto; min-height: 0; display: flex; flex-direction: column; }
+body.editor-page #preview-pane { overflow: auto; }
+body.editor-page #source-pane .CodeMirror { height: 100%; }
+
+.theme-toggle {
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--surface0);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--subtext0);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.theme-toggle:hover { color: var(--text); border-color: var(--overlay0); }

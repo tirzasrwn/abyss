@@ -16,7 +16,9 @@ func TestEditorMarkupSplitContract(t *testing.T) {
 		`id="preview-pane"`,
 		`id="preview"`,
 		`id="body"`,
-		`class="actions sticky-actions"`,
+		`class="editor-bar"`,
+		`name="title"`,
+		`value="{{.FormTitle}}"`,
 		`name="tags"`,
 		`list="known-tags"`,
 		`value="{{.TagsText}}"`,
@@ -63,7 +65,7 @@ func TestEditorStyleSplitContract(t *testing.T) {
 		}
 	}
 
-	if block := cssBlock(css, "#preview-pane"); !strings.Contains(block, "overflow-y: auto") {
+	if block := cssBlock(css, "body.editor-page #preview-pane"); !strings.Contains(block, "overflow: auto") {
 		t.Errorf("#preview-pane must scroll locally, block:\n%s", block)
 	}
 	if !strings.Contains(css, "#source-pane #body") || !strings.Contains(css, "overflow-y: auto") {

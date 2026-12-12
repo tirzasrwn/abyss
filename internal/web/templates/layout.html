@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · abyss</title>
+<script>
+  try {
+    var t = localStorage.getItem("abyss-theme");
+    if (t === "dark") document.documentElement.setAttribute("data-theme", "macchiato");
+    if (t === "light") document.documentElement.setAttribute("data-theme", "latte");
+  } catch (e) {}
+</script>
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/highlight-catppuccin.css">
 {{if .Editor}}
@@ -11,19 +18,29 @@
 <link rel="stylesheet" href="/static/codemirror/catppuccin.css">
 {{end}}
 </head>
-<body data-q="{{.Query}}" data-rel="{{.Rel}}">
+<body class="{{if .Editor}}editor-page{{end}}" data-q="{{.Query}}" data-rel="{{.Rel}}">
 <header class="site">
   <a class="brand" href="/">abyss</a>
-  <form class="search" action="/search" method="get">
-    <input type="search" name="q" value="{{.Query}}" placeholder="search notes" aria-label="search notes">
-    <button type="submit">search</button>
+  <form class="search" action="/search" method="get" role="search">
+    <input type="search" name="q" value="{{.Query}}" placeholder="search notes" aria-label="search notes" autocomplete="off">
+    <div id="quick-results" class="quick" hidden></div>
   </form>
+  <button type="button" id="theme-toggle" class="theme-toggle" aria-label="toggle color theme" title="switch theme">dark</button>
   <div class="sync">
     <span class="sync-state sync-{{.SyncState}}">{{.SyncState}}</span>
     {{if .SyncAt}}<span class="meta">synced {{.SyncAt}}</span>{{end}}
     {{if .SyncErr}}<span class="sync-err" title="{{.SyncErr}}">{{.SyncErr}}</span>{{end}}
     <form method="post" action="/sync"><button type="submit">sync now</button></form>
   </div>
+  {{if and .Note .Rel (not .Editor)}}
+  <div class="note-actions">
+    <a href="/n/{{.Rel}}/edit">edit</a>
+    <form method="post" action="/n/{{.Rel}}/delete" class="delete">
+      <input type="hidden" name="updated" value="{{.Note.Updated.Format "2006-01-02T15:04:05Z07:00"}}">
+      <button type="submit">delete</button>
+    </form>
+  </div>
+  {{end}}
   <a class="new-note" href="/new">new note</a>
 </header>
 <main>
@@ -51,6 +68,7 @@
 <script defer src="/static/mermaid.min.js"></script>
 <script defer src="/static/highlight.min.js"></script>
 <script defer src="/static/viewer.js"></script>
+<script defer src="/static/theme.js"></script>
 <script defer src="/static/search.js"></script>
 {{if .Editor}}
 <script defer src="/static/editor.js"></script>

@@ -62,14 +62,15 @@ func (s *Server) handleEdit(w http.ResponseWriter, r *http.Request, rel string) 
 		return
 	}
 	s.renderPage(w, s.editor, pageData{
-		Title:    "edit " + note.Title,
-		Editor:   true,
-		Note:     &note,
-		Rel:      note.Rel,
-		BodyText: string(note.Body),
-		Updated:  note.Updated.Format(time.RFC3339),
-		TagsText: strings.Join(note.Tags, ", "),
-		Tags:     s.tagNames(),
+		Title:     "edit " + note.Title,
+		Editor:    true,
+		Note:      &note,
+		Rel:       note.Rel,
+		BodyText:  string(note.Body),
+		Updated:   note.Updated.Format(time.RFC3339),
+		TagsText:  strings.Join(note.Tags, ", "),
+		FormTitle: note.Title,
+		Tags:      s.tagNames(),
 	})
 }
 
@@ -115,25 +116,33 @@ func (s *Server) handleSave(w http.ResponseWriter, r *http.Request, rel string) 
 		tags = parseTags(tagsText)
 	}
 
-	note, err := s.Store.Update(store.WriteOpts{
-		Actor: store.Human, IfUpdated: updated, Force: force, Tags: tags,
-	}, rel, body)
-	if errors.Is(err, store.ErrTagsRequired) {
+	opts := store.WriteOpts{Actor: store.Human, IfUpdated: updated, Force: force, Tags: tags}
+	titleText := r.PostFormValue("title")
+	if r.PostForm.Has("title") {
+		opts.Title = &titleText
+	}
+	note, err := s.Store.Update(opts, rel, body)
+	if errors.Is(err, store.ErrTagsRequired) || errors.Is(err, store.ErrTitleRequired) {
 		current, readErr := s.Store.ReadActor(store.Human, rel)
 		if readErr != nil {
 			http.NotFound(w, r)
 			return
 		}
+		msg := "at least one tag is required; use untagged if unsure"
+		if errors.Is(err, store.ErrTitleRequired) {
+			msg = "title is required"
+		}
 		s.renderPageStatus(w, s.editor, pageData{
-			Title:    "edit " + current.Title,
-			Editor:   true,
-			Note:     &current,
-			Rel:      rel,
-			BodyText: string(body),
-			Updated:  r.PostFormValue("updated"),
-			TagsText: tagsText,
-			Tags:     s.tagNames(),
-			Err:      "at least one tag is required; use untagged if unsure",
+			Title:     "edit " + current.Title,
+			Editor:    true,
+			Note:      &current,
+			Rel:       rel,
+			BodyText:  string(body),
+			Updated:   r.PostFormValue("updated"),
+			TagsText:  tagsText,
+			FormTitle: titleText,
+			Tags:      s.tagNames(),
+			Err:       msg,
 		}, http.StatusBadRequest)
 		return
 	}
@@ -156,10 +165,6 @@ func (s *Server) handleSave(w http.ResponseWriter, r *http.Request, rel string) 
 func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request, rel string) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	if r.PostFormValue("confirm") == "" {
-		http.Error(w, "delete needs confirmation", http.StatusBadRequest)
 		return
 	}
 	updated, ok := parseUpdated(r.PostFormValue("updated"))

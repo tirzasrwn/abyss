@@ -56,14 +56,17 @@ type WriteOpts struct {
 	Force      bool
 	// Tags replaces the note's tags when non-nil; nil keeps them.
 	Tags []string
+	// Title replaces the note title when non-nil.
+	Title *string
 }
 
 var (
-	ErrTagsRequired = errors.New("store: at least one tag is required")
-	ErrNotAllowed   = errors.New("store: not allowed")
-	ErrStale        = errors.New("store: note changed since it was read")
-	ErrUntracked    = errors.New("store: note is not tracked by git")
-	ErrAmbiguousRef = errors.New("store: ambiguous ref")
+	ErrTagsRequired  = errors.New("store: at least one tag is required")
+	ErrTitleRequired = errors.New("store: title is required")
+	ErrNotAllowed    = errors.New("store: not allowed")
+	ErrStale         = errors.New("store: note changed since it was read")
+	ErrUntracked     = errors.New("store: note is not tracked by git")
+	ErrAmbiguousRef  = errors.New("store: ambiguous ref")
 )
 
 type Store struct {

@@ -76,6 +76,13 @@ func (s *Store) Update(w WriteOpts, ref string, body []byte) (Note, error) {
 	if err := staleErr(n, w); err != nil {
 		return Note{}, err
 	}
+	if w.Title != nil {
+		title := strings.TrimSpace(*w.Title)
+		if title == "" {
+			return Note{}, ErrTitleRequired
+		}
+		n.Title = title
+	}
 	if w.Tags != nil {
 		tags, err := CanonicalTags(w.Tags)
 		if err != nil {

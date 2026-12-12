@@ -20,6 +20,55 @@ slug: lowercase `[a-z0-9._-]`, so `Web UI` and `web-ui` are the same tag.
 
 Reuse an existing tag exactly; do not invent variants.
 
+## How to write a note
+
+A note is a small report, not a chat message. Write it so a human and a later
+agent both understand it without this conversation. Match the human's report
+style: complete sentences, full context, visual first.
+
+Shape:
+
+```markdown
+# <judul yang menjelaskan isi>
+
+> Ringkasan 3-5 baris: apa masalahnya, apa yang ditemukan, rekomendasinya.
+
+## Konteks
+
+## Detail / temuan
+
+```mermaid
+flowchart TD
+    A["masalah"] --> B["akar penyebab"] --> C["perbaikan"]
+```
+
+## Data / bukti
+
+| opsi | biaya | catatan |
+|---|---|---|
+
+## Keputusan dan alasan
+
+## Langkah berikutnya
+```
+
+Rules:
+
+- **Mermaid first.** If a diagram replaces two paragraphs, draw it. One diagram
+  per major section when it helps; do not duplicate the diagram in prose.
+  Diagram types: flow/decision `flowchart TD`, services `sequenceDiagram`,
+  lifecycle `stateDiagram-v2`, domain `mindmap`, schedule `gantt`,
+  chronology `timeline`, proportions `pie`, code/db `classDiagram`/`erDiagram`.
+- Keep mermaid valid: quote labels that contain `()[]{}:;,` (`A["biaya (USD)"]`);
+  no literal `"` inside quoted labels; no `;` in sequence messages; `timeline`
+  events must not contain `:`.
+- Tables for comparisons and numbers; code blocks for commands, errors, paths,
+  verbatim output.
+- Decisions include the reason; the last section lists concrete next steps.
+- Language follows the human (Indonesian notes: Indonesian prose, technical
+  terms and paths verbatim).
+- No emoji, no filler. Length follows the material, not the chat style.
+
 ## Save findings
 
 ```bash

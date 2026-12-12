@@ -85,6 +85,13 @@ func (f *fakeNotes) Update(w store.WriteOpts, ref string, body []byte) (store.No
 		if !w.Force && !w.IfUpdated.IsZero() && !f.notes[i].Updated.Equal(w.IfUpdated) {
 			return store.Note{}, store.ErrStale
 		}
+		if w.Title != nil {
+			title := strings.TrimSpace(*w.Title)
+			if title == "" {
+				return store.Note{}, store.ErrTitleRequired
+			}
+			f.notes[i].Title = title
+		}
 		if w.Tags != nil {
 			tags, err := store.CanonicalTags(w.Tags)
 			if err != nil {
@@ -230,7 +237,7 @@ func TestViewRendersMarkdown(t *testing.T) {
 	if !strings.Contains(body, "<strong>bold</strong>") {
 		t.Errorf("markdown strong not rendered")
 	}
-	if strings.Contains(body, "<script>") {
+	if strings.Contains(body, "<script>alert(1)</script>") {
 		t.Errorf("raw HTML must not be rendered:\n%s", body)
 	}
 	for _, want := range []string{"Hi Note", "web-ui", `href="/"`} {
@@ -491,7 +498,7 @@ func TestSaveUpdatesBody(t *testing.T) {
 	}
 }
 
-func TestDeleteRequiresConfirmPage(t *testing.T) {
+func TestDeleteNeedsNoConfirmPage(t *testing.T) {
 	note := testNote("human/2026/12/2026-12-12-x.md", "p", "X", "body")
 	s := newTestServer(note)
 	h := s.Handler()
@@ -499,22 +506,11 @@ func TestDeleteRequiresConfirmPage(t *testing.T) {
 	rec := postForm(t, h, "/n/"+note.Rel+"/delete", map[string]string{
 		"updated": note.Updated.Format(time.RFC3339),
 	})
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("missing confirm: status %d, want 400", rec.Code)
-	}
-	if len(fakeStore(s).notes) != 1 {
-		t.Fatalf("delete without confirm removed the note")
-	}
-
-	rec = postForm(t, h, "/n/"+note.Rel+"/delete", map[string]string{
-		"updated": note.Updated.Format(time.RFC3339),
-		"confirm": "on",
-	})
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status %d, want 303: %s", rec.Code, rec.Body.String())
 	}
 	if len(fakeStore(s).notes) != 0 {
-		t.Fatalf("confirmed delete left %d notes", len(fakeStore(s).notes))
+		t.Fatalf("delete left %d notes", len(fakeStore(s).notes))
 	}
 }
 
