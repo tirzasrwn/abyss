@@ -1,0 +1,18 @@
+{{define "content"}}
+<h1>Search</h1>
+{{if .Query}}
+<p class="meta">{{len .Hits}} result(s) for “{{.Query}}”</p>
+{{range .Hits}}
+<article class="hit">
+  <h2><a href="/n/{{.Note.Rel}}">{{.Note.Title}}</a></h2>
+  <p class="meta">{{.Note.Project}} · score {{.Score}}</p>
+  <p class="snippet">{{.Snippet}}</p>
+</article>
+{{else}}
+<p class="empty">No matches.</p>
+{{end}}
+{{else}}
+<p class="empty">Type a query above.</p>
+{{end}}
+<p class="back"><a href="/">← all notes</a></p>
+{{end}}
