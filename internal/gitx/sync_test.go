@@ -191,6 +191,10 @@ func TestSyncOfflineReturnsError(t *testing.T) {
 	if err == nil {
 		t.Fatal("Sync against a missing remote returned nil")
 	}
+	var conflict *ConflictError
+	if errors.As(err, &conflict) {
+		t.Fatalf("offline error reported as a rebase conflict: %v", err)
+	}
 	if elapsed >= 4*time.Second {
 		t.Fatalf("Sync took %v; it likely waited on input", elapsed)
 	}

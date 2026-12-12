@@ -166,3 +166,59 @@ func TestCommitRejectsNoPaths(t *testing.T) {
 		t.Fatal("Commit accepted an empty path list")
 	}
 }
+
+func TestCommitOnlyCommitsGivenPaths(t *testing.T) {
+	r, dir := newTempRepo(t)
+	writeFile(t, dir, "notes/one.md", "one\n")
+	writeFile(t, dir, "notes/other.md", "other\n")
+	gitOut(t, dir, "add", "notes/other.md")
+
+	writeFile(t, dir, "notes/one.md", "one changed\n")
+	if err := r.Commit([]string{"notes/one.md"}, "update one"); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+
+	if got := gitOut(t, dir, "show", "--name-only", "--format=", "HEAD"); got != "notes/one.md" {
+		t.Fatalf("commit touched %q, want only notes/one.md", got)
+	}
+	if got := gitOut(t, dir, "diff", "--cached", "--name-only"); got != "notes/other.md" {
+		t.Fatalf("staged after commit = %q, want notes/other.md still staged", got)
+	}
+}
+
+func TestCommitStagedDeletion(t *testing.T) {
+	r, dir := newTempRepo(t)
+	writeFile(t, dir, "notes/gone.md", "bye\n")
+	if err := r.Commit([]string{"notes/gone.md"}, "add gone"); err != nil {
+		t.Fatalf("Commit add: %v", err)
+	}
+	if err := os.Remove(filepath.Join(dir, "notes/gone.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Commit([]string{"notes/gone.md"}, "remove gone"); err != nil {
+		t.Fatalf("Commit delete: %v", err)
+	}
+	if got := gitOut(t, dir, "show", "--name-status", "--format=", "HEAD"); got != "D\tnotes/gone.md" {
+		t.Fatalf("delete commit = %q, want D notes/gone.md", got)
+	}
+}
+
+func TestNetworkEnvForcesNoPrompt(t *testing.T) {
+	t.Setenv("GIT_TERMINAL_PROMPT", "1")
+
+	env := networkEnv(nil)
+	if n := strings.Count(strings.Join(env, "\n"), "GIT_TERMINAL_PROMPT="); n != 1 {
+		t.Fatalf("GIT_TERMINAL_PROMPT appears %d times, want 1", n)
+	}
+	if len(env) == 0 || env[len(env)-1] != "GIT_TERMINAL_PROMPT=0" {
+		t.Fatalf("no-prompt default missing: %v", env)
+	}
+
+	env = networkEnv([]string{"GIT_TERMINAL_PROMPT=1"})
+	if n := strings.Count(strings.Join(env, "\n"), "GIT_TERMINAL_PROMPT="); n != 1 {
+		t.Fatalf("caller override duplicated: %v", env)
+	}
+	if env[len(env)-1] != "GIT_TERMINAL_PROMPT=1" {
+		t.Fatalf("caller override lost: %v", env)
+	}
+}
