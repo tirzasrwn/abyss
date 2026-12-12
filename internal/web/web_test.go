@@ -237,6 +237,27 @@ func TestViewUnknownNoteIs404(t *testing.T) {
 	}
 }
 
+func TestEncodedTraversalIs404(t *testing.T) {
+	h := newTestServer().Handler()
+	for _, target := range []string{
+		"/n/%2e%2e/%2e%2e/etc/passwd",
+		"/n/%2e%2e/%2e%2e/etc/passwd.md",
+		"/n/agent/%2e%2e/secret.md",
+		"/n/agent/2026/12/x.md/edit",
+	} {
+		rec := do(t, h, http.MethodGet, target, "", nil, nil)
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s: status %d", target, rec.Code)
+		}
+	}
+	rec := do(t, h, http.MethodPost, "/n/%2e%2e/escape.md", "", strings.NewReader("body=x"), map[string]string{
+		"Origin": "http://127.0.0.1:7777",
+	})
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("post traversal: status %d", rec.Code)
+	}
+}
+
 func TestSearchPage(t *testing.T) {
 	h := newTestServer(
 		testNote("agent/2026/12/2026-12-12-cache.md", "infra", "Redis cache", "We use redis for the cache layer."),

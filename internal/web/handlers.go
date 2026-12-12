@@ -94,7 +94,15 @@ func (s *Server) handleNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if trimmed, ok := strings.CutSuffix(rel, "/edit"); ok {
+		if !safeRef(trimmed) {
+			http.NotFound(w, r)
+			return
+		}
 		s.handleEdit(w, r, trimmed)
+		return
+	}
+	if !safeRef(rel) {
+		http.NotFound(w, r)
 		return
 	}
 	note, err := s.Store.ReadActor(store.Human, rel)
@@ -187,10 +195,35 @@ func (s *Server) handleNotePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if trimmed, ok := strings.CutSuffix(rel, "/delete"); ok {
+		if !safeRef(trimmed) {
+			http.NotFound(w, r)
+			return
+		}
 		s.handleDelete(w, r, trimmed)
 		return
 	}
+	if !safeRef(rel) {
+		http.NotFound(w, r)
+		return
+	}
 	s.handleSave(w, r, rel)
+}
+
+// safeRef rejects anything that is not a repo-relative markdown note path, so
+// URL-encoded traversal never reaches the store.
+func safeRef(rel string) bool {
+	if rel == "" || strings.HasPrefix(rel, "/") || strings.Contains(rel, `\`) {
+		return false
+	}
+	if !strings.HasSuffix(rel, ".md") {
+		return false
+	}
+	for _, seg := range strings.Split(rel, "/") {
+		if seg == "" || seg == "." || seg == ".." {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Server) handleSave(w http.ResponseWriter, r *http.Request, rel string) {
