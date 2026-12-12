@@ -21,7 +21,8 @@ go install ./cmd/abyss
 ```bash
 abyss init --remote https://github.com/<you>/abyss-notes.git \
   --username <you> --email <you@example.com>
-# reads the API key from stdin (or ABYSS_API_KEY), never from a flag
+# reads the API key from stdin, ABYSS_API_KEY, or an existing config api_key
+# (never from a flag, so it stays out of shell history)
 ```
 
 Config is written to `~/.config/abyss/config` with mode `0600`:

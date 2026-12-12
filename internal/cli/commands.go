@@ -53,7 +53,10 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	if key == "" {
-		return fail(stderr, errors.New("init: API key required on stdin or in ABYSS_API_KEY"))
+		key = cfg.APIKey
+	}
+	if key == "" {
+		return fail(stderr, errors.New("init: API key required on stdin, in ABYSS_API_KEY, or in the config api_key field"))
 	}
 	cfg.APIKey = key
 	if err := cfg.Validate(); err != nil {

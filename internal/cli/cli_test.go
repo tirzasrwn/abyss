@@ -636,6 +636,37 @@ func TestInitEmptyRemote(t *testing.T) {
 	}
 }
 
+func TestInitUsesConfigAPIKey(t *testing.T) {
+	root := t.TempDir()
+	bare := filepath.Join(root, "remote.git")
+	gitOutLocal(t, "", "init", "-q", "--bare", "-b", "main", bare)
+	cfgPath := filepath.Join(root, "config")
+	clone := filepath.Join(root, "clone")
+	t.Setenv("ABYSS_CONFIG", cfgPath)
+	t.Setenv("ABYSS_API_KEY", "")
+	if err := config.Save(cfgPath, config.Config{
+		Remote: "file://" + filepath.ToSlash(bare), Username: "Tester",
+		Email: "tester@example.com", APIKey: "from-config", Clone: clone,
+		Addr: "127.0.0.1:7777",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	code, _, errs := runCLI(t, strings.NewReader(""),
+		"init", "--remote", "file://"+filepath.ToSlash(bare),
+		"--username", "Tester", "--email", "tester@example.com", "--clone", clone)
+	if code != 0 {
+		t.Fatalf("code %d, stderr %q", code, errs)
+	}
+	cfg, err := config.LoadFrom(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.APIKey != "from-config" {
+		t.Fatalf("api key %q", cfg.APIKey)
+	}
+}
+
 func TestAskpass(t *testing.T) {
 	newFixture(t)
 	if code, out, errs := runCLI(t, strings.NewReader(""), "askpass", "Username for 'https://github.com':"); code != 0 || out != "Tester\n" {
