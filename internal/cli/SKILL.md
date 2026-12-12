@@ -18,7 +18,10 @@ slug: lowercase `[a-z0-9._-]`, so `Web UI` and `web-ui` are the same tag.
 3. If the tag is unknown or context is thin: `abyss search <terms>` or
    `abyss search --json <terms>`.
 
-Reuse an existing tag exactly; do not invent variants.
+Tags are not a closed list: `abyss tags` shows what exists, and you may create
+a new tag when a note does not fit any of them. Prefer an existing tag when it
+genuinely fits, avoid near-duplicates (`web-ui` vs `webui`), and let the store
+canonicalize the slug. New tags show up in `abyss tags` once the note is saved.
 
 ## How to write a note
 
