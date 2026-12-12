@@ -70,14 +70,6 @@ func Open(repo string, git *gitx.Repo) (*Store, error) {
 	return &Store{repo: repo, git: git}, nil
 }
 
-func (s *Store) Create(o CreateOpts) (Note, error) { return Note{}, ErrNotAllowed }
-
-func (s *Store) Update(w WriteOpts, ref string, body []byte) (Note, error) {
-	return Note{}, ErrNotAllowed
-}
-
-func (s *Store) Delete(w WriteOpts, ref string) error { return ErrNotAllowed }
-
 func (s *Store) ReadActor(a Actor, ref string) (Note, error) {
 	rel, err := Resolve(s.repo, ref)
 	if err != nil {
