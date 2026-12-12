@@ -73,6 +73,45 @@ func TestStyleHasViewerTokens(t *testing.T) {
 	}
 }
 
+// TestStyleTagAndSearchSurfaces pins the chip, row and live-search styling
+// added for the tags/search review round, including the TOC padding that must
+// only apply when the rail is visible.
+func TestStyleTagAndSearchSurfaces(t *testing.T) {
+	css := stripCSSComments(readAsset(t, "assets/style.css"))
+
+	if !strings.Contains(css, "body:has(nav.toc:not([hidden])) main") {
+		t.Error("style.css must reserve TOC padding only when nav.toc is not hidden")
+	}
+	if strings.Contains(css, "body:has(nav.toc) main") {
+		t.Error("style.css still uses the always-matching body:has(nav.toc) selector")
+	}
+
+	for _, want := range []string{
+		".tag {",
+		".tag-cloud",
+		".tags-index",
+		".tag-cloud .count",
+		"ul.notes li:hover",
+		"ul.notes li > .meta",
+		".search-results",
+		".search-note {",
+		".search-note-head",
+		".search-note-title",
+		".search-tags",
+		".search-matches",
+		".search-match {",
+		".search-match:hover",
+		".search-line",
+		".search-snippet",
+		".search-status",
+		".search-snippet mark",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("style.css missing surface rule %q", want)
+		}
+	}
+}
+
 // TestFontAssetsVendored guards the two vendored FiraCode faces: present,
 // non-empty, and real WOFF2 (magic "wOF2").
 func TestFontAssetsVendored(t *testing.T) {

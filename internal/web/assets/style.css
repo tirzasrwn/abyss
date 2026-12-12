@@ -126,9 +126,11 @@ main {
   min-width: 0;
 }
 
-/* Leave room for the fixed TOC rail instead of capping the reading column. */
+/* Leave room for the fixed TOC rail instead of capping the reading column.
+ * Only when the rail is actually visible; a [hidden] nav must not reserve
+ * space on pages that never open it. */
 @media (min-width: 1200px) {
-  body:has(nav.toc) main { padding-right: 17rem; }
+  body:has(nav.toc:not([hidden])) main { padding-right: 17rem; }
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -251,19 +253,80 @@ button:active { background: var(--surface2); }
   color: var(--subtext0);
 }
 
+/* Tag chips: dense enough to sit inside a meta line or a cloud. */
+.tag {
+  display: inline-block;
+  padding: 0.08rem 0.55rem;
+  border-radius: 999px;
+  background: var(--surface0);
+  color: var(--subtext1);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+a.tag:hover,
+a.tag:focus-visible {
+  background: var(--surface1);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.tags-index { margin: 2rem 0 1.5rem; }
+.tags-index h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
+
+.tag-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.6rem;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag-cloud li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.tag-cloud .count { padding: 0 0.4rem; }
+
 ul.notes { list-style: none; margin: 0.25rem 0 1.5rem; padding: 0; }
 
 ul.notes li {
   display: flex;
-  gap: 0.75rem;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.75rem;
   align-items: baseline;
-  padding: 0.2rem 0;
+  padding: 0.45rem 0.55rem;
   border-bottom: 1px solid color-mix(in srgb, var(--surface0) 50%, transparent);
+  border-radius: 6px;
+}
+
+ul.notes li:hover { background: var(--mantle); }
+
+ul.notes li > a:first-child {
+  flex: 1 1 12rem;
+  min-width: 0;
+  order: 1;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+ul.notes li > .tag { order: 2; }
+
+ul.notes li > .meta {
+  order: 3;
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 ul.notes li a { color: var(--text); }
 ul.notes li a:hover { color: var(--blue); }
+ul.notes li a.tag { color: var(--subtext1); }
+ul.notes li a.tag:hover { background: var(--surface1); color: var(--text); }
 
 .meta, .snippet, .empty {
   color: var(--subtext0);
@@ -280,6 +343,72 @@ article.hit h2 { margin: 0 0 0.2rem; font-size: 1.05rem; border: 0; }
 article.hit h2 a { color: var(--text); }
 article.hit h2 a:hover { color: var(--blue); }
 .snippet { text-align: justify; }
+
+/* Live search rows emitted by assets/search.js: one block per match, with the
+ * muted line label on the left and a wrapping snippet on the right. */
+.search-results { margin: 1rem 0 2rem; }
+
+.search-note {
+  margin: 0 0 1.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--surface0);
+}
+
+.search-note-head { margin: 0.2rem 0 0.25rem; font-size: 1.05rem; border: 0; }
+
+.search-note-title { color: var(--text); }
+.search-note-title:hover { color: var(--blue); }
+
+.search-tags { margin: 0.15rem 0 0.5rem; }
+
+.search-matches {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0.4rem 0 0;
+}
+
+.search-match {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  padding: 0.3rem 0.55rem;
+  border-radius: 6px;
+  color: var(--text);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.search-match:hover,
+.search-match:focus-visible {
+  background: var(--surface0);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.search-line {
+  display: inline-block;
+  flex: 0 0 auto;
+  min-width: 5.5rem;
+  color: var(--subtext0);
+  font-size: 0.8rem;
+  text-align: right;
+}
+
+.search-snippet {
+  min-width: 0;
+  font-family: "Fira Code", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Keeps the query marks on the same yellow as the rest of the app. */
+.search-snippet mark {
+  background: color-mix(in srgb, var(--yellow) 32%, transparent);
+  color: inherit;
+}
+
+.search-status { margin: 0.25rem 0 0.75rem; }
 
 /* Reader prose: justified mono, no automatic hyphenation (mixed ID/EN). */
 .note-body { margin-top: 1.5rem; min-width: 0; overflow-wrap: break-word; }
