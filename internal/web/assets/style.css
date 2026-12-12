@@ -1,172 +1,623 @@
-/* Catppuccin: Latte (light) and Macchiato (dark), selected by the OS theme. */
-:root {
-  color-scheme: light dark;
-  --base: #eff1f5;      /* catppuccin latte base */
-  --mantle: #e6e9ef;    /* catppuccin latte mantle */
-  --text: #4c4f69;      /* catppuccin latte text */
-  --subtext: #6c6f85;   /* catppuccin latte subtext1 */
-  --surface: #ccd0da;   /* catppuccin latte surface0 */
-  --accent: #7287fd;    /* catppuccin latte lavender */
-  --code: #1e66f5;      /* catppuccin latte blue */
+/* Abyss reader stylesheet: Catppuccin Latte/Macchiato, jr-like typography.
+ *
+ * Every colour comes from a role variable so the viewer JS, the mermaid
+ * theme and highlight-catppuccin.css all read the same palette.
+ */
+
+@font-face {
+  font-family: "Fira Code";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/static/fonts/fira-code-400.woff2") format("woff2");
 }
 
+@font-face {
+  font-family: "Fira Code";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/static/fonts/fira-code-700.woff2") format("woff2");
+}
+
+/* Catppuccin Latte (light) is the default palette. */
+:root {
+  color-scheme: light dark;
+  --base: #eff1f5;
+  --mantle: #e6e9ef;
+  --crust: #dce0e8;
+  --surface0: #ccd0da;
+  --surface1: #bcc0cc;
+  --surface2: #acb0be;
+  --overlay0: #9ca0b0;
+  --overlay1: #8c8fa1;
+  --overlay2: #7c7f93;
+  --text: #4c4f69;
+  --subtext0: #6c6f85;
+  --subtext1: #5c5f77;
+  --blue: #1e66f5;
+  --lavender: #7287fd;
+  --red: #d20f39;
+  --green: #40a02b;
+  --yellow: #df8e1d;
+  --peach: #fe640b;
+  --mauve: #8839ef;
+  --teal: #179299;
+}
+
+@media (prefers-color-scheme: light) {
+  :root { color-scheme: light; }
+}
+
+/* Catppuccin Macchiato (dark). */
 @media (prefers-color-scheme: dark) {
   :root {
-    --base: #24273a;    /* catppuccin macchiato base */
-    --mantle: #1e2030;  /* catppuccin macchiato mantle */
-    --text: #cad3f5;    /* catppuccin macchiato text */
-    --subtext: #a5adcb; /* catppuccin macchiato subtext1 */
-    --surface: #363a4f; /* catppuccin macchiato surface0 */
-    --accent: #b7bdf8;  /* catppuccin macchiato lavender */
-    --code: #7dc4e4;    /* catppuccin macchiato sapphire */
+    color-scheme: dark;
+    --base: #24273a;
+    --mantle: #1e2030;
+    --crust: #181926;
+    --surface0: #363a4f;
+    --surface1: #494d64;
+    --surface2: #5b6078;
+    --overlay0: #6e738d;
+    --overlay1: #8087a2;
+    --overlay2: #939ab7;
+    --text: #cad3f5;
+    --subtext0: #a5adcb;
+    --subtext1: #b8c0e0;
+    --blue: #8aadf4;
+    --lavender: #b7bdf8;
+    --red: #ed8796;
+    --green: #a6da95;
+    --yellow: #eed49f;
+    --peach: #f5a97f;
+    --mauve: #c6a0f6;
+    --teal: #8bd5ca;
   }
 }
 
 * { box-sizing: border-box; }
 
+html { scroll-behavior: smooth; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
 body {
   margin: 0;
   background: var(--base);
   color: var(--text);
-  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 16px/1.6 "Fira Code", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-main { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+::selection {
+  background: color-mix(in srgb, var(--lavender) 35%, transparent);
+}
 
-a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
+:focus-visible {
+  outline: 2px solid var(--lavender);
+  outline-offset: 2px;
+}
 
+a {
+  color: var(--blue);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+/* The reading column: 78 mono characters is jr's book-like measure. */
+main {
+  max-width: min(78ch, 100%);
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 4rem;
+  min-width: 0;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--text);
+}
+
+h1 {
+  font-size: 2rem;
+  margin: 0 0 0.6em;
+  padding-bottom: 0.35em;
+  border-bottom: 1px solid var(--surface0);
+}
+
+h2 { font-size: 1.6rem; margin: 1.4em 0 0.5em; }
+h3 { font-size: 1.35rem; margin: 1.3em 0 0.45em; }
+h4 { font-size: 1.15rem; margin: 1.2em 0 0.4em; }
+h5, h6 { font-size: 1rem; margin: 1.1em 0 0.35em; }
+
+/* Header: brand, search, sync state, new note. */
 header.site {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
   align-items: center;
-  justify-content: space-between;
   padding: 0.75rem 1.25rem;
-  border-bottom: 1px solid var(--surface);
+  border-bottom: 1px solid var(--surface0);
   background: var(--mantle);
 }
 
-.brand { font-weight: 700; letter-spacing: 0.02em; color: var(--text); }
+.brand {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
 
-form.search { display: flex; gap: 0.5rem; }
-form.search input {
+.brand:hover { text-decoration: none; }
+
+form.search { display: flex; gap: 0.4rem; margin: 0; }
+
+input, select, textarea, button {
+  font: inherit;
+  color: var(--text);
+}
+
+form.search input,
+.field input,
+.field select {
   padding: 0.35rem 0.6rem;
-  border: 1px solid var(--surface);
+  border: 1px solid var(--surface1);
   border-radius: 6px;
   background: var(--base);
   color: var(--text);
 }
+
+form.search input::placeholder,
+textarea::placeholder { color: var(--overlay0); }
+
+button,
 form.search button {
   padding: 0.35rem 0.75rem;
-  border: 1px solid var(--surface);
+  border: 1px solid var(--surface1);
   border-radius: 6px;
-  background: var(--surface);
+  background: var(--surface0);
   color: var(--text);
   cursor: pointer;
 }
 
-h1, h2 { line-height: 1.25; }
+button:hover { background: var(--surface1); }
+button:active { background: var(--surface2); }
 
-.project h2 { display: flex; align-items: baseline; gap: 0.5rem; font-size: 1.1rem; }
-.project-name { color: var(--accent); }
-.count {
-  font-size: 0.8rem;
-  padding: 0 0.4rem;
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--subtext);
-}
-
-ul.notes { list-style: none; margin: 0.25rem 0 1.5rem; padding: 0; }
-ul.notes li { padding: 0.2rem 0; display: flex; gap: 0.75rem; justify-content: space-between; }
-
-.meta, .snippet, .empty, .back { color: var(--subtext); font-size: 0.9rem; }
-
-.note-body { margin-top: 1.5rem; }
-.note-body pre, .note-body code {
-  background: var(--mantle);
-  border-radius: 6px;
-  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
-}
-.note-body code { padding: 0.1rem 0.3rem; }
-.note-body pre { padding: 0.75rem 1rem; overflow-x: auto; }
-.note-body pre code { padding: 0; color: var(--code); }
-.note-body blockquote {
-  margin: 0;
-  padding-left: 1rem;
-  border-left: 3px solid var(--surface);
-  color: var(--subtext);
-}
-.note-body table { border-collapse: collapse; }
-.note-body th, .note-body td { border: 1px solid var(--surface); padding: 0.3rem 0.6rem; }
-
-article.hit { border-bottom: 1px solid var(--surface); padding-bottom: 0.75rem; margin-bottom: 1rem; }
-article.hit h2 { margin: 0 0 0.2rem; font-size: 1.05rem; }
-
-/* Header: sync status and the new-note link. */
 .sync { display: flex; gap: 0.5rem; align-items: center; margin-left: auto; }
 .sync form { margin: 0; }
+
 .sync-state {
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
-  background: var(--surface);
-  color: var(--subtext);
+  background: var(--surface0);
+  color: var(--subtext1);
   text-transform: lowercase;
 }
-.sync-state.sync-pending { color: var(--accent); }
-.sync-state.sync-failed { color: var(--code); }
+
+.sync-state.sync-pending { color: var(--yellow); }
+.sync-state.sync-failed { color: var(--red); }
+
 .sync-err {
   max-width: 18rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 0.8rem;
-  color: var(--code);
-}
-.new-note { font-weight: 600; }
-.sync button, .actions button, .toolbar button {
-  padding: 0.3rem 0.7rem;
-  border: 1px solid var(--surface);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
+  color: var(--red);
 }
 
-/* Editor and forms. */
+.new-note { font-weight: 600; margin-left: 0.5rem; }
+
+/* Index and search result lists. */
+.back { margin: 0 0 1rem; }
+.back a { color: var(--subtext0); }
+
+.project h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 1.1rem;
+  margin: 1.5rem 0 0.35rem;
+}
+
+.project-name { color: var(--lavender); }
+
+.count {
+  font-size: 0.75rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--surface0);
+  color: var(--subtext0);
+}
+
+ul.notes { list-style: none; margin: 0.25rem 0 1.5rem; padding: 0; }
+
+ul.notes li {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0.2rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--surface0) 50%, transparent);
+}
+
+ul.notes li a { color: var(--text); }
+ul.notes li a:hover { color: var(--blue); }
+
+.meta, .snippet, .empty {
+  color: var(--subtext0);
+  font-size: 0.85rem;
+}
+
+article.hit {
+  padding-bottom: 0.75rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--surface0);
+}
+
+article.hit h2 { margin: 0 0 0.2rem; font-size: 1.05rem; border: 0; }
+article.hit h2 a { color: var(--text); }
+article.hit h2 a:hover { color: var(--blue); }
+.snippet { text-align: justify; }
+
+/* Reader prose: justified mono, no automatic hyphenation (mixed ID/EN). */
+.note-body { margin-top: 1.5rem; min-width: 0; overflow-wrap: break-word; }
+
+.note-body p,
+.note-body li,
+.note-body blockquote p {
+  text-align: justify;
+  hyphens: manual;
+}
+
+.note-body > :first-child { margin-top: 0; }
+
+.note-body h1:not(:first-child) { margin-top: 1.2em; }
+
+.note-body ul,
+.note-body ol { padding-left: 1.4em; }
+
+.note-body li { margin: 0.2em 0; }
+
+.note-body li::marker { color: var(--subtext0); }
+
+/* Task lists: the glyph replaces the marker. */
+.note-body li.task-list-item { list-style: none; margin-left: -1.2em; }
+.note-body li.task-list-item input {
+  margin-right: 0.5em;
+  accent-color: var(--lavender);
+}
+
+.note-body hr {
+  border: 0;
+  border-top: 1px solid var(--surface0);
+  margin: 2rem 0;
+}
+
+.note-body strong { color: var(--text); }
+.note-body em { color: var(--subtext1); }
+.note-body del { color: var(--overlay1); }
+
+.note-body a { text-underline-offset: 0.18em; }
+
+/* Inline code sits on surface0; blocks sit on crust inside a border. */
+.note-body :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--surface0);
+  color: var(--text);
+  font-family: "Fira Code", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 0.94em;
+  overflow-wrap: break-word;
+}
+
+.note-body pre {
+  margin: 1.2em 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--surface0);
+  border-radius: 8px;
+  background: var(--crust);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-x: auto;
+}
+
+.note-body pre code {
+  background: none;
+  padding: 0;
+  border: 0;
+  color: var(--text);
+  font-family: "Fira Code", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: inherit;
+  white-space: pre;
+}
+
+/* highlight.js adds .hljs next to pre code.language-*; the .hljs-* token
+ * colours live in highlight-catppuccin.css, which reads the same variables. */
+.note-body pre code[class*="language-"] { tab-size: 4; }
+.hljs { background: transparent; }
+
+/* Mermaid fences: source is a code block until viewer.js renders the diagram. */
+.note-body pre.mermaid {
+  border-color: var(--surface1);
+  background: var(--mantle);
+  text-align: center;
+  white-space: pre-wrap;
+}
+
+.note-body pre.mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.mermaid-error {
+  margin: 0.5rem 0 0;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--red);
+  color: var(--red);
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+/* Blockquote = callout: lavender bar on mantle, no italics. */
+.note-body blockquote {
+  margin: 1.2em 0;
+  padding: 0.8rem 1rem;
+  border-left: 3px solid var(--lavender);
+  border-radius: 0 6px 6px 0;
+  background: var(--mantle);
+  color: var(--text);
+}
+
+.note-body blockquote > :first-child { margin-top: 0; }
+.note-body blockquote > :last-child { margin-bottom: 0; }
+
+/* Tables scroll inside their box; alignment comes from goldmark's inline style. */
+.note-body table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  margin: 1.2em 0;
+  border-collapse: collapse;
+  overflow-x: auto;
+  font-size: 0.92rem;
+}
+
+.note-body th,
+.note-body td {
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--surface0);
+  vertical-align: top;
+}
+
+.note-body th {
+  background: var(--mantle);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.note-body tbody tr:hover { background: var(--mantle); }
+
+.note-body img,
+.note-body video {
+  display: block;
+  max-width: 100%;
+  max-height: 80vh;
+  margin: 1rem auto;
+  border-radius: 6px;
+}
+
+.note-body figure { margin: 1.2em 0; text-align: center; }
+.note-body figcaption { color: var(--subtext0); font-size: 0.85rem; }
+
+.note-body kbd {
+  padding: 0.1em 0.4em;
+  border: 1px solid var(--surface1);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--surface0);
+  color: var(--text);
+  font-size: 0.85em;
+}
+
+/* Footnotes. */
+.note-body .footnotes {
+  margin-top: 2rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--surface0);
+  color: var(--subtext0);
+  font-size: 0.85rem;
+}
+
+.note-body .footnotes p { text-align: left; }
+
+/* Search highlight arriving from /search and viewer.js. */
+mark {
+  padding: 0 0.1em;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--yellow) 32%, transparent);
+  color: inherit;
+}
+
+/* Reading progress: 3px lavender bar at the top edge. */
+#progress {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 100;
+  width: 0;
+  height: 3px;
+  background: var(--lavender);
+  pointer-events: none;
+}
+
+/* Table of contents: fixed rail at >=1200px, drawer overlay below. */
+nav.toc {
+  display: none;
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 70;
+  width: min(20rem, 86vw);
+  padding: 4.5rem 1.4rem 2rem;
+  border-left: 1px solid var(--surface0);
+  background: var(--crust);
+  overflow-y: auto;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  text-align: left;
+}
+
+body.toc-open nav.toc { display: block; }
+
+nav.toc ol,
+nav.toc ul { margin: 0; padding: 0; list-style: none; }
+
+nav.toc li { margin: 0; }
+
+nav.toc a {
+  display: block;
+  padding: 0.2rem 0 0.2rem 0.6rem;
+  border-left: 2px solid transparent;
+  color: var(--subtext1);
+}
+
+nav.toc a:hover { color: var(--text); text-decoration: none; }
+
+.toc a.active {
+  border-left-color: var(--lavender);
+  color: var(--lavender);
+}
+
+nav.toc h2,
+nav.toc .toc-title {
+  margin: 0 0 0.6rem;
+  border: 0;
+  color: var(--subtext0);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 1200px) {
+  nav.toc {
+    display: block;
+    width: 15rem;
+    padding: 5.5rem 1rem 2rem;
+    border-left: 0;
+    background: transparent;
+  }
+}
+
+/* Full-screen overlays: help and diagram zoom. viewer.js opens them with
+ * .open; [hidden] always wins. */
+.overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  background: var(--crust);
+  color: var(--text);
+  overflow: auto;
+}
+
+.overlay.open,
+.overlay.is-open { display: flex; }
+
+.overlay[hidden] { display: none !important; }
+
+.overlay h2 {
+  margin-top: 0;
+  border: 0;
+}
+
+#help .panel,
+.overlay.help > div {
+  max-width: 40rem;
+  padding: 1.5rem;
+  border: 1px solid var(--surface0);
+  border-radius: 8px;
+  background: var(--mantle);
+}
+
+#diagram-zoom { cursor: zoom-out; }
+
+#diagram-zoom img,
+#diagram-zoom svg {
+  max-width: 95vw;
+  max-height: 92vh;
+  cursor: zoom-out;
+}
+
+/* Editor: CodeMirror keeps its own theme; the textarea and preview use ours. */
+.editor { max-width: min(78ch, 100%); }
+
 form#note-form { margin-top: 1rem; }
-.toolbar { display: flex; gap: 0.35rem; margin-bottom: 0.5rem; flex-wrap: wrap; }
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+}
+
 .toolbar button { padding: 0.25rem 0.55rem; }
+
 #body {
   width: 100%;
+  min-height: 24rem;
   padding: 0.75rem;
-  border: 1px solid var(--surface);
-  border-radius: 6px;
+  border: 1px solid var(--surface1);
+  border-radius: 8px;
   background: var(--base);
   color: var(--text);
-  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-family: "Fira Code", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 14px;
+  line-height: 1.55;
+  tab-size: 4;
+  resize: vertical;
 }
+
+#preview,
 .preview {
   margin-top: 1rem;
-  padding-top: 0.5rem;
-  border-top: 1px dashed var(--surface);
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--surface1);
 }
-.field { display: flex; gap: 0.75rem; align-items: center; }
-.field label { min-width: 4.5rem; color: var(--subtext); }
-.field input[type="text"], .field input:not([type]), .field select {
-  flex: 1;
-  padding: 0.35rem 0.6rem;
-  border: 1px solid var(--surface);
-  border-radius: 6px;
-  background: var(--base);
-  color: var(--text);
+
+.preview.note-body { margin-top: 1rem; }
+
+.field { display: flex; gap: 0.75rem; align-items: center; margin: 0.6rem 0; }
+.field label { min-width: 4.5rem; color: var(--subtext0); }
+.field input[type="text"],
+.field input:not([type]),
+.field select { flex: 1; }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  margin-top: 0.75rem;
 }
-.actions { display: flex; gap: 1rem; align-items: center; margin-top: 0.75rem; }
+
 form.delete { display: flex; gap: 0.5rem; align-items: center; margin: 0; }
+
 .error {
   padding: 0.6rem 0.8rem;
-  border-left: 3px solid var(--code);
-  background: var(--mantle);
+  border-left: 3px solid var(--red);
   border-radius: 4px;
+  background: var(--mantle);
+  text-align: left;
 }

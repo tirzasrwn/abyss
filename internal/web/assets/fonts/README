@@ -1,0 +1,19 @@
+# Fira Code (vendored)
+
+Two latin WOFF2 faces, served offline from the embedded binary.
+
+| file | source URL | sha256 |
+| --- | --- | --- |
+| `fira-code-400.woff2` | https://cdn.jsdelivr.net/npm/@fontsource/fira-code@5/files/fira-code-latin-400-normal.woff2 | `6dc9da171ccea71d525379ee1cbf51d143e31acac330a251bb71b3d6060e687c` |
+| `fira-code-700.woff2` | https://cdn.jsdelivr.net/npm/@fontsource/fira-code@5/files/fira-code-latin-700-normal.woff2 | `987306692df7c81d1ffa1efc98414dfaae10de5e178cfba8e22e92ad9c872e43` |
+
+Downloaded 2026-12-12 via `@fontsource/fira-code@5` on jsDelivr.
+
+## License
+
+Fira Code is Copyright (c) 2014, The Fira Code Project Authors
+(https://github.com/tonsky/FiraCode).
+
+Licensed under the SIL Open Font License, Version 1.1. The full license text is
+at https://scripts.sil.org/OFL. The font files may be bundled and served with
+this application; they may not be sold on their own.
