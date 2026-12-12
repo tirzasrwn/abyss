@@ -310,10 +310,26 @@
     overlay(el, true);
   }
 
+  function toggleToc() {
+    if (window.matchMedia && window.matchMedia("(min-width: 1200px)").matches) {
+      document.body.classList.toggle("toc-closed");
+      return;
+    }
+    document.body.classList.toggle("toc-open");
+  }
+
   function closeAll() {
     overlay(document.getElementById("help"), false);
     overlay(zoomEl(), false);
     document.body.classList.remove("toc-open");
+  }
+
+  function bindTocToggle() {
+    var button = document.getElementById("toc-toggle");
+    if (!button) return;
+    button.addEventListener("click", function () {
+      toggleToc();
+    });
   }
 
   function bindZoom() {
@@ -390,7 +406,7 @@
       case "t": {
         var toc = document.getElementById("toc");
         if (toc && !toc.hidden) {
-          document.body.classList.toggle("toc-open");
+          toggleToc();
           event.preventDefault();
         }
         break;
@@ -536,6 +552,7 @@
     window.addEventListener("resize", updateProgress);
     document.addEventListener("keydown", onKey);
     bindZoom();
+    bindTocToggle();
     var help = document.getElementById("help");
     overlay(help, false);
     if (help) {

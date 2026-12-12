@@ -1018,3 +1018,53 @@ nav.toc { font-size: 0.78rem; opacity: 0.88; }
   color: var(--subtext0);
   border: 0;
 }
+
+/* TOC hide/show: `t` or the header button. */
+.toc-toggle {
+  padding: 0.1rem 0.3rem;
+  border: 0;
+  background: none;
+  color: var(--subtext0);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.toc-toggle:hover { color: var(--text); }
+nav.toc { transition: opacity 0.12s ease; }
+body.toc-closed nav.toc { display: none !important; }
+@media (min-width: 1200px) {
+  body.toc-closed:has(nav.toc) main { padding-right: 2rem; }
+}
+
+/* Editor: lock the page, let each pane scroll. */
+html:has(body.editor-page) { height: 100%; overflow: hidden; }
+body.editor-page { height: 100dvh; }
+
+/* Toolbar becomes a slim vertical rail on the left of the source pane. */
+#source-pane {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr);
+  grid-template-areas: "tools editor";
+  gap: 0.35rem;
+}
+#source-pane .toolbar {
+  grid-area: tools;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.15rem;
+}
+#source-pane .toolbar button {
+  width: 100%;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  text-align: center;
+}
+#source-pane .CodeMirror,
+#source-pane #body { grid-area: editor; min-width: 0; }
+body.editor-page #source-pane {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr);
+  grid-template-areas: "tools editor";
+  flex-direction: row;
+}
