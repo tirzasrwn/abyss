@@ -4,9 +4,9 @@
 {{if .Err}}<p class="error">{{.Err}}</p>{{end}}
 <form method="post" action="/new" id="note-form">
   <p class="field">
-    <label for="project">project</label>
-    <input id="project" name="project" list="known-projects" value="{{.Project}}" required autofocus>
-    <datalist id="known-projects">{{range .Projects}}<option value="{{.}}">{{end}}</datalist>
+    <label for="tags">tags</label>
+    <input id="tags" name="tags" list="known-tags" value="{{.TagsText}}" placeholder="a, b" required autofocus>
+    <datalist id="known-tags">{{range .Tags}}<option value="{{.}}">{{end}}</datalist>
   </p>
   <p class="field">
     <label for="title">title</label>

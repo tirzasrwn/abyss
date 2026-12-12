@@ -89,8 +89,8 @@ func TestListNotesSkipsDotDirsAndNonMarkdown(t *testing.T) {
 	if notes[0].Rel != "agent/2026/12/2026-12-12-b.md" || notes[1].Rel != "human/2026/12/2026-12-12-a.md" {
 		t.Fatalf("unexpected notes: %+v", notes)
 	}
-	if notes[0].Project != "web-ui" || notes[1].Project != "web-ui" {
-		t.Fatalf("projects not parsed: %+v", notes)
+	if strings.Join(notes[0].Tags, ",") != "web-ui" || strings.Join(notes[1].Tags, ",") != "web-ui" {
+		t.Fatalf("tags not parsed: %+v", notes)
 	}
 }
 
@@ -108,17 +108,17 @@ func TestListNotesParseErrorNamesFile(t *testing.T) {
 	}
 }
 
-func TestProjectsCounts(t *testing.T) {
+func TestTagsCounts(t *testing.T) {
 	notes := []Note{
-		{Project: "alpha"},
-		{Project: "beta"},
-		{Project: "alpha"},
-		{Project: ""},
-		{Project: "beta"},
-		{Project: "alpha"},
+		{Tags: []string{"alpha"}},
+		{Tags: []string{"beta", "alpha"}},
+		{Tags: []string{"alpha"}},
+		{Tags: nil},
+		{Tags: []string{"beta", "alpha"}},
+		{Tags: []string{"alpha"}},
 	}
-	got := CountProjects(notes)
-	want := []ProjectCount{{"alpha", 3}, {"beta", 2}, {"", 1}}
+	got := CountTags(notes)
+	want := []TagCount{{"alpha", 5}, {"beta", 2}}
 	if len(got) != len(want) {
 		t.Fatalf("got %+v", got)
 	}

@@ -11,40 +11,40 @@ import (
 )
 
 type noteOut struct {
-	Rel     string `json:"rel"`
-	Project string `json:"project"`
-	Title   string `json:"title"`
-	Author  string `json:"author"`
-	Created string `json:"created,omitempty"`
-	Updated string `json:"updated,omitempty"`
+	Rel     string   `json:"rel"`
+	Tags    []string `json:"tags"`
+	Title   string   `json:"title"`
+	Author  string   `json:"author"`
+	Created string   `json:"created,omitempty"`
+	Updated string   `json:"updated,omitempty"`
 }
 
-type projectOut struct {
-	Project string `json:"project"`
-	Count   int    `json:"count"`
+type tagOut struct {
+	Tag   string `json:"tag"`
+	Count int    `json:"count"`
 }
 
 type hitOut struct {
-	Rel     string `json:"rel"`
-	Score   int    `json:"score"`
-	Snippet string `json:"snippet"`
-	Project string `json:"project"`
-	Title   string `json:"title"`
+	Rel     string   `json:"rel"`
+	Score   int      `json:"score"`
+	Snippet string   `json:"snippet"`
+	Tags    []string `json:"tags"`
+	Title   string   `json:"title"`
 }
 
 type contextOut struct {
-	Rel     string `json:"rel"`
-	Project string `json:"project"`
-	Title   string `json:"title"`
-	Author  string `json:"author"`
-	Updated string `json:"updated"`
-	Body    string `json:"body"`
+	Rel     string   `json:"rel"`
+	Tags    []string `json:"tags"`
+	Title   string   `json:"title"`
+	Author  string   `json:"author"`
+	Updated string   `json:"updated"`
+	Body    string   `json:"body"`
 }
 
 func noteToOut(n store.Note) noteOut {
 	return noteOut{
 		Rel:     n.Rel,
-		Project: n.Project,
+		Tags:    n.Tags,
 		Title:   n.Title,
 		Author:  string(n.Author),
 		Created: formatTime(n.Created),
@@ -57,7 +57,7 @@ func hitToOut(h search.Hit) hitOut {
 		Rel:     h.Note.Rel,
 		Score:   h.Score,
 		Snippet: h.Snippet,
-		Project: h.Note.Project,
+		Tags:    h.Note.Tags,
 		Title:   h.Note.Title,
 	}
 }
@@ -65,7 +65,7 @@ func hitToOut(h search.Hit) hitOut {
 func contextToOut(n store.Note) contextOut {
 	return contextOut{
 		Rel:     n.Rel,
-		Project: n.Project,
+		Tags:    n.Tags,
 		Title:   n.Title,
 		Author:  string(n.Author),
 		Updated: formatTime(n.Updated),

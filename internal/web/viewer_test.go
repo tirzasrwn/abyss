@@ -79,7 +79,7 @@ func TestViewHasViewerHooks(t *testing.T) {
 	// A server-rendered mermaid fence must pass through the template as-is.
 	type viewNote struct {
 		Title   string
-		Project string
+		Tags    []string
 		Author  string
 		Rel     string
 		Updated time.Time

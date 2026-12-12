@@ -19,26 +19,29 @@ const (
 // Note is one markdown note in the repo.
 type Note struct {
 	Rel     string
-	Project string
+	Tags    []string
 	Title   string
 	Created time.Time
 	Updated time.Time
 	Body    []byte
 	Author  Actor
+	// Extra holds frontmatter keys this package does not model, so a write or
+	// migration never drops them.
+	Extra map[string]any
 }
 
 type Filter struct {
-	Project string
-	Author  Actor
+	Tag    string
+	Author Actor
 }
 
-type ProjectCount struct {
-	Project string
-	Count   int
+type TagCount struct {
+	Tag   string
+	Count int
 }
 
 type CreateOpts struct {
-	Project    string
+	Tags       []string
 	Title      string
 	Body       []byte
 	Actor      Actor
@@ -51,14 +54,16 @@ type WriteOpts struct {
 	AllowHuman bool
 	IfUpdated  time.Time
 	Force      bool
+	// Tags replaces the note's tags when non-nil; nil keeps them.
+	Tags []string
 }
 
 var (
-	ErrProjectRequired = errors.New("store: project is required")
-	ErrNotAllowed      = errors.New("store: not allowed")
-	ErrStale           = errors.New("store: note changed since it was read")
-	ErrUntracked       = errors.New("store: note is not tracked by git")
-	ErrAmbiguousRef    = errors.New("store: ambiguous ref")
+	ErrTagsRequired = errors.New("store: at least one tag is required")
+	ErrNotAllowed   = errors.New("store: not allowed")
+	ErrStale        = errors.New("store: note changed since it was read")
+	ErrUntracked    = errors.New("store: note is not tracked by git")
+	ErrAmbiguousRef = errors.New("store: ambiguous ref")
 )
 
 type Store struct {
@@ -89,7 +94,7 @@ func (s *Store) List(f Filter) ([]Note, error) {
 	}
 	out := notes[:0]
 	for _, n := range notes {
-		if f.Project != "" && n.Project != f.Project {
+		if f.Tag != "" && !hasTag(n.Tags, f.Tag) {
 			continue
 		}
 		if f.Author != "" && n.Author != f.Author {
@@ -100,10 +105,20 @@ func (s *Store) List(f Filter) ([]Note, error) {
 	return out, nil
 }
 
-func (s *Store) Projects() ([]ProjectCount, error) {
+// Tags lists every tag with its note count.
+func (s *Store) Tags() ([]TagCount, error) {
 	notes, err := ListNotes(s.repo)
 	if err != nil {
 		return nil, err
 	}
-	return CountProjects(notes), nil
+	return CountTags(notes), nil
+}
+
+func hasTag(tags []string, want string) bool {
+	for _, t := range tags {
+		if t == want {
+			return true
+		}
+	}
+	return false
 }

@@ -28,7 +28,7 @@ var assetsFS embed.FS
 type Notes interface {
 	List(store.Filter) ([]store.Note, error)
 	ReadActor(store.Actor, string) (store.Note, error)
-	Projects() ([]store.ProjectCount, error)
+	Tags() ([]store.TagCount, error)
 	Create(store.CreateOpts) (store.Note, error)
 	Update(store.WriteOpts, string, []byte) (store.Note, error)
 	Delete(store.WriteOpts, string) error

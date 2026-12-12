@@ -172,9 +172,9 @@ type pageData struct {
 	Rel       string
 	BodyText  string
 	Updated   string
-	Projects  []string
+	Tags      []string
+	TagsText  string
 	Author    string
-	Project   string
 	FormTitle string
 	Err       string
 
@@ -196,13 +196,13 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	counts, err := s.Store.Projects()
+	counts, err := s.Store.Tags()
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 
-	s.renderPage(w, s.index, pageData{Title: "notes", Groups: groupByProject(notes, counts)})
+	s.renderPage(w, s.index, pageData{Title: "notes", Groups: groupByTag(notes, counts)})
 }
 
 func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
@@ -277,16 +277,16 @@ func (s *Server) handleEdit(w http.ResponseWriter, r *http.Request, rel string) 
 		Rel:      note.Rel,
 		BodyText: string(note.Body),
 		Updated:  note.Updated.Format(time.RFC3339),
-		Projects: s.projectNames(),
+		Tags:     s.tagNames(),
 	})
 }
 
 func (s *Server) handleNewForm(w http.ResponseWriter, r *http.Request) {
 	s.renderPage(w, s.newNote, pageData{
-		Title:    "new note",
-		Editor:   true,
-		Author:   string(store.Human),
-		Projects: s.projectNames(),
+		Title:  "new note",
+		Editor: true,
+		Author: string(store.Human),
+		Tags:   s.tagNames(),
 	})
 }
 
@@ -300,22 +300,22 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		author = store.Agent
 	}
 	opts := store.CreateOpts{
-		Project: r.PostFormValue("project"),
-		Title:   r.PostFormValue("title"),
-		Body:    []byte(r.PostFormValue("body")),
-		Actor:   author,
-		Now:     s.Now(),
+		Tags:  parseTags(r.PostFormValue("tags")),
+		Title: r.PostFormValue("title"),
+		Body:  []byte(r.PostFormValue("body")),
+		Actor: author,
+		Now:   s.Now(),
 	}
 	note, err := s.Store.Create(opts)
-	if errors.Is(err, store.ErrProjectRequired) {
+	if errors.Is(err, store.ErrTagsRequired) {
 		s.renderPageStatus(w, s.newNote, pageData{
 			Title:     "new note",
 			Editor:    true,
 			Author:    string(author),
-			Project:   opts.Project,
+			TagsText:  r.PostFormValue("tags"),
 			FormTitle: opts.Title,
 			BodyText:  string(opts.Body),
-			Projects:  s.projectNames(),
+			Tags:      s.tagNames(),
 			Err:       err.Error(),
 		}, http.StatusBadRequest)
 		return
@@ -485,14 +485,14 @@ func parseUpdated(v string) (time.Time, bool) {
 	return t, true
 }
 
-func (s *Server) projectNames() []string {
-	counts, err := s.Store.Projects()
+func (s *Server) tagNames() []string {
+	counts, err := s.Store.Tags()
 	if err != nil {
 		return nil
 	}
 	names := make([]string, 0, len(counts))
 	for _, pc := range counts {
-		names = append(names, pc.Project)
+		names = append(names, pc.Tag)
 	}
 	slices.Sort(names)
 	return names
@@ -522,21 +522,21 @@ func (s *Server) renderPageStatus(w http.ResponseWriter, tmpl *template.Template
 	_, _ = buf.WriteTo(w)
 }
 
-// groupByProject orders notes into project groups, newest first inside each
-// group, with counts taken from Projects and ordered by size then name.
-func groupByProject(notes []store.Note, counts []store.ProjectCount) []projectGroup {
+// groupByTag groups notes by their first tag, newest first inside each group.
+// A note with several tags appears in the group of its first tag only.
+func groupByTag(notes []store.Note, counts []store.TagCount) []projectGroup {
 	byName := make(map[string][]store.Note)
 	for _, n := range notes {
-		name := n.Project
-		if name == "" {
-			name = "(none)"
+		name := "(untagged)"
+		if len(n.Tags) > 0 {
+			name = n.Tags[0]
 		}
 		byName[name] = append(byName[name], n)
 	}
 
 	known := make(map[string]int, len(counts))
 	for _, pc := range counts {
-		known[pc.Project] = pc.Count
+		known[pc.Tag] = pc.Count
 	}
 
 	groups := make([]projectGroup, 0, len(byName))
@@ -561,4 +561,17 @@ func groupByProject(notes []store.Note, counts []store.ProjectCount) []projectGr
 		return strings.Compare(a.Name, b.Name)
 	})
 	return groups
+}
+
+// parseTags splits a comma-separated form value; canonicalization happens in
+// the store.
+func parseTags(s string) []string {
+	parts := strings.Split(s, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if v := strings.TrimSpace(p); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }

@@ -66,8 +66,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return cmdRm(rest, stdout, stderr)
 	case "ls":
 		return cmdLs(rest, stdout, stderr)
-	case "projects":
-		return cmdProjects(rest, stdout, stderr)
+	case "projects", "tags":
+		return cmdTags(rest, stdout, stderr)
 	case "search":
 		return cmdSearch(rest, stdout, stderr)
 	case "context":

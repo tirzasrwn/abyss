@@ -24,7 +24,7 @@ func TestSlug(t *testing.T) {
 	}
 }
 
-func TestCanonicalProject(t *testing.T) {
+func TestCanonicalTag(t *testing.T) {
 	cases := []struct{ in, want string }{
 		{"Web UI", "web-ui"},
 		{"web_ui", "web_ui"},
@@ -33,18 +33,18 @@ func TestCanonicalProject(t *testing.T) {
 		{strings.Repeat("x", 80), strings.Repeat("x", 64)},
 	}
 	for _, c := range cases {
-		got, err := CanonicalProject(c.in)
+		got, err := CanonicalTag(c.in)
 		if err != nil {
-			t.Errorf("CanonicalProject(%q): %v", c.in, err)
+			t.Errorf("CanonicalTag(%q): %v", c.in, err)
 			continue
 		}
 		if got != c.want {
-			t.Errorf("CanonicalProject(%q) = %q, want %q", c.in, got, c.want)
+			t.Errorf("CanonicalTag(%q) = %q, want %q", c.in, got, c.want)
 		}
 	}
 	for _, blank := range []string{"", "   ", "///"} {
-		if _, err := CanonicalProject(blank); !errors.Is(err, ErrProjectRequired) {
-			t.Errorf("CanonicalProject(%q) err = %v, want ErrProjectRequired", blank, err)
+		if _, err := CanonicalTag(blank); !errors.Is(err, ErrTagsRequired) {
+			t.Errorf("CanonicalTag(%q) err = %v, want ErrTagsRequired", blank, err)
 		}
 	}
 }
@@ -77,7 +77,7 @@ func TestParseFormatRoundTrip(t *testing.T) {
 	body := []byte("intro\n---\nnot frontmatter\n\ntail\n")
 	want := Note{
 		Rel:     "agent/2026/12/2026-12-12-sync-conflict.md",
-		Project: "web-ui",
+		Tags:    []string{"web-ui"},
 		Title:   "Sync conflict",
 		Created: time.Date(2026, 12, 12, 9, 14, 0, 0, time.UTC),
 		Updated: time.Date(2026, 12, 12, 10, 2, 0, 0, time.UTC),
@@ -92,7 +92,7 @@ func TestParseFormatRoundTrip(t *testing.T) {
 	if !bytes.Equal(got.Body, body) {
 		t.Fatalf("body not byte-exact: %q", got.Body)
 	}
-	if got.Project != want.Project || got.Title != want.Title || got.Author != want.Author {
+	if strings.Join(got.Tags, ",") != strings.Join(want.Tags, ",") || got.Title != want.Title || got.Author != want.Author {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
 	if !got.Created.Equal(want.Created) || !got.Updated.Equal(want.Updated) {
@@ -103,13 +103,13 @@ func TestParseFormatRoundTrip(t *testing.T) {
 	}
 }
 
-func TestParseMissingProjectReadable(t *testing.T) {
+func TestParseMissingTagsReadable(t *testing.T) {
 	n, err := Parse("human/2026/12/2026-12-12-legacy-note.md", []byte("# Hi there\n\nbody\n"))
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	if n.Project != "" {
-		t.Fatalf("project %q, want empty", n.Project)
+	if len(n.Tags) != 0 {
+		t.Fatalf("tags %v, want empty", n.Tags)
 	}
 	if n.Title != "Hi there" {
 		t.Fatalf("title %q, want heading", n.Title)

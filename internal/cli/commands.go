@@ -168,7 +168,7 @@ func cmdNew(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	n, err := e.st.Create(store.CreateOpts{
-		Project:    p.values["project"],
+		Tags:       tagsFromFlags(p),
 		Title:      p.values["title"],
 		Body:       body,
 		Actor:      actor,
@@ -288,14 +288,14 @@ func cmdRm(args []string, stdout, stderr io.Writer) int {
 }
 
 func cmdLs(args []string, stdout, stderr io.Writer) int {
-	p, err := parseArgs(args, []string{"project", "author"}, []string{"json"})
+	p, err := parseArgs(args, []string{"tag", "project", "author"}, []string{"json"})
 	if err != nil {
 		return usage(stderr, err.Error())
 	}
 	if len(p.pos) != 0 {
 		return usage(stderr, "ls takes no positional arguments")
 	}
-	filter := store.Filter{Project: canonicalOrRaw(p.values["project"])}
+	filter := store.Filter{Tag: canonicalOrRaw(firstNonEmpty(p.values["tag"], p.values["project"]))}
 	if p.values["author"] != "" {
 		actor, err := actorFlag(p)
 		if err != nil {
@@ -322,34 +322,34 @@ func cmdLs(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	for _, n := range notes {
-		fmt.Fprintf(stdout, "%s\t%s\t%s\n", n.Rel, oneLine(n.Project), oneLine(n.Title))
+		fmt.Fprintf(stdout, "%s\t%s\t%s\n", n.Rel, oneLine(strings.Join(n.Tags, ",")), oneLine(n.Title))
 	}
 	return 0
 }
 
-func cmdProjects(args []string, stdout, stderr io.Writer) int {
+func cmdTags(args []string, stdout, stderr io.Writer) int {
 	p, err := parseArgs(args, nil, []string{"json"})
 	if err != nil {
 		return usage(stderr, err.Error())
 	}
 	if len(p.pos) != 0 {
-		return usage(stderr, "projects takes no positional arguments")
+		return usage(stderr, "tags takes no positional arguments")
 	}
 	e, err := openEnv()
 	if err != nil {
 		return fail(stderr, err)
 	}
-	projects, err := e.st.Projects()
+	tagCounts, err := e.st.Tags()
 	if err != nil {
 		return fail(stderr, err)
 	}
-	out := make([]projectOut, 0, len(projects))
-	for _, pc := range projects {
-		name := pc.Project
+	out := make([]tagOut, 0, len(tagCounts))
+	for _, pc := range tagCounts {
+		name := pc.Tag
 		if name == "" {
 			name = "(none)"
 		}
-		out = append(out, projectOut{Project: name, Count: pc.Count})
+		out = append(out, tagOut{Tag: name, Count: pc.Count})
 	}
 	if p.bools["json"] {
 		if err := writeJSON(stdout, out); err != nil {
@@ -358,13 +358,13 @@ func cmdProjects(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	for _, pc := range out {
-		fmt.Fprintf(stdout, "%s\t%d\n", pc.Project, pc.Count)
+		fmt.Fprintf(stdout, "%s\t%d\n", pc.Tag, pc.Count)
 	}
 	return 0
 }
 
 func cmdSearch(args []string, stdout, stderr io.Writer) int {
-	p, err := parseArgs(args, []string{"project", "limit"}, []string{"json"})
+	p, err := parseArgs(args, []string{"tag", "project", "limit"}, []string{"json"})
 	if err != nil {
 		return usage(stderr, err.Error())
 	}
@@ -383,7 +383,7 @@ func cmdSearch(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
-	notes, err := e.st.List(store.Filter{Project: canonicalOrRaw(p.values["project"])})
+	notes, err := e.st.List(store.Filter{Tag: canonicalOrRaw(firstNonEmpty(p.values["tag"], p.values["project"]))})
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -410,7 +410,7 @@ func cmdContext(args []string, stdout, stderr io.Writer) int {
 		return usage(stderr, err.Error())
 	}
 	if len(p.pos) != 1 {
-		return usage(stderr, "context needs exactly one project")
+		return usage(stderr, "context needs exactly one tag")
 	}
 	limit := 0
 	if v := p.values["limit"]; v != "" {
@@ -420,7 +420,7 @@ func cmdContext(args []string, stdout, stderr io.Writer) int {
 		}
 		limit = n
 	}
-	project, err := store.CanonicalProject(p.pos[0])
+	tag, err := store.CanonicalTag(p.pos[0])
 	if err != nil {
 		return usage(stderr, err.Error())
 	}
@@ -432,7 +432,7 @@ func cmdContext(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
-	contextNotes := search.Context(notes, project, limit)
+	contextNotes := search.Context(notes, tag, limit)
 	if p.bools["json"] {
 		out := make([]contextOut, 0, len(contextNotes))
 		for _, n := range contextNotes {
@@ -565,12 +565,35 @@ func cmdAskpass(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func canonicalOrRaw(project string) string {
-	if project == "" {
+func canonicalOrRaw(tag string) string {
+	if tag == "" {
 		return ""
 	}
-	if canonical, err := store.CanonicalProject(project); err == nil {
+	if canonical, err := store.CanonicalTag(tag); err == nil {
 		return canonical
 	}
-	return project
+	return tag
+}
+
+// tagsFromFlags collects --tags a,b and the deprecated --project as tags.
+func tagsFromFlags(p *parsed) []string {
+	var tags []string
+	for _, part := range strings.Split(p.values["tags"], ",") {
+		if v := strings.TrimSpace(part); v != "" {
+			tags = append(tags, v)
+		}
+	}
+	if v := strings.TrimSpace(p.values["project"]); v != "" {
+		tags = append(tags, v)
+	}
+	return tags
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
 }

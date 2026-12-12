@@ -12,7 +12,7 @@ import (
 func mkNote(rel, project, title, body string, updated time.Time) store.Note {
 	return store.Note{
 		Rel:     rel,
-		Project: project,
+		Tags:    []string{project},
 		Title:   title,
 		Updated: updated,
 		Body:    []byte(body),
@@ -218,7 +218,7 @@ func TestQueryRecencyTiers(t *testing.T) {
 	}
 }
 
-func TestContextExactProjectNewestFirst(t *testing.T) {
+func TestContextExactTagNewestFirst(t *testing.T) {
 	old := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	newer := old.Add(48 * time.Hour)
 	notes := []store.Note{

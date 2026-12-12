@@ -75,11 +75,11 @@ func runCLI(t *testing.T, in io.Reader, args ...string) (int, string, string) {
 func (f *fixture) create(project, title, body string, actor store.Actor, now time.Time) store.Note {
 	f.t.Helper()
 	n, err := f.st.Create(store.CreateOpts{
-		Project: project,
-		Title:   title,
-		Body:    []byte(body),
-		Actor:   actor,
-		Now:     now,
+		Tags:  []string{project},
+		Title: title,
+		Body:  []byte(body),
+		Actor: actor,
+		Now:   now,
 	})
 	if err != nil {
 		f.t.Fatalf("Create %q: %v", title, err)
@@ -114,7 +114,7 @@ func TestNewPrintsRelPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	if n.Project != "demo" || !strings.Contains(string(n.Body), "hello body") {
+	if len(n.Tags) != 1 || n.Tags[0] != "demo" || !strings.Contains(string(n.Body), "hello body") {
 		t.Fatalf("note %+v body %q", n, n.Body)
 	}
 }
@@ -335,14 +335,14 @@ func TestLsFiltersAndJSON(t *testing.T) {
 		t.Fatalf("json code %d, stderr %q", code, errs)
 	}
 	var notes []struct {
-		Rel     string `json:"rel"`
-		Project string `json:"project"`
-		Title   string `json:"title"`
+		Rel   string   `json:"rel"`
+		Tags  []string `json:"tags"`
+		Title string   `json:"title"`
 	}
 	if err := json.Unmarshal([]byte(out), &notes); err != nil {
 		t.Fatalf("json: %v (%q)", err, out)
 	}
-	if len(notes) != 2 || notes[0].Project != "demo" || notes[1].Project != "demo" {
+	if len(notes) != 2 || notes[0].Tags[0] != "demo" || notes[1].Tags[0] != "demo" {
 		t.Fatalf("notes %+v", notes)
 	}
 
@@ -352,7 +352,7 @@ func TestLsFiltersAndJSON(t *testing.T) {
 	}
 }
 
-func TestProjectsCountsAndLegacy(t *testing.T) {
+func TestTagsCountsAndLegacy(t *testing.T) {
 	f := newFixture(t)
 	f.create("demo", "one", "body", store.Agent, noteTime(2026, 12, 12))
 	f.create("demo", "two", "body", store.Agent, noteTime(2026, 12, 13))
@@ -365,33 +365,31 @@ func TestProjectsCountsAndLegacy(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	code, out, errs := runCLI(t, strings.NewReader(""), "projects")
+	code, out, errs := runCLI(t, strings.NewReader(""), "tags")
 	if code != 0 {
 		t.Fatalf("code %d, stderr %q", code, errs)
 	}
-	if !strings.Contains(out, "demo\t2") || !strings.Contains(out, "other\t1") || !strings.Contains(out, "(none)\t1") {
+	if !strings.Contains(out, "demo\t2") || !strings.Contains(out, "other\t1") {
 		t.Fatalf("out %q", out)
 	}
 
-	code, out, errs = runCLI(t, strings.NewReader(""), "projects", "--json")
+	code, out, errs = runCLI(t, strings.NewReader(""), "tags", "--json")
 	if code != 0 {
 		t.Fatalf("json code %d, stderr %q", code, errs)
 	}
 	var projects []struct {
-		Project string `json:"project"`
-		Count   int    `json:"count"`
+		Tag   string `json:"tag"`
+		Count int    `json:"count"`
 	}
 	if err := json.Unmarshal([]byte(out), &projects); err != nil {
 		t.Fatalf("json: %v (%q)", err, out)
 	}
-	found := false
+	seen := map[string]int{}
 	for _, p := range projects {
-		if p.Project == "(none)" && p.Count == 1 {
-			found = true
-		}
+		seen[p.Tag] = p.Count
 	}
-	if !found {
-		t.Fatalf("legacy project missing: %+v", projects)
+	if seen["demo"] != 2 || seen["other"] != 1 {
+		t.Fatalf("tag counts %+v", projects)
 	}
 }
 
@@ -527,7 +525,7 @@ func TestSyncReportsConflictExitOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	syncRepo(t, rA)
-	n, err := stA.Create(store.CreateOpts{Project: "demo", Title: "conflict", Body: []byte("base\n"), Actor: store.Agent})
+	n, err := stA.Create(store.CreateOpts{Tags: []string{"demo"}, Title: "conflict", Body: []byte("base\n"), Actor: store.Agent})
 	if err != nil {
 		t.Fatalf("Create A: %v", err)
 	}
@@ -763,12 +761,12 @@ func TestContextJSON(t *testing.T) {
 		t.Fatalf("code %d, stderr %q", code, errs)
 	}
 	var notes []struct {
-		Rel     string `json:"rel"`
-		Project string `json:"project"`
-		Title   string `json:"title"`
-		Author  string `json:"author"`
-		Updated string `json:"updated"`
-		Body    string `json:"body"`
+		Rel     string   `json:"rel"`
+		Tags    []string `json:"tags"`
+		Title   string   `json:"title"`
+		Author  string   `json:"author"`
+		Updated string   `json:"updated"`
+		Body    string   `json:"body"`
 	}
 	if err := json.Unmarshal([]byte(out), &notes); err != nil {
 		t.Fatalf("json: %v (%q)", err, out)
@@ -779,7 +777,7 @@ func TestContextJSON(t *testing.T) {
 	if notes[0].Rel != "agent/2021/01/2021-01-01-two.md" || !strings.Contains(notes[0].Body, "second body") {
 		t.Fatalf("newest first: %+v", notes)
 	}
-	if notes[0].Project != "demo" || notes[0].Author != "agent" || notes[0].Updated == "" {
+	if notes[0].Tags[0] != "demo" || notes[0].Author != "agent" || notes[0].Updated == "" {
 		t.Fatalf("fields: %+v", notes[0])
 	}
 }

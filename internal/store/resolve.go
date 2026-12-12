@@ -58,21 +58,23 @@ func Resolve(repo, ref string) (string, error) {
 	}
 }
 
-// CountProjects tallies notes per project, sorted by count desc then name.
-func CountProjects(notes []Note) []ProjectCount {
+// CountTags tallies notes per tag, sorted by count desc then tag.
+func CountTags(notes []Note) []TagCount {
 	counts := make(map[string]int)
 	for _, n := range notes {
-		counts[n.Project]++
+		for _, tag := range n.Tags {
+			counts[tag]++
+		}
 	}
-	out := make([]ProjectCount, 0, len(counts))
-	for project, count := range counts {
-		out = append(out, ProjectCount{Project: project, Count: count})
+	out := make([]TagCount, 0, len(counts))
+	for tag, count := range counts {
+		out = append(out, TagCount{Tag: tag, Count: count})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Count != out[j].Count {
 			return out[i].Count > out[j].Count
 		}
-		return out[i].Project < out[j].Project
+		return out[i].Tag < out[j].Tag
 	})
 	return out
 }

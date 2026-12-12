@@ -34,14 +34,16 @@ func (f *fakeNotes) ReadActor(_ store.Actor, rel string) (store.Note, error) {
 	return store.Note{}, os.ErrNotExist
 }
 
-func (f *fakeNotes) Projects() ([]store.ProjectCount, error) {
+func (f *fakeNotes) Tags() ([]store.TagCount, error) {
 	counts := map[string]int{}
 	for _, n := range f.notes {
-		counts[n.Project]++
+		for _, t := range n.Tags {
+			counts[t]++
+		}
 	}
-	out := make([]store.ProjectCount, 0, len(counts))
+	out := make([]store.TagCount, 0, len(counts))
 	for p, c := range counts {
-		out = append(out, store.ProjectCount{Project: p, Count: c})
+		out = append(out, store.TagCount{Tag: p, Count: c})
 	}
 	return out, f.err
 }
@@ -52,7 +54,7 @@ func (f *fakeNotes) Create(o store.CreateOpts) (store.Note, error) {
 	if f.err != nil {
 		return store.Note{}, f.err
 	}
-	project, err := store.CanonicalProject(o.Project)
+	tags, err := store.CanonicalTags(o.Tags)
 	if err != nil {
 		return store.Note{}, err
 	}
@@ -65,7 +67,7 @@ func (f *fakeNotes) Create(o store.CreateOpts) (store.Note, error) {
 		rel = store.RelPath(o.Actor, now, fmt.Sprintf("%s-%d", store.Slug(o.Title), i))
 	}
 	n := store.Note{
-		Rel: rel, Project: project, Title: strings.TrimSpace(o.Title),
+		Rel: rel, Tags: tags, Title: strings.TrimSpace(o.Title),
 		Created: now, Updated: now, Body: o.Body, Author: o.Actor,
 	}
 	f.notes = append(f.notes, n)
@@ -126,7 +128,7 @@ func simpleSearch(notes []store.Note, q string, limit int) []search.Hit {
 	}
 	var hits []search.Hit
 	for _, n := range notes {
-		haystack := strings.ToLower(n.Rel + " " + n.Title + " " + n.Project + " " + string(n.Body))
+		haystack := strings.ToLower(n.Rel + " " + n.Title + " " + strings.Join(n.Tags, " ") + " " + string(n.Body))
 		ok := true
 		for _, tok := range tokens {
 			if !strings.Contains(haystack, tok) {
@@ -160,7 +162,7 @@ func snippet(body, token string) string {
 func testNote(rel, project, title, body string) store.Note {
 	ts := time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
 	return store.Note{
-		Rel: rel, Project: project, Title: title,
+		Rel: rel, Tags: []string{project}, Title: title,
 		Created: ts, Updated: ts, Body: []byte(body), Author: store.Human,
 	}
 }
@@ -371,9 +373,9 @@ func TestNewNoteCommits(t *testing.T) {
 	h := s.Handler()
 
 	rec := postForm(t, h, "/new", map[string]string{
-		"project": "Web UI",
-		"title":   "Hello World",
-		"body":    "# Hello\n\nfirst note",
+		"tags":  "Web UI",
+		"title": "Hello World",
+		"body":  "# Hello\n\nfirst note",
 	})
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
@@ -387,8 +389,8 @@ func TestNewNoteCommits(t *testing.T) {
 		t.Fatalf("created %d notes, want 1", len(f.notes))
 	}
 	got := f.notes[0]
-	if got.Project != "web-ui" {
-		t.Errorf("project %q, want canonical web-ui", got.Project)
+	if len(got.Tags) != 1 || got.Tags[0] != "web-ui" {
+		t.Errorf("tags %v, want canonical web-ui", got.Tags)
 	}
 	if got.Author != store.Human {
 		t.Errorf("author %q, want human", got.Author)
@@ -403,10 +405,10 @@ func TestAgentAuthoredNoteFromWeb(t *testing.T) {
 	h := s.Handler()
 
 	rec := postForm(t, h, "/new", map[string]string{
-		"project": "infra",
-		"title":   "Agent Note",
-		"body":    "from the agent",
-		"author":  "agent",
+		"tags":   "infra",
+		"title":  "Agent Note",
+		"body":   "from the agent",
+		"author": "agent",
 	})
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
@@ -654,7 +656,7 @@ func TestFormsEscapeHostileInput(t *testing.T) {
 		"body":  hostile,
 	})
 	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("blank project status %d, want 400", rec.Code)
+		t.Fatalf("blank tags status %d, want 400", rec.Code)
 	}
 	assertEscaped(t, rec.Body.String())
 }

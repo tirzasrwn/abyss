@@ -83,12 +83,12 @@ func Query(notes []store.Note, q string, limit int) []Hit {
 	return hits
 }
 
-// Context returns notes of exactly one project, newest first, capped by limit
+// Context returns notes carrying exactly one tag, newest first, capped by limit
 // (limit <= 0 means 50).
-func Context(notes []store.Note, project string, limit int) []store.Note {
+func Context(notes []store.Note, tag string, limit int) []store.Note {
 	var out []store.Note
 	for _, n := range notes {
-		if n.Project == project {
+		if hasTag(n.Tags, tag) {
 			out = append(out, n)
 		}
 	}
@@ -223,4 +223,13 @@ func clampLine(line string, pos int) string {
 		end--
 	}
 	return strings.TrimSpace(line[start:end])
+}
+
+func hasTag(tags []string, want string) bool {
+	for _, t := range tags {
+		if t == want {
+			return true
+		}
+	}
+	return false
 }

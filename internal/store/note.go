@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -23,17 +24,64 @@ func Slug(title string) string {
 	return s
 }
 
-// CanonicalProject lowercases and normalizes a project name. The result keeps
-// only [a-z0-9._-], collapses runs, is at most 64 chars, and must be non-empty.
-func CanonicalProject(s string) (string, error) {
-	p := sanitize(s, true)
-	if len(p) > 64 {
-		p = strings.Trim(p[:64], "-")
+// CanonicalTag lowercases and normalizes one tag. The result keeps only
+// [a-z0-9._-], collapses runs, is at most 64 chars, and must be non-empty.
+func CanonicalTag(s string) (string, error) {
+	t := sanitize(s, true)
+	if len(t) > 64 {
+		t = strings.Trim(t[:64], "-")
 	}
-	if p == "" {
-		return "", ErrProjectRequired
+	if t == "" {
+		return "", ErrTagsRequired
 	}
-	return p, nil
+	return t, nil
+}
+
+// CanonicalTags canonicalizes, dedupes and sorts a tag list. An empty result is
+// an error: every note needs at least one tag.
+func CanonicalTags(in []string) ([]string, error) {
+	seen := make(map[string]bool, len(in))
+	out := make([]string, 0, len(in))
+	for _, raw := range in {
+		t, err := CanonicalTag(raw)
+		if err != nil {
+			continue
+		}
+		if seen[t] {
+			continue
+		}
+		seen[t] = true
+		out = append(out, t)
+	}
+	if len(out) == 0 {
+		return nil, ErrTagsRequired
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+// canonicalizeExisting is the read path: invalid or empty entries are dropped,
+// and an empty result is not an error because legacy notes may carry no tags.
+func canonicalizeExisting(in []string) []string {
+	seen := make(map[string]bool, len(in))
+	out := make([]string, 0, len(in))
+	for _, raw := range in {
+		t, err := CanonicalTag(raw)
+		if err != nil || seen[t] {
+			continue
+		}
+		seen[t] = true
+		out = append(out, t)
+	}
+	sort.Strings(out)
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+var knownFrontmatter = map[string]bool{
+	"tags": true, "project": true, "title": true, "created": true, "updated": true,
 }
 
 func sanitize(s string, keepDots bool) string {
@@ -67,15 +115,31 @@ func Parse(rel string, data []byte) (Note, error) {
 
 	if fm, body, ok := splitFrontmatter(data); ok {
 		var raw struct {
-			Project string `yaml:"project"`
-			Title   string `yaml:"title"`
-			Created string `yaml:"created"`
-			Updated string `yaml:"updated"`
+			Tags    []string `yaml:"tags"`
+			Project string   `yaml:"project"`
+			Title   string   `yaml:"title"`
+			Created string   `yaml:"created"`
+			Updated string   `yaml:"updated"`
 		}
 		if err := yaml.Unmarshal(fm, &raw); err != nil {
 			return Note{}, fmt.Errorf("store: frontmatter: %w", err)
 		}
-		n.Project = raw.Project
+		tags := raw.Tags
+		if len(tags) == 0 && raw.Project != "" {
+			tags = []string{raw.Project}
+		}
+		n.Tags = canonicalizeExisting(tags)
+		var all map[string]any
+		if err := yaml.Unmarshal(fm, &all); err == nil {
+			for k := range all {
+				if knownFrontmatter[k] {
+					delete(all, k)
+				}
+			}
+			if len(all) > 0 {
+				n.Extra = all
+			}
+		}
 		n.Title = raw.Title
 		n.Body = body
 		created, err := parseTimeField("created", raw.Created)
@@ -101,13 +165,18 @@ func Parse(rel string, data []byte) (Note, error) {
 // Format renders the leading frontmatter block followed by the body.
 func (n Note) Format() []byte {
 	var raw struct {
-		Project string `yaml:"project"`
-		Title   string `yaml:"title,omitempty"`
-		Created string `yaml:"created,omitempty"`
-		Updated string `yaml:"updated,omitempty"`
+		Tags    []string       `yaml:"tags"`
+		Title   string         `yaml:"title,omitempty"`
+		Created string         `yaml:"created,omitempty"`
+		Updated string         `yaml:"updated,omitempty"`
+		Extra   map[string]any `yaml:",inline"`
 	}
-	raw.Project = n.Project
+	raw.Tags = n.Tags
+	if raw.Tags == nil {
+		raw.Tags = []string{}
+	}
 	raw.Title = n.Title
+	raw.Extra = n.Extra
 	if !n.Created.IsZero() {
 		raw.Created = n.Created.Format(time.RFC3339)
 	}

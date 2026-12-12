@@ -37,7 +37,7 @@ func TestStoreReadActorBothActors(t *testing.T) {
 func TestStoreListFilters(t *testing.T) {
 	s := newStore(t)
 
-	notes, err := s.List(Filter{Project: "web-ui"})
+	notes, err := s.List(Filter{Tag: "web-ui"})
 	if err != nil || len(notes) != 2 {
 		t.Fatalf("project filter: %d notes, %v", len(notes), err)
 	}
@@ -45,19 +45,19 @@ func TestStoreListFilters(t *testing.T) {
 	if err != nil || len(notes) != 2 {
 		t.Fatalf("author filter: %d notes, %v", len(notes), err)
 	}
-	notes, err = s.List(Filter{Project: "web-ui", Author: Human})
+	notes, err = s.List(Filter{Tag: "web-ui", Author: Human})
 	if err != nil || len(notes) != 1 || notes[0].Title != "A" {
 		t.Fatalf("combined filter: %+v, %v", notes, err)
 	}
 }
 
-func TestStoreProjects(t *testing.T) {
+func TestStoreTags(t *testing.T) {
 	s := newStore(t)
-	got, err := s.Projects()
+	got, err := s.Tags()
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []ProjectCount{{"web-ui", 2}, {"other", 1}}
+	want := []TagCount{{"web-ui", 2}, {"other", 1}}
 	if len(got) != len(want) {
 		t.Fatalf("got %+v", got)
 	}

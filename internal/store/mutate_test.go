@@ -35,7 +35,7 @@ func newTestStore(t *testing.T) (*Store, string) {
 
 func create(t *testing.T, st *Store, a Actor, project, title string) Note {
 	t.Helper()
-	n, err := st.Create(CreateOpts{Project: project, Title: title, Body: []byte("body\n"), Actor: a, Now: testNow})
+	n, err := st.Create(CreateOpts{Tags: []string{project}, Title: title, Body: []byte("body\n"), Actor: a, Now: testNow})
 	if err != nil {
 		t.Fatalf("create %s/%s: %v", a, project, err)
 	}
@@ -48,14 +48,14 @@ func TestCreateWritesFrontmatterAndCommits(t *testing.T) {
 	if n.Rel != "agent/2026/12/2026-12-12-sync-conflict-flow.md" {
 		t.Fatalf("rel = %q", n.Rel)
 	}
-	if n.Project != "web-ui" {
-		t.Fatalf("project = %q", n.Project)
+	if len(n.Tags) != 1 || n.Tags[0] != "web-ui" {
+		t.Fatalf("tags = %v", n.Tags)
 	}
 	data, err := os.ReadFile(filepath.Join(dir, n.Rel))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(data), "project: web-ui") || !strings.Contains(string(data), "body\n") {
+	if !strings.Contains(string(data), "- web-ui") || !strings.Contains(string(data), "body\n") {
 		t.Fatalf("file = %q", data)
 	}
 	if subj := git(t, dir, "log", "-1", "--format=%s"); subj != "note: add "+n.Rel {
@@ -63,17 +63,17 @@ func TestCreateWritesFrontmatterAndCommits(t *testing.T) {
 	}
 }
 
-func TestCreateRequiresProject(t *testing.T) {
+func TestCreateRequiresTags(t *testing.T) {
 	st, _ := newTestStore(t)
-	_, err := st.Create(CreateOpts{Project: "   ", Title: "x", Actor: Agent, Now: testNow})
-	if !errors.Is(err, ErrProjectRequired) {
+	_, err := st.Create(CreateOpts{Tags: []string{"   "}, Title: "x", Actor: Agent, Now: testNow})
+	if !errors.Is(err, ErrTagsRequired) {
 		t.Fatalf("err = %v", err)
 	}
 }
 
 func TestCreateRejectsUnknownActor(t *testing.T) {
 	st, _ := newTestStore(t)
-	_, err := st.Create(CreateOpts{Project: "p", Actor: "robot", Now: testNow})
+	_, err := st.Create(CreateOpts{Tags: []string{"p"}, Actor: "robot", Now: testNow})
 	if !errors.Is(err, ErrNotAllowed) {
 		t.Fatalf("err = %v", err)
 	}

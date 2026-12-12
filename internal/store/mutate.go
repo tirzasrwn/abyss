@@ -14,7 +14,7 @@ func (s *Store) Create(o CreateOpts) (Note, error) {
 	if o.Actor != Agent && o.Actor != Human {
 		return Note{}, fmt.Errorf("%w: unknown actor %q", ErrNotAllowed, o.Actor)
 	}
-	canon, err := CanonicalProject(o.Project)
+	tags, err := CanonicalTags(o.Tags)
 	if err != nil {
 		return Note{}, err
 	}
@@ -38,7 +38,7 @@ func (s *Store) Create(o CreateOpts) (Note, error) {
 
 	n := Note{
 		Rel:     rel,
-		Project: canon,
+		Tags:    tags,
 		Title:   title,
 		Created: now,
 		Updated: now,
@@ -75,6 +75,13 @@ func (s *Store) Update(w WriteOpts, ref string, body []byte) (Note, error) {
 	}
 	if err := staleErr(n, w); err != nil {
 		return Note{}, err
+	}
+	if w.Tags != nil {
+		tags, err := CanonicalTags(w.Tags)
+		if err != nil {
+			return Note{}, err
+		}
+		n.Tags = tags
 	}
 	n.Body = body
 	n.Updated = time.Now().UTC()
@@ -160,27 +167,4 @@ func (s *Store) exists(rel string) bool {
 	return err == nil
 }
 
-func (s *Store) write(n Note) error {
-	path := filepath.Join(s.repo, filepath.FromSlash(n.Rel))
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".abyss-*")
-	if err != nil {
-		return err
-	}
-	if _, err := tmp.Write(n.Format()); err != nil {
-		tmp.Close()
-		os.Remove(tmp.Name())
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		os.Remove(tmp.Name())
-		return err
-	}
-	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
-		os.Remove(tmp.Name())
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
-}
+func (s *Store) write(n Note) error { return writeNoteFile(s.repo, n) }
