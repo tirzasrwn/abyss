@@ -3,7 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>{{.Title}} · abyss</title>
+<style>
+  html { background: #eff1f5; }
+  html[data-theme="latte"] { background: #eff1f5; color-scheme: light; }
+  html[data-theme="macchiato"] { background: #24273a; color-scheme: dark; }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme]) { background: #24273a; color-scheme: dark; }
+  }
+</style>
 <script>
   try {
     var t = localStorage.getItem("abyss-theme");

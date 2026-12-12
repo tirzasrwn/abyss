@@ -551,6 +551,7 @@
       var onChange = function () { rerenderMermaid(); };
       if (media.addEventListener) media.addEventListener("change", onChange);
       else if (media.addListener) media.addListener(onChange);
+      document.addEventListener("abyss:theme", onChange);
     }
   }
 
@@ -572,7 +573,7 @@
     if (root === document) updateProgress();
   }
 
-  window.abyssViewer = { enhance: enhance };
+  window.abyssViewer = { enhance: enhance, retheme: rerenderMermaid };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () { enhance(document); });

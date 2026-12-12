@@ -26,6 +26,7 @@
       localStorage.setItem("abyss-theme", dark ? "dark" : "light");
     } catch (err) {}
     paint();
+    if (window.abyssViewer && window.abyssViewer.retheme) window.abyssViewer.retheme();
     document.dispatchEvent(new CustomEvent("abyss:theme"));
   });
 
