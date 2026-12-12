@@ -24,6 +24,7 @@
     return {
       startOnLoad: false,
       securityLevel: "strict",
+      suppressErrorRendering: true,
       theme: "base",
       fontFamily: '"Fira Code", monospace',
       themeVariables: {

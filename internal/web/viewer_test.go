@@ -119,6 +119,9 @@ func TestEditorPreviewUsesViewer(t *testing.T) {
 	}
 	body := rec.Body.String()
 	assertAssetOrder(t, body)
+	if !strings.Contains(body, `href="/static/highlight-catppuccin.css"`) {
+		t.Error("layout must link the highlight.js Catppuccin theme")
+	}
 	viewerAt := strings.Index(body, `src="/static/viewer.js"`)
 	editorAt := strings.Index(body, `src="/static/editor.js"`)
 	if viewerAt < 0 || editorAt < 0 || editorAt < viewerAt {
@@ -165,6 +168,7 @@ func TestViewerJSPinsContract(t *testing.T) {
 	for _, want := range []string{
 		"startOnLoad: false",
 		"securityLevel: \"strict\"",
+		"suppressErrorRendering: true",
 		"theme: \"base\"",
 		"getComputedStyle",
 		"prefers-color-scheme",
