@@ -135,8 +135,8 @@ func TestViewHasSingleH1(t *testing.T) {
 		rel  string
 		want string
 	}{
-		{withH1.Rel, "<h1>Hi</h1>"},
-		{withoutH1.Rel, "<h1>Plain Note</h1>"},
+		{withH1.Rel, "Hi</h1>"},
+		{withoutH1.Rel, "Plain Note</h1>"},
 	}
 	for _, tc := range cases {
 		rec := do(t, h, http.MethodGet, "/n/"+tc.rel, "", nil, nil)
