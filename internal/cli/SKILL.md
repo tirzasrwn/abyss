@@ -50,6 +50,13 @@ Mermaid rules (invalid diagrams render as errors):
 Language follows the human (Indonesian notes: Indonesian prose, technical
 terms, paths and identifiers verbatim). No emoji, no filler.
 
+**Put the search keywords in the summary.** Fuzzy search matches tokens
+literally, so a synonym that never appears in the note cannot find it. In the
+first two sentences of the blockquote name the system/component, the symptom,
+and the words a future query is likely to use — both Indonesian and English
+where they differ (`login` / `auth` / `authentication`, `gagal` / `error`).
+The title should already say what the note is about.
+
 ## Save findings
 
 ```bash
