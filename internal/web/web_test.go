@@ -18,8 +18,9 @@ import (
 )
 
 type fakeNotes struct {
-	notes []store.Note
-	err   error
+	notes   []store.Note
+	err     error
+	updates int
 }
 
 func (f *fakeNotes) List(store.Filter) ([]store.Note, error) { return f.notes, f.err }
@@ -82,6 +83,7 @@ func (f *fakeNotes) Update(w store.WriteOpts, ref string, body []byte) (store.No
 		if !w.Force && !w.IfUpdated.IsZero() && !f.notes[i].Updated.Equal(w.IfUpdated) {
 			return store.Note{}, store.ErrStale
 		}
+		f.updates++
 		f.notes[i].Body = body
 		f.notes[i].Updated = f.notes[i].Updated.Add(time.Minute)
 		return f.notes[i], nil
@@ -523,5 +525,125 @@ func TestEditorServesCodeMirror(t *testing.T) {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Errorf("editor page missing %q", want)
 		}
+	}
+}
+
+func TestStaleDeleteOffersForceDelete(t *testing.T) {
+	note := testNote("human/2026/12/2026-12-12-x.md", "p", "X", "body")
+	s := newTestServer(note)
+	h := s.Handler()
+	old := note.Updated.Add(-time.Hour).Format(time.RFC3339)
+
+	rec := postForm(t, h, "/n/"+note.Rel+"/delete", map[string]string{
+		"updated": old,
+		"confirm": "on",
+	})
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("stale delete status %d, want 409: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		`action="/n/` + note.Rel + `/delete"`,
+		`name="force"`,
+		`name="confirm"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("delete conflict page missing %q:\n%s", want, body)
+		}
+	}
+	if len(fakeStore(s).notes) != 1 {
+		t.Fatalf("stale delete removed the note")
+	}
+
+	rec = postForm(t, h, "/n/"+note.Rel+"/delete", map[string]string{
+		"updated": old,
+		"confirm": "on",
+		"force":   "on",
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("forced delete status %d, want 303: %s", rec.Code, rec.Body.String())
+	}
+	if len(fakeStore(s).notes) != 0 {
+		t.Fatalf("forced delete left %d notes", len(fakeStore(s).notes))
+	}
+	if got := fakeStore(s).updates; got != 0 {
+		t.Errorf("delete flow called Update %d times, want 0", got)
+	}
+}
+
+func TestSaveRequiresValidUpdated(t *testing.T) {
+	note := testNote("human/2026/12/2026-12-12-x.md", "p", "X", "body")
+	s := newTestServer(note)
+	h := s.Handler()
+
+	for _, updated := range []string{"", "not-a-time"} {
+		rec := postForm(t, h, "/n/"+note.Rel, map[string]string{
+			"body":    "overwrite",
+			"updated": updated,
+		})
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("updated=%q status %d, want 400", updated, rec.Code)
+		}
+	}
+	if got := string(fakeStore(s).notes[0].Body); got != "body" {
+		t.Errorf("missing updated wrote %q, want body untouched", got)
+	}
+}
+
+func TestDeleteRequiresValidUpdated(t *testing.T) {
+	note := testNote("human/2026/12/2026-12-12-x.md", "p", "X", "body")
+	s := newTestServer(note)
+	h := s.Handler()
+
+	for _, updated := range []string{"", "not-a-time"} {
+		rec := postForm(t, h, "/n/"+note.Rel+"/delete", map[string]string{
+			"updated": updated,
+			"confirm": "on",
+		})
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("updated=%q status %d, want 400", updated, rec.Code)
+		}
+	}
+	if len(fakeStore(s).notes) != 1 {
+		t.Errorf("delete without valid updated removed the note")
+	}
+}
+
+func TestFormsEscapeHostileInput(t *testing.T) {
+	const hostile = `<script>alert(1)</script>`
+	note := testNote("human/2026/12/2026-12-12-x.md", "proj", hostile, hostile)
+	other := testNote("human/2026/12/2026-12-12-y.md", hostile, "other", "body")
+	s := newTestServer(note, other)
+	h := s.Handler()
+
+	rec := do(t, h, http.MethodGet, "/n/"+note.Rel+"/edit", "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("editor status %d", rec.Code)
+	}
+	assertEscaped(t, rec.Body.String())
+
+	rec = do(t, h, http.MethodGet, "/new", "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("new status %d", rec.Code)
+	}
+	assertEscaped(t, rec.Body.String())
+
+	rec = postForm(t, h, "/new", map[string]string{
+		"title": hostile,
+		"body":  hostile,
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("blank project status %d, want 400", rec.Code)
+	}
+	assertEscaped(t, rec.Body.String())
+}
+
+func assertEscaped(t *testing.T, body string) {
+	t.Helper()
+	if strings.Contains(body, "<script>alert(1)</script>") {
+		t.Errorf("hostile markup rendered unescaped:\n%s", body)
+	}
+	if !strings.Contains(body, "&lt;script&gt;") {
+		t.Errorf("escaped hostile markup missing:\n%s", body)
 	}
 }
