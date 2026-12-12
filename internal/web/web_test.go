@@ -85,6 +85,13 @@ func (f *fakeNotes) Update(w store.WriteOpts, ref string, body []byte) (store.No
 		if !w.Force && !w.IfUpdated.IsZero() && !f.notes[i].Updated.Equal(w.IfUpdated) {
 			return store.Note{}, store.ErrStale
 		}
+		if w.Tags != nil {
+			tags, err := store.CanonicalTags(w.Tags)
+			if err != nil {
+				return store.Note{}, err
+			}
+			f.notes[i].Tags = tags
+		}
 		f.updates++
 		f.notes[i].Body = body
 		f.notes[i].Updated = f.notes[i].Updated.Add(time.Minute)

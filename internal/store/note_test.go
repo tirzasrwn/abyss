@@ -135,3 +135,13 @@ func TestParseRejectsBadCreated(t *testing.T) {
 		t.Fatalf("got %v, want error naming created", err)
 	}
 }
+
+func TestParseCRLFFrontmatter(t *testing.T) {
+	n, err := Parse("agent/2026/12/2026-12-12-x.md", []byte("---\r\ntags: [a]\r\n---\r\nbody\r\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(n.Tags) != 1 || n.Tags[0] != "a" || string(n.Body) != "body\r\n" {
+		t.Fatalf("note = %+v", n)
+	}
+}

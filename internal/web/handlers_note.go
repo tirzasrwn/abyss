@@ -109,10 +109,34 @@ func (s *Server) handleSave(w http.ResponseWriter, r *http.Request, rel string) 
 		return
 	}
 	force := r.PostFormValue("force") != ""
+	tagsText := r.PostFormValue("tags")
+	var tags []string
+	if r.PostForm.Has("tags") {
+		tags = parseTags(tagsText)
+	}
 
 	note, err := s.Store.Update(store.WriteOpts{
-		Actor: store.Human, IfUpdated: updated, Force: force,
+		Actor: store.Human, IfUpdated: updated, Force: force, Tags: tags,
 	}, rel, body)
+	if errors.Is(err, store.ErrTagsRequired) {
+		current, readErr := s.Store.ReadActor(store.Human, rel)
+		if readErr != nil {
+			http.NotFound(w, r)
+			return
+		}
+		s.renderPageStatus(w, s.editor, pageData{
+			Title:    "edit " + current.Title,
+			Editor:   true,
+			Note:     &current,
+			Rel:      rel,
+			BodyText: string(body),
+			Updated:  r.PostFormValue("updated"),
+			TagsText: tagsText,
+			Tags:     s.tagNames(),
+			Err:      "at least one tag is required; use untagged if unsure",
+		}, http.StatusBadRequest)
+		return
+	}
 	if errors.Is(err, store.ErrStale) {
 		s.renderConflict(w, rel, r.PostFormValue("updated"), string(body))
 		return
