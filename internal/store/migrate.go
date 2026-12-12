@@ -5,14 +5,24 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
+
+// MigrationChange is one note the migration rewrote.
+type MigrationChange struct {
+	Rel      string
+	Project  string   // old project value, canonical when it was valid
+	Tags     []string // resulting tags
+	Untagged bool     // no tags or project, so it got the untagged fallback
+}
 
 // MigrationReport describes what a project→tags migration changed.
 type MigrationReport struct {
 	Changed  []string // notes whose frontmatter was rewritten
 	Untagged []string // notes that had neither tags nor project
+	Notes    []MigrationChange
 	DryRun   bool
 }
 
@@ -41,20 +51,25 @@ func MigrateTags(repo string, git interface {
 		if err != nil {
 			return rep, err
 		}
-		fm, _, ok := splitFrontmatter(data)
-		if !ok {
-			continue
-		}
-		legacy := legacyProject(fm)
-		if len(n.Tags) > 0 && legacy == "" {
+		fm, _, _ := splitFrontmatter(data)
+		project, hasProject := oldProject(fm)
+		if len(n.Tags) > 0 && !hasProject {
 			continue // already migrated
 		}
 		tags := n.Tags
+		untagged := false
 		if len(tags) == 0 {
 			tags = []string{"untagged"}
+			untagged = true
 			rep.Untagged = append(rep.Untagged, n.Rel)
 		}
 		rep.Changed = append(rep.Changed, n.Rel)
+		rep.Notes = append(rep.Notes, MigrationChange{
+			Rel:      n.Rel,
+			Project:  project,
+			Tags:     tags,
+			Untagged: untagged,
+		})
 		if dry {
 			continue
 		}
@@ -76,17 +91,26 @@ func MigrateTags(repo string, git interface {
 	return rep, nil
 }
 
-func legacyProject(fm []byte) string {
-	var raw struct {
-		Project string `yaml:"project"`
+// oldProject reports the legacy project value and whether the key exists at
+// all. Presence matters: an empty or invalid project must still be rewritten
+// away even when the note already has tags.
+func oldProject(fm []byte) (string, bool) {
+	var all map[string]any
+	if err := yaml.Unmarshal(fm, &all); err != nil {
+		return "", false
 	}
-	if err := yaml.Unmarshal(fm, &raw); err != nil {
-		return ""
+	v, ok := all["project"]
+	if !ok {
+		return "", false
 	}
-	if p, err := CanonicalTag(raw.Project); err == nil {
-		return p
+	value := ""
+	if v != nil {
+		value = strings.TrimSpace(fmt.Sprint(v))
 	}
-	return ""
+	if canonical, err := CanonicalTag(value); err == nil {
+		return canonical, true
+	}
+	return value, true
 }
 
 func withoutProject(extra map[string]any) map[string]any {
