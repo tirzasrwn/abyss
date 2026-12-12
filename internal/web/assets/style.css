@@ -43,6 +43,12 @@
   --peach: #fe640b;
   --mauve: #8839ef;
   --teal: #179299;
+
+  /* Legacy names still read by codemirror/catppuccin.css. */
+  --surface: var(--surface0);
+  --subtext: var(--subtext1);
+  --accent: var(--lavender);
+  --code: var(--blue);
 }
 
 @media (prefers-color-scheme: light) {
@@ -140,6 +146,8 @@ h5, h6 { font-size: 1rem; margin: 1.1em 0 0.35em; }
 
 /* Header: brand, search, sync state, new note. */
 header.site {
+  position: relative;
+  z-index: 80;
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem 1rem;
@@ -290,8 +298,8 @@ article.hit h2 a:hover { color: var(--blue); }
 .note-body li::marker { color: var(--subtext0); }
 
 /* Task lists: the glyph replaces the marker. */
-.note-body li.task-list-item { list-style: none; margin-left: -1.2em; }
-.note-body li.task-list-item input {
+.note-body li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.2em; }
+.note-body li > input[type="checkbox"] {
   margin-right: 0.5em;
   accent-color: var(--lavender);
 }
@@ -304,7 +312,7 @@ article.hit h2 a:hover { color: var(--blue); }
 
 .note-body strong { color: var(--text); }
 .note-body em { color: var(--subtext1); }
-.note-body del { color: var(--overlay1); }
+.note-body del { color: var(--subtext0); }
 
 .note-body a { text-underline-offset: 0.18em; }
 
@@ -474,7 +482,11 @@ nav.toc {
   font-size: 0.82rem;
   line-height: 1.5;
   text-align: left;
+  pointer-events: none;
 }
+
+/* A hidden rail must never cover the header. */
+nav.toc[hidden] { display: none !important; }
 
 body.toc-open nav.toc { display: block; }
 
@@ -488,9 +500,12 @@ nav.toc a {
   padding: 0.2rem 0 0.2rem 0.6rem;
   border-left: 2px solid transparent;
   color: var(--subtext1);
+  pointer-events: auto;
 }
 
 nav.toc a:hover { color: var(--text); text-decoration: none; }
+
+.toc-h3 { padding-left: 1.1rem; font-size: 0.82rem; }
 
 .toc a.active {
   border-left-color: var(--lavender);

@@ -2,15 +2,18 @@ package web
 
 import (
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
 
 // TestStyleHasViewerTokens pins the CSS contract the templates and viewer.js
-// rely on: the Catppuccin role variables, the vendored FiraCode faces, and the
-// reader classes for TOC, progress, overlays, mermaid and search marks.
+// rely on: the Catppuccin role variables, the legacy aliases CodeMirror reads,
+// the vendored FiraCode faces, and the reader selectors for TOC, progress,
+// overlays, mermaid and search marks. Comments are stripped first so a comment
+// can never satisfy a selector assertion.
 func TestStyleHasViewerTokens(t *testing.T) {
-	css := readAsset(t, "assets/style.css")
+	css := stripCSSComments(readAsset(t, "assets/style.css"))
 
 	vars := []string{
 		"--base", "--mantle", "--crust", "--surface0", "--surface1",
@@ -21,6 +24,19 @@ func TestStyleHasViewerTokens(t *testing.T) {
 	for _, v := range vars {
 		if !strings.Contains(css, v+":") {
 			t.Errorf("style.css missing variable %s", v)
+		}
+	}
+
+	// codemirror/catppuccin.css still reads the old names.
+	aliases := []string{
+		"--surface: var(--surface0)",
+		"--subtext: var(--subtext1)",
+		"--accent: var(--lavender)",
+		"--code: var(--blue)",
+	}
+	for _, want := range aliases {
+		if !strings.Contains(css, want) {
+			t.Errorf("style.css missing alias %q", want)
 		}
 	}
 
@@ -38,12 +54,13 @@ func TestStyleHasViewerTokens(t *testing.T) {
 		"#progress",
 		"nav.toc",
 		".toc a.active",
+		".toc-h3",
 		".mermaid",
 		".mermaid-error",
 		".overlay",
 		"mark",
-		"pre code.language-",
-		".hljs-",
+		`pre code[class*="language-"]`,
+		`li:has(> input[type="checkbox"])`,
 	}
 	for _, want := range rules {
 		if !strings.Contains(css, want) {
@@ -68,6 +85,12 @@ func TestFontAssetsVendored(t *testing.T) {
 			t.Errorf("fira-code-%s.woff2 is not WOFF2", weight)
 		}
 	}
+}
+
+var cssComment = regexp.MustCompile(`(?s)/\*.*?\*/`)
+
+func stripCSSComments(css string) string {
+	return cssComment.ReplaceAllString(css, "")
 }
 
 func readAsset(t *testing.T, path string) string {
