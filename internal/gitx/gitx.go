@@ -112,7 +112,8 @@ func (r *Repo) Commit(paths []string, msg string) error {
 	if _, err := r.run(add...); err != nil {
 		return err
 	}
-	_, err := r.run("commit", "-m", msg)
+	commit := append([]string{"commit", "-m", msg, "--"}, paths...)
+	_, err := r.run(commit...)
 	return err
 }
 
@@ -281,16 +282,46 @@ func (r *Repo) push(ctx context.Context, env []string, branch string) error {
 }
 
 func (r *Repo) rebaseFailure(cause error) error {
+	files := r.unmergedFiles()
+	if len(files) > 0 {
+		_, _ = r.run("rebase", "--abort")
+		return &ConflictError{Files: files, cause: cause}
+	}
+	if r.rebaseInProgress() {
+		_, _ = r.run("rebase", "--abort")
+	}
+	return fmt.Errorf("gitx: sync: %w", cause)
+}
+
+func (r *Repo) unmergedFiles() []string {
+	out, err := r.run("diff", "--name-only", "--diff-filter=U")
+	if err != nil {
+		return nil
+	}
 	var files []string
-	if out, err := r.run("diff", "--name-only", "--diff-filter=U"); err == nil {
-		for _, line := range strings.Split(out, "\n") {
-			if line = strings.TrimSpace(line); line != "" {
-				files = append(files, line)
-			}
+	for _, line := range strings.Split(out, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			files = append(files, line)
 		}
 	}
-	_, _ = r.run("rebase", "--abort")
-	return &ConflictError{Files: files, cause: cause}
+	return files
+}
+
+func (r *Repo) rebaseInProgress() bool {
+	for _, name := range []string{"rebase-merge", "rebase-apply"} {
+		out, err := r.run("rev-parse", "--git-path", name)
+		if err != nil {
+			continue
+		}
+		p := strings.TrimSpace(out)
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(r.Dir, p)
+		}
+		if _, err := os.Stat(p); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // A pull with no upstream ref (empty remote) is a no-op, not a conflict.
@@ -338,8 +369,10 @@ func (r *Repo) runCtx(ctx context.Context, env []string, network bool, args ...s
 	return runGit(ctx, r.Dir, r.Ident, network, env, args...)
 }
 
-// runGit runs git with the pinned identity and hooks disabled. Seatbelts:
-// stdin is never connected, so a credential prompt cannot block the caller.
+// runGit runs git with the pinned identity and hooks disabled. Stdin is left
+// nil so git never reads our pipes, but that alone does not stop credential
+// prompts (git opens /dev/tty), so network commands also force
+// GIT_TERMINAL_PROMPT=0 unless the caller supplied it.
 func runGit(ctx context.Context, dir string, id Ident, network bool, env []string, args ...string) (string, error) {
 	base := make([]string, 0, len(args)+8)
 	if dir != "" {
@@ -354,7 +387,7 @@ func runGit(ctx context.Context, dir string, id Ident, network bool, env []strin
 
 	cmd := exec.CommandContext(ctx, "git", base...)
 	if network {
-		cmd.Env = append(os.Environ(), env...)
+		cmd.Env = networkEnv(env)
 	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -363,4 +396,29 @@ func runGit(ctx context.Context, dir string, id Ident, network bool, env []strin
 		return stdout.String(), &gitError{args: args, stderr: stderr.String(), err: err}
 	}
 	return stdout.String(), nil
+}
+
+// networkEnv builds the process environment for network commands, forcing
+// GIT_TERMINAL_PROMPT=0 when the caller did not set it. The process's own
+// duplicate is dropped so the effective value is unambiguous.
+func networkEnv(env []string) []string {
+	hasPrompt := false
+	for _, e := range env {
+		if strings.HasPrefix(e, "GIT_TERMINAL_PROMPT=") {
+			hasPrompt = true
+			break
+		}
+	}
+	out := make([]string, 0, len(os.Environ())+len(env)+1)
+	for _, e := range os.Environ() {
+		if strings.HasPrefix(e, "GIT_TERMINAL_PROMPT=") {
+			continue
+		}
+		out = append(out, e)
+	}
+	out = append(out, env...)
+	if !hasPrompt {
+		out = append(out, "GIT_TERMINAL_PROMPT=0")
+	}
+	return out
 }
