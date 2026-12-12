@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"abyss/internal/store"
 )
@@ -125,6 +126,95 @@ func TestSnippetLongLineCapped(t *testing.T) {
 	s := hits[0].Snippet
 	if !strings.Contains(s, "needle") || len(s) > 160 || strings.Contains(s, "\n") {
 		t.Fatalf("bad snippet len=%d: %q", len(s), s)
+	}
+}
+
+func TestSnippetUnicodeMultibyte(t *testing.T) {
+	now := time.Now()
+	for _, body := range []string{
+		"ȺȺȺ needle",
+		"İstanbul notes about needle here",
+	} {
+		notes := []store.Note{mkNote("agent/a.md", "p", "title", body, now)}
+		hits := Query(notes, "needle", 0)
+		if len(hits) != 1 {
+			t.Fatalf("body %q: want 1 hit, got %d", body, len(hits))
+		}
+		s := hits[0].Snippet
+		if !utf8.ValidString(s) {
+			t.Fatalf("body %q: snippet not valid UTF-8: %q", body, s)
+		}
+		if !strings.Contains(s, "needle") {
+			t.Fatalf("body %q: snippet missing term: %q", body, s)
+		}
+		if len(s) > 160 {
+			t.Fatalf("body %q: snippet too long (%d): %q", body, len(s), s)
+		}
+	}
+}
+
+func TestQueryBodyOccurrenceCap(t *testing.T) {
+	now := time.Now()
+	notes := []store.Note{
+		mkNote("agent/a.md", "p", "t", strings.Repeat("needle ", 30), now),
+	}
+	hits := Query(notes, "needle", 0)
+	if len(hits) != 1 {
+		t.Fatalf("want 1 hit, got %d", len(hits))
+	}
+	// body cap 20 + phrase 5 + recency 3
+	if hits[0].Score != 28 {
+		t.Fatalf("want capped score 28, got %d", hits[0].Score)
+	}
+}
+
+func TestQueryPhraseBonusRanks(t *testing.T) {
+	now := time.Now()
+	notes := []store.Note{
+		mkNote("agent/b.md", "p", "t", "cache and redis", now),
+		mkNote("agent/a.md", "p", "t", "cache redis", now),
+	}
+	hits := Query(notes, "cache redis", 0)
+	if len(hits) != 2 {
+		t.Fatalf("want 2 hits, got %d", len(hits))
+	}
+	scores := map[string]int{}
+	for _, h := range hits {
+		scores[h.Note.Rel] = h.Score
+	}
+	// phrase note: occurrences 4 + phrase 5 + recency 3 = 12
+	// plain note:   occurrences 4 + recency 3 = 7
+	if scores["agent/a.md"] != 12 || scores["agent/b.md"] != 7 {
+		t.Fatalf("want phrase 12 / plain 7, got %+v", scores)
+	}
+	if hits[0].Note.Rel != "agent/a.md" {
+		t.Fatalf("phrase hit should rank first, got %q", hits[0].Note.Rel)
+	}
+}
+
+func TestQueryRecencyTiers(t *testing.T) {
+	now := time.Now()
+	cases := []struct {
+		age  time.Duration
+		want int
+	}{
+		{1 * time.Hour, 10},  // +3
+		{30 * time.Hour, 9},  // +2
+		{50 * time.Hour, 8},  // +1
+		{100 * time.Hour, 7}, // +0
+	}
+	for _, c := range cases {
+		notes := []store.Note{
+			mkNote("agent/x.md", "p", "t", "needle", now.Add(-c.age)),
+		}
+		hits := Query(notes, "needle", 0)
+		if len(hits) != 1 {
+			t.Fatalf("age %v: want 1 hit, got %d", c.age, len(hits))
+		}
+		// body 2 + phrase 5 + recency tier
+		if hits[0].Score != c.want {
+			t.Fatalf("age %v: want score %d, got %d", c.age, c.want, hits[0].Score)
+		}
 	}
 }
 

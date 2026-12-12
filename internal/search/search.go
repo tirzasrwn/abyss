@@ -4,6 +4,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"abyss/internal/store"
 )
@@ -23,6 +24,10 @@ type Hit struct {
 // Query is a fuzzy full-text scan over all notes. A note is a candidate only
 // when every whitespace-separated, lowercased token appears in its path, title
 // or body. Results are ranked by score, then by Rel ascending.
+//
+// The title/path bonus is granted once per note and only if any token (not
+// every token) hits the path or title; this is intentional and matches the
+// spec's "title/path hit +10". A query that matches nothing returns nil.
 func Query(notes []store.Note, q string, limit int) []Hit {
 	tokens := strings.Fields(strings.ToLower(q))
 	if len(tokens) == 0 {
@@ -58,7 +63,7 @@ func Query(notes []store.Note, q string, limit int) []Hit {
 		hits = append(hits, Hit{
 			Note:    n,
 			Score:   score,
-			Snippet: snippet(string(n.Body), body, n.Title, n.Rel, tokens),
+			Snippet: snippet(string(n.Body), n.Title, n.Rel, tokens),
 		})
 	}
 
@@ -138,38 +143,62 @@ func recencyBonus(now, updated time.Time) int {
 	}
 }
 
-// snippet returns at most 160 bytes from the line containing the earliest
-// match, always on a single line. When the body has no match it falls back to
-// the title (then the path).
-func snippet(body, lowerBody, title, rel string, tokens []string) string {
-	idx := -1
-	for _, tok := range tokens {
-		if i := strings.Index(lowerBody, tok); i >= 0 && (idx < 0 || i < idx) {
-			idx = i
+// snippet returns at most 160 bytes from the first body line that contains a
+// token, always on a single line. It scans the original body line by line and
+// never maps byte offsets between lowercased and original text, so multibyte
+// runes whose lowercase length differs are safe. When the body has no match it
+// falls back to the title (then the path).
+func snippet(body, title, rel string, tokens []string) string {
+	for _, line := range strings.Split(body, "\n") {
+		if !containsAny(strings.ToLower(line), tokens) {
+			continue
 		}
+		return clampLine(line, indexFold(line, tokens))
 	}
-	if idx < 0 {
-		s := strings.TrimSpace(title)
-		if s == "" {
-			s = rel
-		}
-		return clampLine(s, 0)
+	s := strings.TrimSpace(title)
+	if s == "" {
+		s = rel
 	}
-
-	start := strings.LastIndex(lowerBody[:idx], "\n") + 1
-	end := strings.Index(lowerBody[idx:], "\n")
-	if end < 0 {
-		end = len(lowerBody)
-	} else {
-		end += idx
-	}
-	return clampLine(body[start:end], idx-start)
+	return clampLine(s, 0)
 }
 
-// clampLine trims a single line to snippetLen bytes and ensures it contains the
-// match window around pos, without crossing a newline.
+// indexFold returns the byte offset in s of the earliest case-insensitive
+// occurrence of any token, or -1. Offsets are always positions in s itself.
+func indexFold(s string, tokens []string) int {
+	best := -1
+	for _, tok := range tokens {
+		if i := indexFoldOne(s, tok); i >= 0 && (best < 0 || i < best) {
+			best = i
+		}
+	}
+	return best
+}
+
+func indexFoldOne(s, tok string) int {
+	want := len([]rune(tok))
+	if want == 0 {
+		return -1
+	}
+	for i := 0; i < len(s); {
+		j, got := 0, 0
+		for got < want && i+j < len(s) {
+			_, size := utf8.DecodeRuneInString(s[i+j:])
+			j += size
+			got++
+		}
+		if got == want && strings.EqualFold(s[i:i+j], tok) {
+			return i
+		}
+		_, size := utf8.DecodeRuneInString(s[i:])
+		i += size
+	}
+	return -1
+}
+
+// clampLine trims a single line to snippetLen bytes, keeping the window around
+// pos and never slicing through a UTF-8 rune.
 func clampLine(line string, pos int) string {
-	line = strings.ReplaceAll(line, "\r", "")
+	line = strings.TrimSuffix(line, "\r")
 	if len(line) <= snippetLen {
 		return strings.TrimSpace(line)
 	}
@@ -177,8 +206,21 @@ func clampLine(line string, pos int) string {
 	if start < 0 {
 		start = 0
 	}
-	if start+snippetLen > len(line) {
+	if start > len(line)-snippetLen {
 		start = len(line) - snippetLen
 	}
-	return strings.TrimSpace(line[start : start+snippetLen])
+	// Move start forward to a rune boundary (never past pos, itself a boundary).
+	for start < len(line) && !utf8.RuneStart(line[start]) {
+		start++
+	}
+	end := start + snippetLen
+	if end > len(line) {
+		end = len(line)
+	}
+	// Move end back to a rune boundary so the window never splits a rune and
+	// stays within snippetLen bytes.
+	for end > start && end < len(line) && !utf8.RuneStart(line[end]) {
+		end--
+	}
+	return strings.TrimSpace(line[start:end])
 }
