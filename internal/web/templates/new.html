@@ -1,0 +1,33 @@
+{{define "content"}}
+<p class="back"><a href="/">← all notes</a></p>
+<h1>New note</h1>
+{{if .Err}}<p class="error">{{.Err}}</p>{{end}}
+<form method="post" action="/new" id="note-form">
+  <p class="field">
+    <label for="project">project</label>
+    <input id="project" name="project" list="known-projects" value="{{.Project}}" required autofocus>
+    <datalist id="known-projects">{{range .Projects}}<option value="{{.}}">{{end}}</datalist>
+  </p>
+  <p class="field">
+    <label for="title">title</label>
+    <input id="title" name="title" value="{{.FormTitle}}">
+  </p>
+  <p class="field">
+    <label for="author">author</label>
+    <select id="author" name="author">
+      <option value="human"{{if eq .Author "human"}} selected{{end}}>human</option>
+      <option value="agent"{{if eq .Author "agent"}} selected{{end}}>agent</option>
+    </select>
+  </p>
+  <div class="toolbar" role="toolbar" aria-label="formatting">
+    <button type="button" data-wrap="heading" title="heading">H</button>
+    <button type="button" data-wrap="bold" title="bold"><b>B</b></button>
+    <button type="button" data-wrap="code" title="code"><code>&lt;/&gt;</code></button>
+    <button type="button" data-wrap="link" title="link">link</button>
+    <button type="button" data-wrap="list" title="list">• list</button>
+  </div>
+  <textarea id="body" name="body" rows="20">{{.BodyText}}</textarea>
+  <div id="preview" class="note-body preview" aria-live="polite"></div>
+  <p class="actions"><button type="submit">create</button> <a href="/">cancel</a></p>
+</form>
+{{end}}

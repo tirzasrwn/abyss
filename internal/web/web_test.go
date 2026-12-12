@@ -2,9 +2,11 @@ package web
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -41,6 +43,76 @@ func (f *fakeNotes) Projects() ([]store.ProjectCount, error) {
 		out = append(out, store.ProjectCount{Project: p, Count: c})
 	}
 	return out, f.err
+}
+
+// Create mirrors store.Store.Create closely enough for the web handlers:
+// canonical project, actor folder, and slug collision handling.
+func (f *fakeNotes) Create(o store.CreateOpts) (store.Note, error) {
+	if f.err != nil {
+		return store.Note{}, f.err
+	}
+	project, err := store.CanonicalProject(o.Project)
+	if err != nil {
+		return store.Note{}, err
+	}
+	now := o.Now
+	if now.IsZero() {
+		now = time.Now()
+	}
+	rel := store.RelPath(o.Actor, now, o.Title)
+	for i := 2; f.has(rel); i++ {
+		rel = store.RelPath(o.Actor, now, fmt.Sprintf("%s-%d", store.Slug(o.Title), i))
+	}
+	n := store.Note{
+		Rel: rel, Project: project, Title: strings.TrimSpace(o.Title),
+		Created: now, Updated: now, Body: o.Body, Author: o.Actor,
+	}
+	f.notes = append(f.notes, n)
+	return n, nil
+}
+
+func (f *fakeNotes) Update(w store.WriteOpts, ref string, body []byte) (store.Note, error) {
+	if f.err != nil {
+		return store.Note{}, f.err
+	}
+	for i := range f.notes {
+		if f.notes[i].Rel != ref {
+			continue
+		}
+		if !w.Force && !w.IfUpdated.IsZero() && !f.notes[i].Updated.Equal(w.IfUpdated) {
+			return store.Note{}, store.ErrStale
+		}
+		f.notes[i].Body = body
+		f.notes[i].Updated = f.notes[i].Updated.Add(time.Minute)
+		return f.notes[i], nil
+	}
+	return store.Note{}, os.ErrNotExist
+}
+
+func (f *fakeNotes) Delete(w store.WriteOpts, ref string) error {
+	if f.err != nil {
+		return f.err
+	}
+	for i := range f.notes {
+		if f.notes[i].Rel != ref {
+			continue
+		}
+		if !w.Force && !w.IfUpdated.IsZero() && !f.notes[i].Updated.Equal(w.IfUpdated) {
+			return store.ErrStale
+		}
+		f.notes = append(f.notes[:i], f.notes[i+1:]...)
+		return nil
+	}
+	return os.ErrNotExist
+}
+
+func (f *fakeNotes) has(rel string) bool {
+	for _, n := range f.notes {
+		if n.Rel == rel {
+			return true
+		}
+	}
+	return false
 }
 
 // simpleSearch keeps the web tests independent of internal/search, which is
@@ -249,6 +321,207 @@ func TestThemeUsesCatppuccin(t *testing.T) {
 	} {
 		if !strings.Contains(strings.ToLower(css), want) {
 			t.Errorf("stylesheet missing %q", want)
+		}
+	}
+}
+
+func form(fields map[string]string) io.Reader {
+	v := url.Values{}
+	for k, val := range fields {
+		v.Set(k, val)
+	}
+	return strings.NewReader(v.Encode())
+}
+
+func postForm(t *testing.T, h http.Handler, target string, fields map[string]string) *httptest.ResponseRecorder {
+	t.Helper()
+	return do(t, h, http.MethodPost, target, "", form(fields), map[string]string{
+		"Content-Type": "application/x-www-form-urlencoded",
+		"Origin":       "http://127.0.0.1:7777",
+	})
+}
+
+func fakeStore(s *Server) *fakeNotes { return s.Store.(*fakeNotes) }
+
+func TestNewNoteCommits(t *testing.T) {
+	s := newTestServer()
+	h := s.Handler()
+
+	rec := postForm(t, h, "/new", map[string]string{
+		"project": "Web UI",
+		"title":   "Hello World",
+		"body":    "# Hello\n\nfirst note",
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	loc := rec.Header().Get("Location")
+	if !strings.HasPrefix(loc, "/n/human/") || !strings.HasSuffix(loc, "/edit") {
+		t.Errorf("redirect %q, want /n/human/.../edit", loc)
+	}
+	f := fakeStore(s)
+	if len(f.notes) != 1 {
+		t.Fatalf("created %d notes, want 1", len(f.notes))
+	}
+	got := f.notes[0]
+	if got.Project != "web-ui" {
+		t.Errorf("project %q, want canonical web-ui", got.Project)
+	}
+	if got.Author != store.Human {
+		t.Errorf("author %q, want human", got.Author)
+	}
+	if !strings.Contains(string(got.Body), "first note") {
+		t.Errorf("body not stored: %q", got.Body)
+	}
+}
+
+func TestAgentAuthoredNoteFromWeb(t *testing.T) {
+	s := newTestServer()
+	h := s.Handler()
+
+	rec := postForm(t, h, "/new", map[string]string{
+		"project": "infra",
+		"title":   "Agent Note",
+		"body":    "from the agent",
+		"author":  "agent",
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	if loc := rec.Header().Get("Location"); !strings.HasPrefix(loc, "/n/agent/") {
+		t.Errorf("redirect %q, want /n/agent/...", loc)
+	}
+	if got := fakeStore(s).notes[0].Author; got != store.Agent {
+		t.Errorf("author %q, want agent", got)
+	}
+}
+
+func TestSaveStaleShowsConflict(t *testing.T) {
+	note := testNote("human/2026/12/2026-12-12-x.md", "p", "X", "old body")
+	s := newTestServer(note)
+	h := s.Handler()
+
+	old := note.Updated.Add(-time.Hour).Format(time.RFC3339)
+	rec := postForm(t, h, "/n/"+note.Rel, map[string]string{
+		"body":    "my precious text",
+		"updated": old,
+	})
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("status %d, want 409: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{"changed", "my precious text", `name="force"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("conflict page missing %q", want)
+		}
+	}
+	if got := string(fakeStore(s).notes[0].Body); got != "old body" {
+		t.Errorf("stale save wrote %q, want old body untouched", got)
+	}
+}
+
+func TestSaveForceOverwrites(t *testing.T) {
+	note := testNote("human/2026/12/2026-12-12-x.md", "p", "X", "old body")
+	s := newTestServer(note)
+	h := s.Handler()
+
+	old := note.Updated.Add(-time.Hour).Format(time.RFC3339)
+	rec := postForm(t, h, "/n/"+note.Rel, map[string]string{
+		"body":    "forced text",
+		"updated": old,
+		"force":   "on",
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status %d, want 303: %s", rec.Code, rec.Body.String())
+	}
+	if got := string(fakeStore(s).notes[0].Body); got != "forced text" {
+		t.Errorf("body %q, want forced text", got)
+	}
+}
+
+func TestSaveUpdatesBody(t *testing.T) {
+	note := testNote("human/2026/12/2026-12-12-x.md", "p", "X", "old body")
+	s := newTestServer(note)
+	h := s.Handler()
+
+	rec := postForm(t, h, "/n/"+note.Rel, map[string]string{
+		"body":    "fresh body",
+		"updated": note.Updated.Format(time.RFC3339),
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status %d, want 303: %s", rec.Code, rec.Body.String())
+	}
+	if loc := rec.Header().Get("Location"); loc != "/n/"+note.Rel {
+		t.Errorf("redirect %q, want /n/%s", loc, note.Rel)
+	}
+	if got := string(fakeStore(s).notes[0].Body); got != "fresh body" {
+		t.Errorf("body %q, want fresh body", got)
+	}
+}
+
+func TestDeleteRequiresConfirmPage(t *testing.T) {
+	note := testNote("human/2026/12/2026-12-12-x.md", "p", "X", "body")
+	s := newTestServer(note)
+	h := s.Handler()
+
+	rec := postForm(t, h, "/n/"+note.Rel+"/delete", map[string]string{
+		"updated": note.Updated.Format(time.RFC3339),
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("missing confirm: status %d, want 400", rec.Code)
+	}
+	if len(fakeStore(s).notes) != 1 {
+		t.Fatalf("delete without confirm removed the note")
+	}
+
+	rec = postForm(t, h, "/n/"+note.Rel+"/delete", map[string]string{
+		"updated": note.Updated.Format(time.RFC3339),
+		"confirm": "on",
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status %d, want 303: %s", rec.Code, rec.Body.String())
+	}
+	if len(fakeStore(s).notes) != 0 {
+		t.Fatalf("confirmed delete left %d notes", len(fakeStore(s).notes))
+	}
+}
+
+func TestPreviewRendersFragment(t *testing.T) {
+	h := newTestServer().Handler()
+	rec := postForm(t, h, "/preview", map[string]string{"body": "**x** and <script>alert(1)</script>"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "<strong>x</strong>") {
+		t.Errorf("preview missing rendered strong: %q", body)
+	}
+	if strings.Contains(body, "<script>") {
+		t.Errorf("preview rendered raw HTML: %q", body)
+	}
+	if strings.Contains(strings.ToLower(body), "<html") {
+		t.Errorf("preview returned a full page, want fragment")
+	}
+}
+
+func TestEditorServesCodeMirror(t *testing.T) {
+	h := newTestServer(testNote("human/2026/12/2026-12-12-x.md", "p", "X", "body")).Handler()
+
+	rec := do(t, h, http.MethodGet, "/static/codemirror/codemirror.min.js", "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("codemirror js status %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "CodeMirror") {
+		t.Errorf("vendored codemirror.min.js does not contain CodeMirror")
+	}
+
+	rec = do(t, h, http.MethodGet, "/n/human/2026/12/2026-12-12-x.md/edit", "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("editor status %d: %s", rec.Code, rec.Body.String())
+	}
+	for _, want := range []string{"codemirror.min.js", "/static/editor.js", `name="body"`} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("editor page missing %q", want)
 		}
 	}
 }

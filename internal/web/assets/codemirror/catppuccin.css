@@ -1,0 +1,34 @@
+/* CodeMirror 5 Catppuccin theme. Colors come from the page variables in
+   style.css, so the editor follows Latte (light) and Macchiato (dark). */
+.cm-s-catppuccin.CodeMirror {
+  background: var(--base);
+  color: var(--text);
+  border: 1px solid var(--surface);
+  border-radius: 6px;
+}
+
+.cm-s-catppuccin .CodeMirror-gutters {
+  background: var(--mantle);
+  border-right: 1px solid var(--surface);
+  color: var(--subtext);
+}
+
+.cm-s-catppuccin .CodeMirror-linenumber { color: var(--subtext); }
+.cm-s-catppuccin .CodeMirror-cursor { border-left: 1px solid var(--accent); }
+.cm-s-catppuccin .CodeMirror-selected,
+.cm-s-catppuccin.CodeMirror-focused .CodeMirror-selected,
+.cm-s-catppuccin .CodeMirror-line::selection,
+.cm-s-catppuccin .CodeMirror-line > span::selection,
+.cm-s-catppuccin .CodeMirror-line > span > span::selection {
+  background: var(--surface);
+}
+
+.cm-s-catppuccin .cm-header { color: var(--accent); font-weight: 600; }
+.cm-s-catppuccin .cm-quote { color: var(--subtext); }
+.cm-s-catppuccin .cm-strong { font-weight: 700; }
+.cm-s-catppuccin .cm-em { font-style: italic; }
+.cm-s-catppuccin .cm-link,
+.cm-s-catppuccin .cm-url { color: var(--code); }
+.cm-s-catppuccin .cm-comment { color: var(--subtext); }
+.cm-s-catppuccin .cm-variable-2,
+.cm-s-catppuccin .cm-keyword { color: var(--code); }

@@ -12,5 +12,13 @@
   <div class="note-body">
 {{.Body}}
   </div>
+  <footer class="actions">
+    <a href="/n/{{.Note.Rel}}/edit">edit</a>
+    <form method="post" action="/n/{{.Note.Rel}}/delete" class="delete">
+      <input type="hidden" name="updated" value="{{.Note.Updated.Format "2006-01-02T15:04:05Z07:00"}}">
+      <label><input type="checkbox" name="confirm"> confirm delete</label>
+      <button type="submit">delete</button>
+    </form>
+  </footer>
 </article>
 {{end}}

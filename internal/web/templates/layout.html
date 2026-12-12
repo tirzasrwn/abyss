@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · abyss</title>
 <link rel="stylesheet" href="/static/style.css">
+{{if .Editor}}
+<link rel="stylesheet" href="/static/codemirror/codemirror.min.css">
+<link rel="stylesheet" href="/static/codemirror/catppuccin.css">
+{{end}}
 </head>
 <body>
 <header class="site">
@@ -13,9 +17,21 @@
     <input type="search" name="q" value="{{.Query}}" placeholder="search notes" aria-label="search notes">
     <button type="submit">search</button>
   </form>
+  <div class="sync">
+    <span class="sync-state sync-{{.SyncState}}">{{.SyncState}}</span>
+    {{if .SyncAt}}<span class="meta">synced {{.SyncAt}}</span>{{end}}
+    {{if .SyncErr}}<span class="sync-err" title="{{.SyncErr}}">{{.SyncErr}}</span>{{end}}
+    <form method="post" action="/sync"><button type="submit">sync now</button></form>
+  </div>
+  <a class="new-note" href="/new">new note</a>
 </header>
 <main>
 {{template "content" .}}
 </main>
+{{if .Editor}}
+<script src="/static/codemirror/codemirror.min.js"></script>
+<script src="/static/codemirror/markdown.min.js"></script>
+<script src="/static/editor.js"></script>
+{{end}}
 </body>
 </html>{{end}}

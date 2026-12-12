@@ -1,0 +1,13 @@
+# Vendored CodeMirror 5
+
+These files are served as-is from the embedded assets by `internal/web`. No npm
+or build step is involved. Version 5.65.16, downloaded once on 2026-12-12.
+
+| File | URL | sha256 |
+|---|---|---|
+| `codemirror.min.js` | https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js | `f102bb61fb2ac45c3a611847edd9948faad0ab22a83a2dfa9974be5031079b15` |
+| `codemirror.min.css` | https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css | `11077112ab6955d29fe41085c62365c7d4a2f00a570c7475e2aec2a8cbc85fc4` |
+| `markdown.min.js` | https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/markdown/markdown.min.js | `6d31310a4719d151d198b604864fa7cb7dcaa5013888863585e06d7c7085f3d8` |
+
+`catppuccin.css` is local: it maps `.cm-s-catppuccin` onto the Catppuccin
+Latte/Macchiato variables defined in `../style.css`.
