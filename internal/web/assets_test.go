@@ -1,7 +1,10 @@
 package web
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 )
@@ -77,5 +80,44 @@ func TestHighlightCSSUsesTokens(t *testing.T) {
 
 	if !strings.Contains(css, "background: transparent") {
 		t.Errorf("stylesheet must set background: transparent")
+	}
+}
+
+// TestVendoredHashesMatchREADME fails when a vendored bundle is replaced
+// without updating its recorded provenance.
+func TestVendoredHashesMatchREADME(t *testing.T) {
+	readme, err := os.ReadFile("assets/README")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	recorded := map[string]string{}
+	for _, line := range strings.Split(string(readme), "\n") {
+		if !strings.HasPrefix(line, "| `") {
+			continue
+		}
+		fields := strings.Split(line, "|")
+		if len(fields) < 5 {
+			continue
+		}
+		name := strings.Trim(strings.TrimSpace(fields[1]), "`")
+		hash := strings.Trim(strings.TrimSpace(fields[4]), "`")
+		recorded[name] = hash
+	}
+
+	for _, name := range []string{"mermaid.min.js", "highlight.min.js"} {
+		want, ok := recorded[name]
+		if !ok {
+			t.Errorf("README records no SHA-256 for %s", name)
+			continue
+		}
+		data, err := os.ReadFile("assets/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(data)
+		if got := hex.EncodeToString(sum[:]); got != want {
+			t.Errorf("%s sha256 = %s, README records %s", name, got, want)
+		}
 	}
 }

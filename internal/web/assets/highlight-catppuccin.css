@@ -39,10 +39,13 @@
 
 .hljs-attr,
 .hljs-attribute,
-.hljs-variable,
-.hljs-template-variable,
 .hljs-params {
 	color: var(--yellow);
+}
+
+.hljs-variable,
+.hljs-template-variable {
+	color: var(--text);
 }
 
 .hljs-built_in,
