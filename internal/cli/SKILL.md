@@ -37,6 +37,12 @@ printf '%s\n' "Updated body..." | abyss edit <ref> --file -
 - Never delete a note unless the human asked. Untracked notes cannot be deleted
   at all.
 
+## Never read the config file
+
+`~/.config/abyss/config` holds the API token in plaintext. Never `cat`, `grep`,
+open, or copy it, not even to debug. Use `abyss` commands only. If a token does
+appear in your context, say so immediately and tell the human to rotate it.
+
 ## Human notes
 
 `human/` is read-only for the agent. Read it freely (`abyss read <ref>`). Write
