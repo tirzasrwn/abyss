@@ -94,6 +94,20 @@ func TestListNotesSkipsDotDirsAndNonMarkdown(t *testing.T) {
 	}
 }
 
+func TestListNotesParseErrorNamesFile(t *testing.T) {
+	repo := t.TempDir()
+	bad := "agent/2026/12/2026-12-12-bad.md"
+	writeFile(t, filepath.Join(repo, bad), "---\nproject: x\ncreated: nope\n---\n# Bad\n")
+
+	_, err := ListNotes(repo)
+	if err == nil {
+		t.Fatal("no error for malformed note")
+	}
+	if !strings.Contains(err.Error(), bad) {
+		t.Fatalf("error %q does not name %s", err, bad)
+	}
+}
+
 func TestProjectsCounts(t *testing.T) {
 	notes := []Note{
 		{Project: "alpha"},

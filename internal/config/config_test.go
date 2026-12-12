@@ -118,7 +118,7 @@ func TestGitEnvHasNoKey(t *testing.T) {
 	c := valid()
 	c.APIKey = "super-secret-key"
 	env := c.GitEnv()
-	var hasPrompt, hasAskpass bool
+	var hasPrompt, hasAskpass, hasHelperReset bool
 	for _, e := range env {
 		if strings.Contains(e, c.APIKey) {
 			t.Fatalf("env leaks API key: %q", e)
@@ -129,11 +129,52 @@ func TestGitEnvHasNoKey(t *testing.T) {
 		if strings.HasPrefix(e, "GIT_ASKPASS=") {
 			hasAskpass = true
 		}
+		if e == "GIT_CONFIG_KEY_0=credential.helper" {
+			hasHelperReset = true
+		}
 	}
 	if !hasPrompt {
 		t.Error("GIT_TERMINAL_PROMPT=0 missing")
 	}
 	if !hasAskpass {
 		t.Error("GIT_ASKPASS missing")
+	}
+	if !hasHelperReset {
+		t.Error("credential.helper reset missing")
+	}
+}
+
+func TestGitEnvClearsCredentialHelpers(t *testing.T) {
+	env := valid().GitEnv()
+	want := map[string]bool{
+		"GIT_CONFIG_COUNT=1":                 false,
+		"GIT_CONFIG_KEY_0=credential.helper": false,
+		"GIT_CONFIG_VALUE_0=":                false,
+	}
+	for _, e := range env {
+		if _, ok := want[e]; ok {
+			want[e] = true
+		}
+	}
+	for k, seen := range want {
+		if !seen {
+			t.Errorf("missing %q", k)
+		}
+	}
+}
+
+func TestLoadHonoursAbyssConfig(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "config")
+	want := valid()
+	if err := Save(p, want); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ABYSS_CONFIG", p)
+	got, err := Load()
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if got != want {
+		t.Fatalf("got %+v, want %+v", got, want)
 	}
 }

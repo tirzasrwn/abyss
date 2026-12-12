@@ -59,6 +59,20 @@ func TestRelPath(t *testing.T) {
 	}
 }
 
+func TestUnicodeTitlePathStaysUnderActor(t *testing.T) {
+	now := time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
+	rel := RelPath(Agent, now, Slug("🚀 Launch: 日本語"))
+	if want := "agent/2026/12/2026-12-12-launch.md"; rel != want {
+		t.Fatalf("got %q, want %q", rel, want)
+	}
+	if strings.Contains(rel, "..") {
+		t.Fatalf("path escapes: %q", rel)
+	}
+	if got := Slug("🚀🔥"); got != "note" {
+		t.Fatalf("all-emoji slug %q, want note", got)
+	}
+}
+
 func TestParseFormatRoundTrip(t *testing.T) {
 	body := []byte("intro\n---\nnot frontmatter\n\ntail\n")
 	want := Note{
