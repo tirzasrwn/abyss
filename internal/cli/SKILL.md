@@ -22,52 +22,30 @@ Reuse an existing tag exactly; do not invent variants.
 
 ## How to write a note
 
-A note is a small report, not a chat message. Write it so a human and a later
-agent both understand it without this conversation. Match the human's report
-style: complete sentences, full context, visual first.
+**Mermaid first.** If one diagram replaces two paragraphs, draw the diagram.
+The note exists so a human and a later agent understand it without this
+conversation, and a diagram carries structure faster than prose.
 
-Shape:
+No mandatory template. Shape follows the content; a good default is an H1
+title, a short blockquote summary (2-3 lines), then the sections the material
+actually needs. Tables for comparisons and numbers, code blocks for paths,
+commands, and verbatim errors. Stop when the material is covered — do not add
+"next steps", "decisions and reasons", or other boilerplate sections unless
+they carry real information.
 
-```markdown
-# <judul yang menjelaskan isi>
+Mermaid rules (invalid diagrams render as errors):
 
-> Ringkasan 3-5 baris: apa masalahnya, apa yang ditemukan, rekomendasinya.
+- Diagram types: flow/decision `flowchart TD`, interactions
+  `sequenceDiagram`, lifecycle `stateDiagram-v2`, domain `mindmap`, schedule
+  `gantt`, chronology `timeline`, proportions `pie`, code/db
+  `classDiagram`/`erDiagram`.
+- Quote labels containing `()[]{}:;,` (`A["biaya (USD)"]`), never put a literal
+  `"` inside a quoted label, no `;` in sequence messages, no `:` in `timeline`
+  events.
+- One diagram must render on its own; do not reference another diagram.
 
-## Konteks
-
-## Detail / temuan
-
-```mermaid
-flowchart TD
-    A["masalah"] --> B["akar penyebab"] --> C["perbaikan"]
-```
-
-## Data / bukti
-
-| opsi | biaya | catatan |
-|---|---|---|
-
-## Keputusan dan alasan
-
-## Langkah berikutnya
-```
-
-Rules:
-
-- **Mermaid first.** If a diagram replaces two paragraphs, draw it. One diagram
-  per major section when it helps; do not duplicate the diagram in prose.
-  Diagram types: flow/decision `flowchart TD`, services `sequenceDiagram`,
-  lifecycle `stateDiagram-v2`, domain `mindmap`, schedule `gantt`,
-  chronology `timeline`, proportions `pie`, code/db `classDiagram`/`erDiagram`.
-- Keep mermaid valid: quote labels that contain `()[]{}:;,` (`A["biaya (USD)"]`);
-  no literal `"` inside quoted labels; no `;` in sequence messages; `timeline`
-  events must not contain `:`.
-- Tables for comparisons and numbers; code blocks for commands, errors, paths,
-  verbatim output.
-- Decisions include the reason; the last section lists concrete next steps.
-- Language follows the human (Indonesian notes: Indonesian prose, technical
-  terms and paths verbatim).
-- No emoji, no filler. Length follows the material, not the chat style.
+Language follows the human (Indonesian notes: Indonesian prose, technical
+terms, paths and identifiers verbatim). No emoji, no filler.
 
 ## Save findings
 
