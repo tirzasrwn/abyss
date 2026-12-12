@@ -1,0 +1,20 @@
+{{define "content"}}
+<h1>Recent notes</h1>
+{{if .Groups}}
+{{range .Groups}}
+<section class="project">
+  <h2><span class="project-name">{{.Name}}</span> <span class="count">{{.Count}}</span></h2>
+  <ul class="notes">
+  {{range .Notes}}
+    <li>
+      <a href="/n/{{.Rel}}">{{.Title}}</a>
+      <span class="meta">{{.Author}} · {{.Updated.Format "2006-01-02"}}</span>
+    </li>
+  {{end}}
+  </ul>
+</section>
+{{end}}
+{{else}}
+<p class="empty">No notes yet.</p>
+{{end}}
+{{end}}

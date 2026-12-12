@@ -1,0 +1,16 @@
+{{define "content"}}
+<p class="back"><a href="/">← all notes</a></p>
+<article class="note">
+  <header>
+    <h1>{{.Note.Title}}</h1>
+    <p class="meta">
+      project <span class="project-name">{{.Note.Project}}</span>
+      · {{.Note.Author}}
+      · updated {{.Note.Updated.Format "2006-01-02 15:04"}}
+    </p>
+  </header>
+  <div class="note-body">
+{{.Body}}
+  </div>
+</article>
+{{end}}
