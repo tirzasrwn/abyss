@@ -44,6 +44,7 @@ type Server struct {
 
 	index          *template.Template
 	view           *template.Template
+	tag            *template.Template
 	search         *template.Template
 	editor         *template.Template
 	newNote        *template.Template
@@ -75,6 +76,7 @@ func New(cfg config.Config, notes Notes, repo *gitx.Repo, syncFn func(context.Co
 		Interval:       10 * time.Minute,
 		index:          mustPage("index.html"),
 		view:           mustPage("view.html"),
+		tag:            mustPage("tag.html"),
 		search:         mustPage("search.html"),
 		editor:         mustPage("editor.html"),
 		newNote:        mustPage("new.html"),
@@ -97,6 +99,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /", s.handleIndex)
 	mux.HandleFunc("GET /search", s.handleSearch)
 	mux.HandleFunc("GET /search.json", s.handleSearchJSON)
+	mux.HandleFunc("GET /tags/{tag}", s.handleTag)
 	mux.HandleFunc("GET /new", s.handleNewForm)
 	mux.HandleFunc("POST /new", s.handleCreate)
 	mux.HandleFunc("POST /preview", s.handlePreview)

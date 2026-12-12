@@ -161,13 +161,15 @@ func highlight(q, snippet string) template.HTML {
 }
 
 type pageData struct {
-	Title  string
-	Query  string
-	Groups []projectGroup
-	Note   *store.Note
-	Body   template.HTML
-	HasH1  bool
-	Hits   []search.Hit
+	Title     string
+	Query     string
+	Notes     []store.Note
+	TagCounts []store.TagCount
+	Tag       string
+	Note      *store.Note
+	Body      template.HTML
+	HasH1     bool
+	Hits      []search.Hit
 
 	// Editor and form state.
 	Editor    bool
@@ -184,12 +186,6 @@ type pageData struct {
 	SyncAt    string
 	SyncState string
 	SyncErr   string
-}
-
-type projectGroup struct {
-	Name  string
-	Count int
-	Notes []store.Note
 }
 
 func safeRef(rel string) bool {
@@ -271,8 +267,8 @@ func (s *Server) renderPageStatus(w http.ResponseWriter, tmpl *template.Template
 	_, _ = buf.WriteTo(w)
 }
 
-// groupByTag groups notes by their first tag, newest first inside each group.
-// A note with several tags appears in the group of its first tag only.
+// parseTags splits a comma-separated form value. Canonicalization happens in
+// the store on write.
 
 func parseTags(s string) []string {
 	parts := strings.Split(s, ",")

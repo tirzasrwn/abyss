@@ -5,7 +5,7 @@
 <form method="post" action="/new" id="note-form">
   <p class="field">
     <label for="tags">tags</label>
-    <input id="tags" name="tags" list="known-tags" value="{{.TagsText}}" placeholder="a, b" required autofocus>
+    <input id="tags" name="tags" list="known-tags" value="{{.TagsText}}" placeholder="a, b — or untagged" autofocus>
     <datalist id="known-tags">{{range .Tags}}<option value="{{.}}">{{end}}</datalist>
   </p>
   <p class="field">

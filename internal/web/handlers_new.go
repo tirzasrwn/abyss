@@ -41,7 +41,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 			FormTitle: opts.Title,
 			BodyText:  string(opts.Body),
 			Tags:      s.tagNames(),
-			Err:       err.Error(),
+			Err:       "A note needs at least one tag. Add one, or use \"untagged\" if it has none.",
 		}, http.StatusBadRequest)
 		return
 	}
