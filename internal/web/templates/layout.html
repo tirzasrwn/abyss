@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="/static/codemirror/catppuccin.css">
 {{end}}
 </head>
-<body>
+<body data-q="{{.Query}}" data-rel="{{.Rel}}">
 <header class="site">
   <a class="brand" href="/">abyss</a>
   <form class="search" action="/search" method="get">
@@ -28,10 +28,30 @@
 <main>
 {{template "content" .}}
 </main>
+<div id="help" class="overlay help" hidden style="display:none" aria-label="keyboard shortcuts">
+  <div class="overlay-card">
+    <h2>keyboard</h2>
+    <ul class="keys">
+      <li><kbd>j</kbd> / <kbd>k</kbd> scroll down / up</li>
+      <li><kbd>g</kbd> / <kbd>G</kbd> top / bottom</li>
+      <li><kbd>t</kbd> table of contents</li>
+      <li><kbd>n</kbd> / <kbd>N</kbd> next / previous match</li>
+      <li><kbd>/</kbd> search notes</li>
+      <li><kbd>?</kbd> this help</li>
+      <li><kbd>Esc</kbd> close overlays</li>
+    </ul>
+  </div>
+</div>
+<div id="diagram-zoom" class="overlay diagram" hidden style="display:none" aria-label="diagram zoom"></div>
 {{if .Editor}}
-<script src="/static/codemirror/codemirror.min.js"></script>
-<script src="/static/codemirror/markdown.min.js"></script>
-<script src="/static/editor.js"></script>
+<script defer src="/static/codemirror/codemirror.min.js"></script>
+<script defer src="/static/codemirror/markdown.min.js"></script>
+{{end}}
+<script defer src="/static/mermaid.min.js"></script>
+<script defer src="/static/highlight.min.js"></script>
+<script defer src="/static/viewer.js"></script>
+{{if .Editor}}
+<script defer src="/static/editor.js"></script>
 {{end}}
 </body>
 </html>{{end}}

@@ -1,0 +1,180 @@
+package web
+
+import (
+	"bytes"
+	"html/template"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+// viewerAssets is the order layout.html must load them in: mermaid and
+// highlight.js define the globals viewer.js consumes.
+var viewerAssets = []string{
+	`<script defer src="/static/mermaid.min.js"></script>`,
+	`<script defer src="/static/highlight.min.js"></script>`,
+	`<script defer src="/static/viewer.js"></script>`,
+}
+
+func assertAssetOrder(t *testing.T, body string) {
+	t.Helper()
+	last := -1
+	for _, tag := range viewerAssets {
+		at := strings.Index(body, tag)
+		if at < 0 {
+			t.Errorf("page missing %s", tag)
+			continue
+		}
+		if at < last {
+			t.Errorf("%s loaded out of order", tag)
+		}
+		last = at
+	}
+}
+
+func TestLayoutLoadsViewer(t *testing.T) {
+	h := newTestServer(testNote(
+		"human/2026/12/2026-12-12-hi.md", "web-ui", "Hi Note", "# Hi\n\ntext",
+	)).Handler()
+
+	rec := do(t, h, http.MethodGet, "/n/human/2026/12/2026-12-12-hi.md", "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	assertAssetOrder(t, body)
+	for _, want := range []string{`data-q="`, `data-rel="`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body missing %q", want)
+		}
+	}
+}
+
+func TestViewHasViewerHooks(t *testing.T) {
+	h := newTestServer(testNote(
+		"human/2026/12/2026-12-12-hi.md", "web-ui", "Hi Note", "# Hi\n\ntext",
+	)).Handler()
+
+	rec := do(t, h, http.MethodGet, "/n/human/2026/12/2026-12-12-hi.md", "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		`id="progress"`,
+		`<nav id="toc" class="toc"`,
+		`id="help"`,
+		`class="overlay help"`,
+		`id="diagram-zoom"`,
+		`class="overlay diagram"`,
+		`class="note-body"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("view missing %q", want)
+		}
+	}
+
+	// A server-rendered mermaid fence must pass through the template as-is.
+	type viewNote struct {
+		Title   string
+		Project string
+		Author  string
+		Rel     string
+		Updated time.Time
+	}
+	tpl := template.Must(template.ParseFS(tmplFS, "templates/view.html"))
+	var buf bytes.Buffer
+	err := tpl.ExecuteTemplate(&buf, "content", struct {
+		Note viewNote
+		Body template.HTML
+	}{
+		Note: viewNote{Title: "Hi Note", Rel: "human/2026/12/x.md", Updated: time.Now()},
+		Body: template.HTML(`<pre class="mermaid">graph TD;A-->B</pre>`),
+	})
+	if err != nil {
+		t.Fatalf("render content: %v", err)
+	}
+	if !strings.Contains(buf.String(), `<pre class="mermaid">graph TD;A-->B</pre>`) {
+		t.Errorf("mermaid block did not pass through:\n%s", buf.String())
+	}
+}
+
+func TestEditorPreviewUsesViewer(t *testing.T) {
+	js, err := os.ReadFile("assets/editor.js")
+	if err != nil {
+		t.Fatalf("read editor.js: %v", err)
+	}
+	if !strings.Contains(string(js), "window.abyssViewer.enhance") {
+		t.Errorf("editor.js does not call window.abyssViewer.enhance")
+	}
+
+	h := newTestServer(testNote(
+		"human/2026/12/2026-12-12-hi.md", "web-ui", "Hi Note", "# Hi",
+	)).Handler()
+	rec := do(t, h, http.MethodGet, "/n/human/2026/12/2026-12-12-hi.md/edit", "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	assertAssetOrder(t, body)
+	viewerAt := strings.Index(body, `src="/static/viewer.js"`)
+	editorAt := strings.Index(body, `src="/static/editor.js"`)
+	if viewerAt < 0 || editorAt < 0 || editorAt < viewerAt {
+		t.Errorf("viewer.js must load before editor.js")
+	}
+}
+
+func TestViewHasSingleH1(t *testing.T) {
+	withH1 := testNote("human/2026/12/2026-12-12-hi.md", "web-ui", "Hi Note", "# Hi\n\ntext")
+	withoutH1 := testNote("human/2026/12/2026-12-12-plain.md", "web-ui", "Plain Note", "just text")
+
+	h := newTestServer(withH1, withoutH1).Handler()
+	cases := []struct {
+		rel  string
+		want string
+	}{
+		{withH1.Rel, "<h1>Hi</h1>"},
+		{withoutH1.Rel, "<h1>Plain Note</h1>"},
+	}
+	for _, tc := range cases {
+		rec := do(t, h, http.MethodGet, "/n/"+tc.rel, "", nil, nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status %d", tc.rel, rec.Code)
+		}
+		body := rec.Body.String()
+		if got := strings.Count(body, "<h1"); got != 1 {
+			t.Errorf("%s: %d <h1> tags, want 1", tc.rel, got)
+		}
+		if !strings.Contains(body, tc.want) {
+			t.Errorf("%s: missing %q", tc.rel, tc.want)
+		}
+	}
+}
+
+// TestViewerJSPinsContract guards the behaviours browser checks cannot run in
+// CI: the mermaid init options, the theme read from CSS variables, lazy
+// rendering, the idempotency flag and the search-mark plumbing.
+func TestViewerJSPinsContract(t *testing.T) {
+	js, err := os.ReadFile("assets/viewer.js")
+	if err != nil {
+		t.Fatalf("read viewer.js: %v", err)
+	}
+	src := string(js)
+	for _, want := range []string{
+		"startOnLoad: false",
+		"securityLevel: \"strict\"",
+		"theme: \"base\"",
+		"getComputedStyle",
+		"prefers-color-scheme",
+		"IntersectionObserver",
+		"data-abyss-enhanced",
+		"mermaid-error",
+		"window.abyssViewer",
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("viewer.js missing %q", want)
+		}
+	}
+}

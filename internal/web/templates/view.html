@@ -1,8 +1,10 @@
 {{define "content"}}
 <p class="back"><a href="/">← all notes</a></p>
+<div id="progress" aria-hidden="true" hidden style="display:none"></div>
+<nav id="toc" class="toc" aria-label="table of contents" hidden style="display:none"></nav>
 <article class="note">
   <header>
-    <h1>{{.Note.Title}}</h1>
+    {{if ne (printf "%.3s" .Body) "<h1"}}<h1>{{.Note.Title}}</h1>{{end}}
     <p class="meta">
       project <span class="project-name">{{.Note.Project}}</span>
       · {{.Note.Author}}
