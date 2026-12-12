@@ -87,7 +87,9 @@ func New(cfg config.Config, notes Notes, repo *gitx.Repo, syncFn func(context.Co
 }
 
 func mustPage(name string) *template.Template {
-	return template.Must(template.ParseFS(tmplFS, "templates/layout.html", "templates/"+name))
+	return template.Must(template.New(name).Funcs(template.FuncMap{
+		"highlight": highlight,
+	}).ParseFS(tmplFS, "templates/layout.html", "templates/"+name))
 }
 
 func (s *Server) Handler() http.Handler {
@@ -100,6 +102,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /sync", s.handleSync)
 	mux.HandleFunc("GET /n/{path...}", s.handleNote)
 	mux.HandleFunc("POST /n/{path...}", s.handleNotePost)
+	mux.HandleFunc("GET /files/{path...}", s.handleFiles)
 
 	static, err := fs.Sub(assetsFS, "assets")
 	if err != nil {

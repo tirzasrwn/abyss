@@ -5,26 +5,140 @@ import (
 	"errors"
 	"html/template"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/extension"
+	"github.com/yuin/goldmark/parser"
+	"github.com/yuin/goldmark/renderer"
+	"github.com/yuin/goldmark/renderer/html"
+	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
 
 	"abyss/internal/search"
 	"abyss/internal/store"
 )
 
-// renderMarkdown converts note bodies with goldmark. Raw HTML is left
-// disabled (no html.WithUnsafe), so hostile markup is dropped, never executed.
-func renderMarkdown(body []byte) template.HTML {
+// markdown is the single pipeline for the reader and the editor preview: GFM,
+// footnotes and server-side heading IDs, with mermaid fences marked for
+// client-side drawing. Raw HTML stays disabled (no html.WithUnsafe()).
+var markdown = goldmark.New(
+	goldmark.WithExtensions(extension.GFM, extension.Footnote),
+	goldmark.WithParserOptions(parser.WithAutoHeadingID()),
+	goldmark.WithRendererOptions(renderer.WithNodeRenderers(
+		util.Prioritized(&mermaidRenderer{}, 100),
+	)),
+)
+
+// renderMarkdown converts a note body. rel is the note path, used to resolve
+// relative image sources against the note's own directory.
+func renderMarkdown(rel string, body []byte) template.HTML {
+	doc := markdown.Parser().Parse(text.NewReader(body))
+	rewriteImages(doc, path.Dir(rel))
+
 	var buf bytes.Buffer
-	if err := goldmark.New().Convert(body, &buf); err != nil {
+	if err := markdown.Renderer().Render(&buf, body, doc); err != nil {
 		return template.HTML(template.HTMLEscapeString(string(body)))
 	}
 	return template.HTML(buf.String())
+}
+
+// mermaidRenderer emits mermaid fences as <pre class="mermaid">source</pre> so
+// viewer.js can draw them, and leaves every other fence to goldmark.
+type mermaidRenderer struct{}
+
+func (m *mermaidRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
+	reg.Register(ast.KindFencedCodeBlock, m.renderFenced)
+}
+
+func (m *mermaidRenderer) renderFenced(w util.BufWriter, source []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
+	block := n.(*ast.FencedCodeBlock)
+	if !strings.EqualFold(string(block.Language(source)), "mermaid") {
+		return defaultFenced(w, source, n, entering)
+	}
+	if entering {
+		_, _ = w.WriteString(`<pre class="mermaid">`)
+		for i := range block.Lines().Len() {
+			line := block.Lines().At(i)
+			_, _ = w.Write(util.EscapeHTML(line.Value(source)))
+		}
+	} else {
+		_, _ = w.WriteString("</pre>\n")
+	}
+	return ast.WalkContinue, nil
+}
+
+// defaultFenced is goldmark's own fenced-code renderer, captured so the
+// mermaid hook keeps default output (including language-* classes) for the
+// fences it does not own.
+var defaultFenced = func() renderer.NodeRendererFunc {
+	reg := rendererFuncRegistry{}
+	html.NewRenderer().RegisterFuncs(reg)
+	return reg[ast.KindFencedCodeBlock]
+}()
+
+type rendererFuncRegistry map[ast.NodeKind]renderer.NodeRendererFunc
+
+func (r rendererFuncRegistry) Register(kind ast.NodeKind, fn renderer.NodeRendererFunc) {
+	r[kind] = fn
+}
+
+// rewriteImages points relative image sources at /files/<dir>/. Absolute,
+// scheme, fragment and dot-dot sources are left untouched.
+func rewriteImages(doc ast.Node, dir string) {
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		if img, ok := n.(*ast.Image); ok {
+			img.Destination = []byte(rewriteImageSrc(dir, string(img.Destination)))
+		}
+		return ast.WalkContinue, nil
+	})
+}
+
+func rewriteImageSrc(dir, src string) string {
+	if src == "" || strings.HasPrefix(src, "#") || strings.HasPrefix(src, "/") ||
+		strings.Contains(src, `\`) || strings.Contains(src, "..") {
+		return src
+	}
+	if u, err := url.Parse(src); err == nil && u.IsAbs() {
+		return src
+	}
+	return path.Join("/files", dir, src)
+}
+
+// highlight escapes a search snippet and wraps every query token in <mark>.
+// The snippet is escaped piecewise, so note text can never become live HTML.
+func highlight(q, snippet string) template.HTML {
+	tokens := strings.Fields(q)
+	if len(tokens) == 0 {
+		return template.HTML(template.HTMLEscapeString(snippet))
+	}
+	parts := make([]string, len(tokens))
+	for i, tok := range tokens {
+		parts[i] = regexp.QuoteMeta(tok)
+	}
+	re := regexp.MustCompile("(?i)" + strings.Join(parts, "|"))
+
+	var b strings.Builder
+	last := 0
+	for _, m := range re.FindAllStringIndex(snippet, -1) {
+		b.WriteString(template.HTMLEscapeString(snippet[last:m[0]]))
+		b.WriteString("<mark>")
+		b.WriteString(template.HTMLEscapeString(snippet[m[0]:m[1]]))
+		b.WriteString("</mark>")
+		last = m[1]
+	}
+	b.WriteString(template.HTMLEscapeString(snippet[last:]))
+	return template.HTML(b.String())
 }
 
 type pageData struct {
@@ -33,6 +147,7 @@ type pageData struct {
 	Groups []projectGroup
 	Note   *store.Note
 	Body   template.HTML
+	HasH1  bool
 	Hits   []search.Hit
 
 	// Editor and form state.
@@ -117,7 +232,15 @@ func (s *Server) handleNote(w http.ResponseWriter, r *http.Request) {
 	if note.Title == "" {
 		note.Title = strings.TrimSuffix(path.Base(rel), ".md")
 	}
-	s.renderPage(w, s.view, pageData{Title: note.Title, Note: &note, Body: renderMarkdown(note.Body)})
+	body := renderMarkdown(note.Rel, note.Body)
+	s.renderPage(w, s.view, pageData{
+		Title: note.Title,
+		Note:  &note,
+		Body:  body,
+		HasH1: strings.Contains(string(body), "<h1"),
+		Query: r.URL.Query().Get("q"),
+		Rel:   note.Rel,
+	})
 }
 
 func (s *Server) handleEdit(w http.ResponseWriter, r *http.Request, rel string) {
@@ -299,7 +422,7 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write([]byte(renderMarkdown([]byte(r.PostFormValue("body")))))
+	_, _ = w.Write([]byte(renderMarkdown(r.PostFormValue("rel"), []byte(r.PostFormValue("body")))))
 }
 
 func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {

@@ -4,9 +4,9 @@
 <p class="meta">{{len .Hits}} result(s) for “{{.Query}}”</p>
 {{range .Hits}}
 <article class="hit">
-  <h2><a href="/n/{{.Note.Rel}}">{{.Note.Title}}</a></h2>
+  <h2><a href="/n/{{.Note.Rel}}?q={{urlquery $.Query}}">{{.Note.Title}}</a></h2>
   <p class="meta">{{.Note.Project}} · score {{.Score}}</p>
-  <p class="snippet">{{.Snippet}}</p>
+  <p class="snippet">{{highlight $.Query .Snippet}}</p>
 </article>
 {{else}}
 <p class="empty">No matches.</p>

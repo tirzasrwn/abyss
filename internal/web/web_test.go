@@ -215,7 +215,7 @@ func TestViewRendersMarkdown(t *testing.T) {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "<h1>Hi</h1>") {
+	if !strings.Contains(body, `<h1 id="hi">Hi</h1>`) {
 		t.Errorf("markdown heading not rendered:\n%s", body)
 	}
 	if !strings.Contains(body, "<strong>bold</strong>") {
@@ -274,7 +274,7 @@ func TestSearchPage(t *testing.T) {
 	if !strings.Contains(body, "Redis cache") {
 		t.Errorf("search results missing matching note:\n%s", body)
 	}
-	if !strings.Contains(body, "redis for the cache") {
+	if !strings.Contains(body, "<mark>redis</mark> for the cache") {
 		t.Errorf("search results missing snippet:\n%s", body)
 	}
 	if strings.Contains(body, "Other") {
