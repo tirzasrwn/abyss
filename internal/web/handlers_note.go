@@ -68,6 +68,7 @@ func (s *Server) handleEdit(w http.ResponseWriter, r *http.Request, rel string) 
 		Rel:      note.Rel,
 		BodyText: string(note.Body),
 		Updated:  note.Updated.Format(time.RFC3339),
+		TagsText: strings.Join(note.Tags, ", "),
 		Tags:     s.tagNames(),
 	})
 }
