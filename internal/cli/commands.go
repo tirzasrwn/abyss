@@ -67,6 +67,9 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 	if err := config.Save(config.Path(), cfg); err != nil {
 		return fail(stderr, err)
 	}
+	if err := config.EnsureAskpass(); err != nil {
+		return fail(stderr, err)
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()

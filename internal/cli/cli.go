@@ -33,6 +33,9 @@ func openEnv() (*env, error) {
 	if cfg.Clone == "" {
 		return nil, errors.New("abyss: clone path is empty; run abyss init")
 	}
+	if err := config.EnsureAskpass(); err != nil {
+		return nil, err
+	}
 	repo, err := gitx.Open(cfg.Clone)
 	if err != nil {
 		return nil, err

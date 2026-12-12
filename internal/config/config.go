@@ -126,14 +126,51 @@ func (c Config) Validate() error {
 	return nil
 }
 
-// GitEnv never carries the API key; askpass reads it from the config file.
-func (c Config) GitEnv() []string {
+// AskpassPath is the helper script git runs for credentials.
+func AskpassPath() string { return filepath.Join(filepath.Dir(Path()), "askpass") }
+
+// EnsureAskpass writes the askpass wrapper next to the config. Git invokes
+// GIT_ASKPASS with only a prompt argument, so the wrapper supplies the
+// subcommand.
+func EnsureAskpass() error {
 	exe, err := os.Executable()
 	if err != nil || exe == "" {
 		exe = os.Args[0]
 	}
+	script := "#!/bin/sh\nexec " + shellQuote(exe) + " askpass \"$@\"\n"
+	path := AskpassPath()
+	if current, err := os.ReadFile(path); err == nil && string(current) == script {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".askpass-*")
+	if err != nil {
+		return err
+	}
+	if _, err := tmp.WriteString(script); err != nil {
+		tmp.Close()
+		os.Remove(tmp.Name())
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmp.Name())
+		return err
+	}
+	if err := os.Chmod(tmp.Name(), 0o700); err != nil {
+		os.Remove(tmp.Name())
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
+}
+
+func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+
+// GitEnv never carries the API key; askpass reads it from the config file.
+func (c Config) GitEnv() []string {
 	return []string{
-		"GIT_ASKPASS=" + exe,
+		"GIT_ASKPASS=" + AskpassPath(),
 		"ABYSS_CONFIG=" + Path(),
 		"GIT_TERMINAL_PROMPT=0",
 		"GIT_CONFIG_COUNT=1",

@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -184,5 +185,32 @@ func TestValidateAcceptsFileRemote(t *testing.T) {
 	c.Remote = "file:///tmp/abyss-remote.git"
 	if err := c.Validate(); err != nil {
 		t.Fatalf("file:// remote rejected: %v", err)
+	}
+}
+
+func TestEnsureAskpassWritesWrapper(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("ABYSS_CONFIG", filepath.Join(dir, "config"))
+	if err := EnsureAskpass(); err != nil {
+		t.Fatalf("EnsureAskpass: %v", err)
+	}
+	path := AskpassPath()
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm()&0o111 == 0 {
+		t.Fatalf("askpass not executable: %v", info.Mode())
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `askpass "$@"`) {
+		t.Fatalf("wrapper = %q", data)
+	}
+	env := Config{}.GitEnv()
+	if !slices.Contains(env, "GIT_ASKPASS="+path) {
+		t.Fatalf("GitEnv = %v", env)
 	}
 }
