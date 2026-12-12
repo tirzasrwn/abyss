@@ -30,8 +30,10 @@ printf '%s\n' "Updated body..." | abyss edit <ref> --file -
 
 - `<ref>` is a repo-relative path (`agent/2026/12/2026-12-12-x.md`) or any
   unique suffix (`2026-12-12-x`).
-- `edit` refuses to overwrite a note changed since you read it; read it again
-  or pass `--force` when you are sure.
+- `edit` guards only its own read→write window. To protect against a change
+  since your earlier `abyss read`, pass
+  `--if-updated <the updated: value you read>`; a changed note is refused with
+  both timestamps. Pass `--force` only when you mean to overwrite.
 - Never delete a note unless the human asked. Untracked notes cannot be deleted
   at all.
 
@@ -50,5 +52,6 @@ auto-resolved.
 
 ## Output
 
-List/search/context output is tab-separated text, one record per line; add
-`--json` when you need to parse it.
+`ls`, `projects`, and `search` print tab-separated text, one record per line.
+`context` prints markdown sections (`## path` + body). All four accept `--json`
+when you need to parse the output.

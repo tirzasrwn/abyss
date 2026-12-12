@@ -178,3 +178,11 @@ func TestLoadHonoursAbyssConfig(t *testing.T) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
 }
+
+func TestValidateAcceptsFileRemote(t *testing.T) {
+	c := valid()
+	c.Remote = "file:///tmp/abyss-remote.git"
+	if err := c.Validate(); err != nil {
+		t.Fatalf("file:// remote rejected: %v", err)
+	}
+}

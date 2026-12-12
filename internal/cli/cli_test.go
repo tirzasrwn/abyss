@@ -683,3 +683,104 @@ func syncRepo(t *testing.T, r *gitx.Repo) {
 		t.Fatalf("Sync: %v", err)
 	}
 }
+
+func TestEditIfUpdatedDetectsEarlierRead(t *testing.T) {
+	f := newFixture(t)
+	n := f.create("demo", "hello", "old body", store.Agent, noteTime(2020, 1, 2))
+	loaded := n.Updated
+	if _, err := f.st.Update(store.WriteOpts{Actor: store.Agent}, n.Rel, []byte("concurrent body")); err != nil {
+		t.Fatalf("concurrent update: %v", err)
+	}
+
+	code, _, errs := runCLI(t, strings.NewReader("mine"), "edit", n.Rel,
+		"--if-updated", loaded.Format(time.RFC3339), "--file", "-")
+	if code != 1 {
+		t.Fatalf("stale edit code %d, want 1", code)
+	}
+	if !strings.Contains(errs, "2020") {
+		t.Fatalf("stderr missing loaded timestamp: %q", errs)
+	}
+	after, err := store.Parse(n.Rel, []byte(f.read(n.Rel)))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if !strings.Contains(string(after.Body), "concurrent body") {
+		t.Fatalf("stale edit overwrote body: %q", after.Body)
+	}
+
+	code, _, errs = runCLI(t, strings.NewReader("mine"), "edit", n.Rel,
+		"--if-updated", loaded.Format(time.RFC3339), "--force", "--file", "-")
+	if code != 0 {
+		t.Fatalf("forced edit code %d, stderr %q", code, errs)
+	}
+	after, err = store.Parse(n.Rel, []byte(f.read(n.Rel)))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if !strings.Contains(string(after.Body), "mine") {
+		t.Fatalf("forced edit body %q", after.Body)
+	}
+}
+
+func TestContextJSON(t *testing.T) {
+	f := newFixture(t)
+	f.create("demo", "one", "first body", store.Agent, noteTime(2020, 1, 1))
+	f.create("demo", "two", "second body", store.Agent, noteTime(2021, 1, 1))
+
+	code, out, errs := runCLI(t, strings.NewReader(""), "context", "demo", "--json")
+	if code != 0 {
+		t.Fatalf("code %d, stderr %q", code, errs)
+	}
+	var notes []struct {
+		Rel     string `json:"rel"`
+		Project string `json:"project"`
+		Title   string `json:"title"`
+		Author  string `json:"author"`
+		Updated string `json:"updated"`
+		Body    string `json:"body"`
+	}
+	if err := json.Unmarshal([]byte(out), &notes); err != nil {
+		t.Fatalf("json: %v (%q)", err, out)
+	}
+	if len(notes) != 2 {
+		t.Fatalf("notes %+v", notes)
+	}
+	if notes[0].Rel != "agent/2021/01/2021-01-01-two.md" || !strings.Contains(notes[0].Body, "second body") {
+		t.Fatalf("newest first: %+v", notes)
+	}
+	if notes[0].Project != "demo" || notes[0].Author != "agent" || notes[0].Updated == "" {
+		t.Fatalf("fields: %+v", notes[0])
+	}
+}
+
+func TestInitRejectsNonHTTPSRemote(t *testing.T) {
+	root := t.TempDir()
+	cfgPath := filepath.Join(root, "config")
+	t.Setenv("ABYSS_CONFIG", cfgPath)
+	code, out, errs := runCLI(t, strings.NewReader("secret-token\n"),
+		"init", "--remote", "git@github.com:x/y.git",
+		"--username", "Tester", "--email", "tester@example.com",
+		"--clone", filepath.Join(root, "clone"))
+	if code != 1 {
+		t.Fatalf("code %d, want 1", code)
+	}
+	if out != "" {
+		t.Fatalf("stdout %q", out)
+	}
+	if !strings.Contains(errs, "https") {
+		t.Fatalf("stderr %q", errs)
+	}
+	if _, err := os.Stat(cfgPath); !os.IsNotExist(err) {
+		t.Fatalf("config written for rejected remote")
+	}
+}
+
+func TestAskpassEmptyValueExitsOne(t *testing.T) {
+	t.Setenv("ABYSS_CONFIG", filepath.Join(t.TempDir(), "missing-config"))
+	for _, prompt := range []string{"Username for 'https://x':", "Password for 'https://x':"} {
+		code, out, _ := runCLI(t, strings.NewReader(""), "askpass", prompt)
+		if code != 1 || out != "" {
+			t.Fatalf("%q: code %d out %q", prompt, code, out)
+		}
+	}
+}

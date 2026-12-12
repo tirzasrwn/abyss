@@ -1,6 +1,7 @@
 package gitx
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -220,5 +221,16 @@ func TestNetworkEnvForcesNoPrompt(t *testing.T) {
 	}
 	if env[len(env)-1] != "GIT_TERMINAL_PROMPT=1" {
 		t.Fatalf("caller override lost: %v", env)
+	}
+}
+
+func TestCloneContextCancelled(t *testing.T) {
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	gitOut(t, "", "init", "-q", "--bare", "-b", "main", remote)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	err := CloneContext(ctx, filepath.Join(t.TempDir(), "clone"), "file://"+remote, Ident{Name: "T", Email: "t@e"}, nil)
+	if err == nil {
+		t.Fatal("cancelled clone succeeded")
 	}
 }
