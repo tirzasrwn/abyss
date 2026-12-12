@@ -1,0 +1,18 @@
+# Vendored viewer assets
+
+These files are committed so Abyss renders diagrams and syntax highlighting
+offline, without a CDN request from the browser.
+
+| File | Source URL | Version | SHA-256 |
+| --- | --- | --- | --- |
+| `mermaid.min.js` | https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js | 10.9.1 | `61b335a46df05a7ce1c98378f60e5f3e77a7fb608a1056997e8a649304a936d6` |
+| `highlight.min.js` | https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js | 11.9.0 | `837a6fa5b0c736b52bbde2b2b6190f305da3fc9ed41681db5321507057b5c846` |
+
+`mermaid.min.js` is the UMD build: it sets a global `mermaid` (and works with
+CommonJS/AMD) rather than exporting an ES module.
+
+`highlight-catppuccin.css` maps the highlight.js `hljs-*` token classes to the
+Catppuccin palette variables declared in `style.css`.
+
+Re-vendor by downloading the URLs above and verifying the hashes, then update
+this table if versions change.
