@@ -34,7 +34,7 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 
 	cfg, err := config.Load()
 	if err != nil {
-		cfg = config.Config{}
+		return fail(stderr, err)
 	}
 	if cfg.Addr == "" {
 		cfg.Addr = "127.0.0.1:7777"
@@ -56,20 +56,26 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, errors.New("init: API key required on stdin or in ABYSS_API_KEY"))
 	}
 	cfg.APIKey = key
+	if err := cfg.Validate(); err != nil {
+		return fail(stderr, err)
+	}
 
 	// Save before any network call so askpass can read the key from the file.
 	if err := config.Save(config.Path(), cfg); err != nil {
 		return fail(stderr, err)
 	}
 
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+
 	id := gitx.Ident{Name: username, Email: email}
 	env := cfg.GitEnv()
-	hasRefs, err := remoteHasRefs(remote, env)
+	hasRefs, err := remoteHasRefs(ctx, remote, env)
 	if err != nil {
 		return fail(stderr, err)
 	}
 	if hasRefs {
-		if err := gitx.Clone(cfg.Clone, remote, id, env); err != nil {
+		if err := gitx.CloneContext(ctx, cfg.Clone, remote, id, env); err != nil {
 			return fail(stderr, err)
 		}
 		return 0
@@ -92,9 +98,9 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, err)
 		}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	if err := repo.Sync(ctx, env); err != nil {
+	syncCtx, syncCancel := context.WithTimeout(ctx, 60*time.Second)
+	defer syncCancel()
+	if err := repo.Sync(syncCtx, env); err != nil {
 		return fail(stderr, err)
 	}
 	return 0
@@ -116,8 +122,10 @@ func initKey(in io.Reader) (string, error) {
 	return strings.TrimSpace(os.Getenv("ABYSS_API_KEY")), nil
 }
 
-func remoteHasRefs(remote string, env []string) (bool, error) {
-	cmd := exec.Command("git", "ls-remote", remote)
+func remoteHasRefs(parent context.Context, remote string, env []string) (bool, error) {
+	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", "ls-remote", remote)
 	cmd.Env = append(os.Environ(), env...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -194,12 +202,19 @@ func cmdRead(args []string, stdout, stderr io.Writer) int {
 }
 
 func cmdEdit(args []string, in io.Reader, stdout, stderr io.Writer) int {
-	p, err := parseArgs(args, []string{"author", "file"}, []string{"allow-human-write", "force"})
+	p, err := parseArgs(args, []string{"author", "file", "if-updated"}, []string{"allow-human-write", "force"})
 	if err != nil {
 		return usage(stderr, err.Error())
 	}
 	if len(p.pos) != 1 {
 		return usage(stderr, "edit needs exactly one ref")
+	}
+	var loaded time.Time
+	if v := p.values["if-updated"]; v != "" {
+		loaded, err = time.Parse(time.RFC3339, v)
+		if err != nil {
+			return usage(stderr, "edit: --if-updated must be an RFC3339 timestamp")
+		}
 	}
 	actor, err := actorFlag(p)
 	if err != nil {
@@ -217,9 +232,13 @@ func cmdEdit(args []string, in io.Reader, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	ref := p.pos[0]
-	cur, err := e.st.ReadActor(actor, ref)
-	if err != nil {
-		return fail(stderr, err)
+	ifUpdated := loaded
+	if ifUpdated.IsZero() {
+		cur, err := e.st.ReadActor(actor, ref)
+		if err != nil {
+			return fail(stderr, err)
+		}
+		ifUpdated = cur.Updated
 	}
 	body, err := readBody(p.values["file"], in)
 	if err != nil {
@@ -228,7 +247,7 @@ func cmdEdit(args []string, in io.Reader, stdout, stderr io.Writer) int {
 	if _, err := e.st.Update(store.WriteOpts{
 		Actor:      actor,
 		AllowHuman: allow,
-		IfUpdated:  cur.Updated,
+		IfUpdated:  ifUpdated,
 		Force:      p.bools["force"],
 	}, ref, body); err != nil {
 		return fail(stderr, err)
@@ -380,7 +399,7 @@ func cmdSearch(args []string, stdout, stderr io.Writer) int {
 }
 
 func cmdContext(args []string, stdout, stderr io.Writer) int {
-	p, err := parseArgs(args, []string{"limit"}, nil)
+	p, err := parseArgs(args, []string{"limit"}, []string{"json"})
 	if err != nil {
 		return usage(stderr, err.Error())
 	}
@@ -407,7 +426,18 @@ func cmdContext(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
-	for i, n := range search.Context(notes, project, limit) {
+	contextNotes := search.Context(notes, project, limit)
+	if p.bools["json"] {
+		out := make([]contextOut, 0, len(contextNotes))
+		for _, n := range contextNotes {
+			out = append(out, contextToOut(n))
+		}
+		if err := writeJSON(stdout, out); err != nil {
+			return fail(stderr, err)
+		}
+		return 0
+	}
+	for i, n := range contextNotes {
 		if i > 0 {
 			fmt.Fprintln(stdout)
 		}
@@ -513,14 +543,19 @@ func cmdAskpass(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	prompt := strings.ToLower(args[0])
+	var value string
 	switch {
 	case strings.Contains(prompt, "username"):
-		fmt.Fprintln(stdout, cfg.Username)
+		value = cfg.Username
 	case strings.Contains(prompt, "password"):
-		fmt.Fprintln(stdout, cfg.APIKey)
+		value = cfg.APIKey
 	default:
 		return 1
 	}
+	if value == "" {
+		return 1
+	}
+	fmt.Fprintln(stdout, value)
 	return 0
 }
 

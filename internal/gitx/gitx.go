@@ -97,10 +97,15 @@ func Init(dir, remote string, id Ident, env []string) error {
 }
 
 func Clone(dir, remote string, id Ident, env []string) error {
+	return CloneContext(context.Background(), dir, remote, id, env)
+}
+
+// CloneContext clones remote, aborting when ctx is done.
+func CloneContext(ctx context.Context, dir, remote string, id Ident, env []string) error {
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 		return err
 	}
-	_, err := runGit(context.Background(), "", id, true, env, "clone", remote, dir)
+	_, err := runGit(ctx, "", id, true, env, "clone", remote, dir)
 	return err
 }
 

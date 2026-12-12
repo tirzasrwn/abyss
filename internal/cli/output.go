@@ -32,6 +32,15 @@ type hitOut struct {
 	Title   string `json:"title"`
 }
 
+type contextOut struct {
+	Rel     string `json:"rel"`
+	Project string `json:"project"`
+	Title   string `json:"title"`
+	Author  string `json:"author"`
+	Updated string `json:"updated"`
+	Body    string `json:"body"`
+}
+
 func noteToOut(n store.Note) noteOut {
 	return noteOut{
 		Rel:     n.Rel,
@@ -50,6 +59,17 @@ func hitToOut(h search.Hit) hitOut {
 		Snippet: h.Snippet,
 		Project: h.Note.Project,
 		Title:   h.Note.Title,
+	}
+}
+
+func contextToOut(n store.Note) contextOut {
+	return contextOut{
+		Rel:     n.Rel,
+		Project: n.Project,
+		Title:   n.Title,
+		Author:  string(n.Author),
+		Updated: formatTime(n.Updated),
+		Body:    string(n.Body),
 	}
 }
 

@@ -110,8 +110,9 @@ func (c Config) Validate() error {
 			return fmt.Errorf("config: %s is required", f.name)
 		}
 	}
-	if !strings.HasPrefix(strings.ToLower(c.Remote), "https://") {
-		return fmt.Errorf("config: remote must be an https:// URL")
+	remote := strings.ToLower(c.Remote)
+	if !strings.HasPrefix(remote, "https://") && !strings.HasPrefix(remote, "file://") {
+		return fmt.Errorf("config: remote must be an https:// URL (file:// is allowed for local use)")
 	}
 	host, _, err := net.SplitHostPort(c.Addr)
 	if err != nil {
