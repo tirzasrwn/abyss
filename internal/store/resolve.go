@@ -25,7 +25,7 @@ func ListNotes(repo string) ([]Note, error) {
 		}
 		n, err := Parse(rel, data)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("store: %s: %w", rel, err)
 		}
 		notes = append(notes, n)
 	}

@@ -135,6 +135,9 @@ func (c Config) GitEnv() []string {
 		"GIT_ASKPASS=" + exe,
 		"ABYSS_CONFIG=" + Path(),
 		"GIT_TERMINAL_PROMPT=0",
+		"GIT_CONFIG_COUNT=1",
+		"GIT_CONFIG_KEY_0=credential.helper",
+		"GIT_CONFIG_VALUE_0=",
 	}
 }
 
