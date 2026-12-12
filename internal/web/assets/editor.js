@@ -115,6 +115,10 @@
       return response.ok ? response.text() : "";
     }).then(function (html) {
       preview.innerHTML = html;
+      if (window.abyssViewer && window.abyssViewer.enhance) {
+        preview.removeAttribute("data-abyss-enhanced");
+        window.abyssViewer.enhance(preview);
+      }
     }).catch(function () {
       /* preview is best-effort; a failed round-trip keeps the last render */
     });

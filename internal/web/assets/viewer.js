@@ -1,0 +1,545 @@
+/* Abyss reader: table of contents, reading progress, keyboard navigation,
+   in-note search marks, lazy mermaid rendering, syntax highlighting, diagram
+   zoom and a help overlay. Plain ES2020, no imports, no build step.
+   window.abyssViewer.enhance(root) is idempotent per root so the editor can
+   call it again after each preview swap. */
+(function () {
+  "use strict";
+
+  var mermaidReady = false;
+  var mermaidSeq = 0;
+  var queryHits = [];
+  var queryIndex = -1;
+  var globalsReady = false;
+
+  function css(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function themeColor(name, fallback) {
+    return css(name) || fallback;
+  }
+
+  function mermaidConfig() {
+    return {
+      startOnLoad: false,
+      securityLevel: "strict",
+      theme: "base",
+      fontFamily: '"Fira Code", monospace',
+      themeVariables: {
+        fontFamily: '"Fira Code", monospace',
+        fontSize: "14px",
+        background: themeColor("--base", "#eff1f5"),
+        mainBkg: themeColor("--surface0", "#ccd0da"),
+        primaryColor: themeColor("--surface0", "#ccd0da"),
+        primaryTextColor: themeColor("--text", "#4c4f69"),
+        primaryBorderColor: themeColor("--lavender", "#7287fd"),
+        secondaryColor: themeColor("--mantle", "#e6e9ef"),
+        tertiaryColor: themeColor("--surface1", "#bcc0cc"),
+        lineColor: themeColor("--overlay1", "#8c8fa1"),
+        textColor: themeColor("--text", "#4c4f69"),
+        nodeBorder: themeColor("--lavender", "#7287fd"),
+        clusterBkg: themeColor("--mantle", "#e6e9ef"),
+        clusterBorder: themeColor("--surface2", "#acb0be"),
+        edgeLabelBackground: themeColor("--base", "#eff1f5"),
+        noteBkgColor: themeColor("--yellow", "#df8e1d"),
+        noteTextColor: themeColor("--text", "#4c4f69"),
+        actorBkg: themeColor("--surface0", "#ccd0da"),
+        actorBorder: themeColor("--lavender", "#7287fd"),
+        signalColor: themeColor("--text", "#4c4f69"),
+        labelBoxBkgColor: themeColor("--surface0", "#ccd0da"),
+        labelTextColor: themeColor("--text", "#4c4f69")
+      }
+    };
+  }
+
+  function initMermaid(force) {
+    if (!window.mermaid) return;
+    if (mermaidReady && !force) return;
+    window.mermaid.initialize(mermaidConfig());
+    mermaidReady = true;
+  }
+
+  function bodyRoots(scope) {
+    if (scope === document) {
+      return Array.prototype.slice.call(document.querySelectorAll(".note-body"));
+    }
+    if (!scope || scope.nodeType !== 1) return [];
+    if (scope.classList && scope.classList.contains("note-body")) return [scope];
+    return Array.prototype.slice.call(scope.querySelectorAll(".note-body"));
+  }
+
+  function markerFor(scope) {
+    return scope === document ? document.documentElement : scope;
+  }
+
+  function trackObserver(scope, observer) {
+    var marker = markerFor(scope);
+    if (!marker.__abyssObservers) marker.__abyssObservers = [];
+    marker.__abyssObservers.push(observer);
+  }
+
+  function cleanupObservers(scope) {
+    var marker = markerFor(scope);
+    var observers = marker.__abyssObservers;
+    if (!observers) return;
+    observers.forEach(function (observer) { observer.disconnect(); });
+    marker.__abyssObservers = [];
+  }
+
+  function show(el) {
+    if (!el) return;
+    el.hidden = false;
+    el.style.display = "";
+  }
+
+  function hide(el) {
+    if (!el) return;
+    el.hidden = true;
+    el.style.display = "none";
+  }
+
+  function overlay(el, visible) {
+    if (!el) return;
+    el.hidden = !visible;
+    el.style.display = visible ? "flex" : "none";
+    el.classList.toggle("open", visible);
+  }
+
+  function slug(text) {
+    return text.toLowerCase().trim()
+      .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "");
+  }
+
+  function assignHeadingIds(bodies) {
+    var used = {};
+    bodies.forEach(function (body) {
+      Array.prototype.forEach.call(body.querySelectorAll("h1, h2, h3, h4, h5, h6"), function (heading) {
+        var id = heading.getAttribute("id");
+        if (!id) {
+          id = slug(heading.textContent) || "section";
+          var base = id;
+          var n = 2;
+          while (used[id]) id = base + "-" + n++;
+          heading.id = id;
+        }
+        used[id] = true;
+      });
+    });
+  }
+
+  function buildToc(scope) {
+    if (scope !== document) return; // the preview pane suppresses its own TOC
+    var toc = document.getElementById("toc");
+    if (!toc) return;
+
+    var headings = [];
+    bodyRoots(document).forEach(function (body) {
+      Array.prototype.forEach.call(body.querySelectorAll("h2, h3"), function (heading) {
+        if (heading.closest(".mermaid")) return;
+        headings.push(heading);
+      });
+    });
+    if (headings.length < 2) {
+      hide(toc);
+      return;
+    }
+
+    show(toc);
+    toc.textContent = "";
+    var title = document.createElement("p");
+    title.className = "toc-title";
+    title.textContent = "contents";
+    var list = document.createElement("ol");
+    list.className = "toc-list";
+
+    var links = headings.map(function (heading) {
+      var item = document.createElement("li");
+      if (heading.tagName === "H3") item.className = "toc-h3";
+      var link = document.createElement("a");
+      link.href = "#" + heading.id;
+      link.textContent = heading.textContent.trim();
+      link.addEventListener("click", function () {
+        document.body.classList.remove("toc-open");
+      });
+      item.appendChild(link);
+      list.appendChild(item);
+      return link;
+    });
+
+    toc.appendChild(title);
+    toc.appendChild(list);
+    links[0].classList.add("active");
+
+    if (!("IntersectionObserver" in window)) return;
+    var byHeading = new Map();
+    headings.forEach(function (heading, i) { byHeading.set(heading, links[i]); });
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        links.forEach(function (link) { link.classList.remove("active"); });
+        var link = byHeading.get(entry.target);
+        if (link) link.classList.add("active");
+      });
+    }, { rootMargin: "0px 0px -70% 0px", threshold: 0 });
+    headings.forEach(function (heading) { observer.observe(heading); });
+    trackObserver(scope, observer);
+  }
+
+  function highlightCode(scope) {
+    if (!window.hljs) return;
+    bodyRoots(scope).forEach(function (body) {
+      Array.prototype.forEach.call(body.querySelectorAll('pre code[class*="language-"]'), function (block) {
+        if (block.closest(".mermaid")) return;
+        if (block.getAttribute("data-highlighted") === "yes") return;
+        try {
+          window.hljs.highlightElement(block);
+        } catch (err) {
+          /* one odd fence must not stop the rest */
+        }
+      });
+    });
+  }
+
+  function mermaidFailed(block, err) {
+    block.setAttribute("data-mermaid-state", "error");
+    var line = document.createElement("span");
+    line.className = "mermaid-error";
+    line.textContent = "diagram error: " + ((err && err.message) || String(err));
+    block.appendChild(line);
+  }
+
+  function renderMermaid(block) {
+    if (block.getAttribute("data-mermaid-state")) return;
+    if (!window.mermaid) return;
+    block.setAttribute("data-mermaid-state", "pending");
+    var source = block.textContent;
+    var id = "abyss-mermaid-" + (++mermaidSeq);
+    var result;
+    try {
+      result = window.mermaid.render(id, source);
+    } catch (err) {
+      mermaidFailed(block, err);
+      return;
+    }
+    Promise.resolve(result).then(function (out) {
+      var svg = out && out.svg ? out.svg : String(out || "");
+      if (!svg) throw new Error("empty diagram");
+      block.innerHTML = svg;
+      block.setAttribute("data-mermaid-state", "done");
+      block.classList.add("mermaid-rendered");
+      block.setAttribute("aria-label", "diagram");
+    }).catch(function (err) {
+      mermaidFailed(block, err);
+    });
+  }
+
+  function setupMermaid(scope) {
+    var blocks = [];
+    bodyRoots(scope).forEach(function (body) {
+      Array.prototype.forEach.call(body.querySelectorAll("pre.mermaid"), function (block) {
+        blocks.push(block);
+      });
+    });
+    if (!blocks.length) return;
+    initMermaid(false);
+
+    if (!("IntersectionObserver" in window)) {
+      blocks.forEach(renderMermaid);
+      return;
+    }
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        observer.unobserve(entry.target);
+        renderMermaid(entry.target);
+      });
+    }, { rootMargin: "200px 0px" });
+    blocks.forEach(function (block) { observer.observe(block); });
+    trackObserver(scope, observer);
+  }
+
+  function zoomEl() {
+    return document.getElementById("diagram-zoom");
+  }
+
+  function openZoom(svg) {
+    var el = zoomEl();
+    if (!el || !svg) return;
+    el.textContent = "";
+    el.scrollTop = 0;
+    el.scrollLeft = 0;
+    var clone = svg.cloneNode(true);
+    clone.removeAttribute("width");
+    clone.removeAttribute("height");
+    el.appendChild(clone);
+    overlay(el, true);
+  }
+
+  function closeAll() {
+    overlay(document.getElementById("help"), false);
+    overlay(zoomEl(), false);
+    document.body.classList.remove("toc-open");
+  }
+
+  function bindZoom() {
+    document.addEventListener("click", function (event) {
+      var diagram = event.target.closest ? event.target.closest(".note-body pre.mermaid.mermaid-rendered") : null;
+      if (!diagram) return;
+      var svg = diagram.querySelector("svg");
+      if (!svg) return;
+      event.preventDefault();
+      openZoom(svg);
+    });
+    var el = zoomEl();
+    if (el) {
+      el.addEventListener("click", function () { overlay(el, false); });
+    }
+  }
+
+  function toggleHelp() {
+    var el = document.getElementById("help");
+    if (!el) return;
+    overlay(el, !el.classList.contains("open"));
+  }
+
+  function updateProgress() {
+    var bar = document.getElementById("progress");
+    if (!bar) return;
+    show(bar);
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    var ratio = max > 0 ? window.scrollY / max : 0;
+    ratio = Math.min(1, Math.max(0, ratio));
+    bar.style.width = (ratio * 100).toFixed(2) + "%";
+  }
+
+  function scrollStep() {
+    return Math.max(120, Math.round(window.innerHeight * 0.2));
+  }
+
+  function ignoredTarget(target) {
+    if (!target || target.nodeType !== 1) return false;
+    if (target.isContentEditable) return true;
+    return !!target.closest("input, textarea, select, [contenteditable=''], [contenteditable='true'], .CodeMirror, .cm-editor");
+  }
+
+  function cycleHit(delta) {
+    var live = queryHits.filter(function (mark) { return mark.isConnected; });
+    queryHits = live;
+    if (!live.length) return;
+    if (queryIndex < 0 || queryIndex >= live.length) queryIndex = 0;
+    else queryIndex = (queryIndex + delta + live.length) % live.length;
+    live[queryIndex].scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+
+  function onKey(event) {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (ignoredTarget(event.target)) return;
+
+    switch (event.key) {
+      case "j":
+        window.scrollBy({ top: scrollStep(), behavior: "smooth" });
+        event.preventDefault();
+        break;
+      case "k":
+        window.scrollBy({ top: -scrollStep(), behavior: "smooth" });
+        event.preventDefault();
+        break;
+      case "g":
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        event.preventDefault();
+        break;
+      case "G":
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
+        event.preventDefault();
+        break;
+      case "t": {
+        var toc = document.getElementById("toc");
+        if (toc && !toc.hidden) {
+          document.body.classList.toggle("toc-open");
+          event.preventDefault();
+        }
+        break;
+      }
+      case "?":
+        toggleHelp();
+        event.preventDefault();
+        break;
+      case "Escape":
+        closeAll();
+        break;
+      case "n":
+        cycleHit(1);
+        event.preventDefault();
+        break;
+      case "N":
+        cycleHit(-1);
+        event.preventDefault();
+        break;
+      case "/": {
+        var input = document.querySelector("header .search input[type='search']") ||
+          document.querySelector("input[type='search']");
+        if (input) {
+          event.preventDefault();
+          input.focus();
+          if (input.select) input.select();
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  function queryTokens() {
+    var raw = document.body ? (document.body.getAttribute("data-q") || "") : "";
+    var seen = Object.create(null);
+    return raw.trim().split(/\s+/).filter(function (token) {
+      var key = token.toLowerCase();
+      if (!token || seen[key]) return false;
+      seen[key] = true;
+      return true;
+    });
+  }
+
+  function escapeRegExp(text) {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  function highlightQuery(scope) {
+    queryHits = [];
+    queryIndex = -1;
+    var tokens = queryTokens();
+    var bodies = bodyRoots(scope);
+    bodies.forEach(function (body) {
+      var old = body.querySelector(".viewer-status");
+      if (old) old.remove();
+    });
+    if (!tokens.length || !bodies.length) return;
+
+    var lower = tokens.map(function (token) { return token.toLowerCase(); });
+    // Longest token first so "catalog" wins over "cat" inside the same text.
+    var alternation = tokens.slice().sort(function (a, b) { return b.length - a.length; });
+    var pattern = new RegExp("(" + alternation.map(escapeRegExp).join("|") + ")", "gi");
+
+    function accepts(node) {
+      var parent = node.parentNode;
+      if (!parent || !parent.closest) return false;
+      if (parent.closest("pre, code, script, style, mark, .mermaid-error")) return false;
+      var value = node.nodeValue;
+      if (!value || !value.trim()) return false;
+      var lowered = value.toLowerCase();
+      return lower.some(function (token) { return lowered.indexOf(token) >= 0; });
+    }
+
+    var found = 0;
+    bodies.forEach(function (body) {
+      var walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT, {
+        acceptNode: function (node) {
+          return accepts(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+        }
+      });
+      var nodes = [];
+      var node;
+      while ((node = walker.nextNode())) nodes.push(node);
+
+      nodes.forEach(function (text) {
+        var value = text.nodeValue;
+        var fragment = document.createDocumentFragment();
+        var last = 0;
+        var match;
+        pattern.lastIndex = 0;
+        while ((match = pattern.exec(value))) {
+          if (!match[0].length) {
+            pattern.lastIndex++;
+            continue;
+          }
+          if (match.index > last) {
+            fragment.appendChild(document.createTextNode(value.slice(last, match.index)));
+          }
+          var mark = document.createElement("mark");
+          mark.textContent = match[0];
+          fragment.appendChild(mark);
+          last = match.index + match[0].length;
+          found++;
+        }
+        if (last < value.length) {
+          fragment.appendChild(document.createTextNode(value.slice(last)));
+        }
+        text.parentNode.replaceChild(fragment, text);
+      });
+    });
+
+    if (!found) {
+      var status = document.createElement("p");
+      status.className = "viewer-status";
+      status.setAttribute("role", "status");
+      status.textContent = "no match for \u201c" + tokens.join(" ") + "\u201d";
+      bodies[0].appendChild(status);
+      return;
+    }
+
+    queryHits = Array.prototype.slice.call(document.querySelectorAll(".note-body mark"));
+    queryIndex = 0;
+    queryHits[0].scrollIntoView({ block: "center" });
+  }
+
+  function initGlobals() {
+    if (globalsReady) return;
+    globalsReady = true;
+
+    var ticking = false;
+    function onScroll() {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(function () {
+        ticking = false;
+        updateProgress();
+      });
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", updateProgress);
+    document.addEventListener("keydown", onKey);
+    bindZoom();
+    overlay(document.getElementById("help"), false);
+    overlay(zoomEl(), false);
+    updateProgress();
+
+    if (window.matchMedia) {
+      var media = window.matchMedia("(prefers-color-scheme: dark)");
+      var onChange = function () { initMermaid(true); };
+      if (media.addEventListener) media.addEventListener("change", onChange);
+      else if (media.addListener) media.addListener(onChange);
+    }
+  }
+
+  function enhance(root) {
+    if (root !== document && (!root || root.nodeType !== 1)) root = document;
+    initGlobals();
+
+    var marker = markerFor(root);
+    if (marker.getAttribute("data-abyss-enhanced") === "1") return;
+    marker.setAttribute("data-abyss-enhanced", "1");
+
+    cleanupObservers(root);
+    var bodies = bodyRoots(root);
+    assignHeadingIds(bodies);
+    buildToc(root);
+    highlightCode(root);
+    setupMermaid(root);
+    highlightQuery(root);
+    if (root === document) updateProgress();
+  }
+
+  window.abyssViewer = { enhance: enhance };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { enhance(document); });
+  } else {
+    enhance(document);
+  }
+})();
