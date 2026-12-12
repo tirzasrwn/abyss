@@ -42,12 +42,13 @@ type Server struct {
 	SyncFn   func(context.Context) error
 	Interval time.Duration
 
-	index    *template.Template
-	view     *template.Template
-	search   *template.Template
-	editor   *template.Template
-	newNote  *template.Template
-	conflict *template.Template
+	index          *template.Template
+	view           *template.Template
+	search         *template.Template
+	editor         *template.Template
+	newNote        *template.Template
+	conflict       *template.Template
+	deleteConflict *template.Template
 
 	// syncMu guards the auto-sync state read by the header on every render.
 	syncMu    sync.Mutex
@@ -55,6 +56,9 @@ type Server struct {
 	syncState string
 	syncErr   string
 	resetCh   chan struct{}
+	// syncRun serializes SyncFn so the timer and a manual request never run at
+	// once.
+	syncRun sync.Mutex
 
 	// searchFn is a seam over internal/search.Query: that package is built by a
 	// separate task, so tests inject an in-memory implementation.
@@ -63,21 +67,22 @@ type Server struct {
 
 func New(cfg config.Config, notes Notes, repo *gitx.Repo, syncFn func(context.Context) error) *Server {
 	return &Server{
-		Cfg:       cfg,
-		Store:     notes,
-		Repo:      repo,
-		SyncFn:    syncFn,
-		Now:       time.Now,
-		Interval:  10 * time.Minute,
-		index:     mustPage("index.html"),
-		view:      mustPage("view.html"),
-		search:    mustPage("search.html"),
-		editor:    mustPage("editor.html"),
-		newNote:   mustPage("new.html"),
-		conflict:  mustPage("conflict.html"),
-		resetCh:   make(chan struct{}, 1),
-		syncState: "idle",
-		searchFn:  search.Query,
+		Cfg:            cfg,
+		Store:          notes,
+		Repo:           repo,
+		SyncFn:         syncFn,
+		Now:            time.Now,
+		Interval:       10 * time.Minute,
+		index:          mustPage("index.html"),
+		view:           mustPage("view.html"),
+		search:         mustPage("search.html"),
+		editor:         mustPage("editor.html"),
+		newNote:        mustPage("new.html"),
+		conflict:       mustPage("conflict.html"),
+		deleteConflict: mustPage("delete_conflict.html"),
+		resetCh:        make(chan struct{}, 1),
+		syncState:      "idle",
+		searchFn:       search.Query,
 	}
 }
 
@@ -114,7 +119,9 @@ func (s *Server) Run(ctx context.Context) error {
 		return err
 	}
 
-	go s.syncLoop(ctx)
+	loopCtx, stopLoop := context.WithCancel(ctx)
+	defer stopLoop()
+	go s.syncLoop(loopCtx)
 
 	srv := &http.Server{Addr: addr, Handler: s.Handler()}
 	errc := make(chan error, 1)
@@ -144,8 +151,9 @@ func (s *Server) Touch() {
 }
 
 // syncLoop is the single goroutine that owns the debounce timer. It waits for
-// reset signals, a fire, or shutdown. Success goes idle until the next Touch;
-// failure re-arms at the same interval so sync keeps retrying while serving.
+// reset signals, a fire, or shutdown. Success goes idle until the next Touch.
+// A transient failure re-arms at the same interval; a dirty worktree is not
+// retried (nothing will change it) until the next Touch.
 func (s *Server) syncLoop(ctx context.Context) {
 	var timer *time.Timer
 	var fire <-chan time.Time
@@ -172,7 +180,7 @@ func (s *Server) syncLoop(ctx context.Context) {
 			fire = timer.C
 		case <-fire:
 			fire = nil
-			if s.runSync(ctx) != nil {
+			if err := s.runSync(ctx); err != nil && !errors.Is(err, gitx.ErrDirty) {
 				timer.Reset(s.Interval)
 				fire = timer.C
 			}
@@ -180,8 +188,12 @@ func (s *Server) syncLoop(ctx context.Context) {
 	}
 }
 
-// runSync performs one sync under a 60s ceiling and records the outcome.
+// runSync performs one sync under a 60s ceiling and records the outcome. It is
+// single-flight: a manual request waits for an in-flight timer sync.
 func (s *Server) runSync(ctx context.Context) error {
+	s.syncRun.Lock()
+	defer s.syncRun.Unlock()
+
 	if s.SyncFn == nil {
 		s.recordSync(nil)
 		return nil

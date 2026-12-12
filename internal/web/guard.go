@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// guard keeps the UI loopback-only and refuses cross-origin mutations.
-// There are no mutating routes yet; the check is here so task 8 inherits it.
+// guard keeps the UI loopback-only and refuses cross-origin mutations. Every
+// POST route (new, save, delete, preview, sync) passes through it.
 func guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !isLoopback(r.Host) {

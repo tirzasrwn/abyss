@@ -1,0 +1,16 @@
+{{define "content"}}
+<p class="back"><a href="/n/{{.Rel}}">← note</a></p>
+<h1>This note changed</h1>
+<p class="error">{{.Err}}</p>
+<form method="post" action="/n/{{.Rel}}/delete">
+  <input type="hidden" name="updated" value="{{.Updated}}">
+  <input type="hidden" name="confirm" value="on">
+  <p class="field">
+    <label><input type="checkbox" name="force"> delete despite the change</label>
+  </p>
+  <p class="actions">
+    <button type="submit">delete anyway</button>
+    <a href="/n/{{.Rel}}">cancel</a>
+  </p>
+</form>
+{{end}}

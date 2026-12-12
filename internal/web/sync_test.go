@@ -2,13 +2,16 @@ package web
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"abyss/internal/config"
+	"abyss/internal/gitx"
 )
 
 func startServer(t *testing.T, syncFn func(context.Context) error, interval time.Duration) (*Server, context.CancelFunc) {
@@ -100,5 +103,56 @@ func TestManualSyncRouteRunsSyncFn(t *testing.T) {
 	}
 	if got := n.Load(); got != 1 {
 		t.Fatalf("manual sync ran %d times, want 1", got)
+	}
+}
+
+func TestDirtyTreeStopsAutoRetry(t *testing.T) {
+	var n atomic.Int32
+	s, cancel := startServer(t, func(context.Context) error {
+		n.Add(1)
+		return fmt.Errorf("sync: %w", gitx.ErrDirty)
+	}, 10*time.Millisecond)
+	defer cancel()
+
+	s.Touch()
+	waitFor(t, func() bool { return n.Load() == 1 })
+
+	// A dirty tree cannot fix itself: no retry until the next write.
+	time.Sleep(120 * time.Millisecond)
+	if got := n.Load(); got != 1 {
+		t.Fatalf("dirty sync ran %d times, want 1 with no further Touch", got)
+	}
+
+	s.Touch()
+	waitFor(t, func() bool { return n.Load() == 2 })
+}
+
+func TestSyncRunsSingleFlight(t *testing.T) {
+	var active, peak atomic.Int32
+	s := New(config.Config{Addr: "127.0.0.1:0"}, &fakeNotes{}, nil, func(context.Context) error {
+		cur := active.Add(1)
+		for {
+			old := peak.Load()
+			if cur <= old || peak.CompareAndSwap(old, cur) {
+				break
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+		active.Add(-1)
+		return nil
+	})
+
+	var wg sync.WaitGroup
+	for i := 0; i < 3; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_ = s.runSync(context.Background())
+		}()
+	}
+	wg.Wait()
+
+	if got := peak.Load(); got != 1 {
+		t.Fatalf("peak concurrent syncs %d, want 1", got)
 	}
 }

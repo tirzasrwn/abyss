@@ -232,7 +232,11 @@ func (s *Server) handleSave(w http.ResponseWriter, r *http.Request, rel string) 
 		return
 	}
 	body := []byte(r.PostFormValue("body"))
-	updated := parseUpdated(r.PostFormValue("updated"))
+	updated, ok := parseUpdated(r.PostFormValue("updated"))
+	if !ok {
+		http.Error(w, "bad request: updated is missing or not RFC3339", http.StatusBadRequest)
+		return
+	}
 	force := r.PostFormValue("force") != ""
 
 	note, err := s.Store.Update(store.WriteOpts{
@@ -263,14 +267,18 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request, rel string
 		http.Error(w, "delete needs confirmation", http.StatusBadRequest)
 		return
 	}
-	updated := parseUpdated(r.PostFormValue("updated"))
+	updated, ok := parseUpdated(r.PostFormValue("updated"))
+	if !ok {
+		http.Error(w, "bad request: updated is missing or not RFC3339", http.StatusBadRequest)
+		return
+	}
 	force := r.PostFormValue("force") != ""
 
 	err := s.Store.Delete(store.WriteOpts{
 		Actor: store.Human, IfUpdated: updated, Force: force,
 	}, rel)
 	if errors.Is(err, store.ErrStale) {
-		s.renderConflict(w, rel, r.PostFormValue("updated"), "")
+		s.renderDeleteConflict(w, rel, r.PostFormValue("updated"))
 		return
 	}
 	if errors.Is(err, os.ErrNotExist) {
@@ -310,12 +318,27 @@ func (s *Server) renderConflict(w http.ResponseWriter, rel, rawUpdated, body str
 	s.renderPageStatus(w, s.conflict, data, http.StatusConflict)
 }
 
-func parseUpdated(v string) time.Time {
+// renderDeleteConflict is the stale-delete page. Its form targets the delete
+// route (not save) and requires force, so "delete anyway" never writes a body.
+func (s *Server) renderDeleteConflict(w http.ResponseWriter, rel, rawUpdated string) {
+	data := pageData{
+		Title:   "note changed",
+		Rel:     rel,
+		Updated: rawUpdated,
+		Err:     "This note changed on disk since you opened it. Deleting anyway discards the version on disk.",
+	}
+	s.renderPageStatus(w, s.deleteConflict, data, http.StatusConflict)
+}
+
+func parseUpdated(v string) (time.Time, bool) {
+	if v == "" {
+		return time.Time{}, false
+	}
 	t, err := time.Parse(time.RFC3339, v)
 	if err != nil {
-		return time.Time{}
+		return time.Time{}, false
 	}
-	return t
+	return t, true
 }
 
 func (s *Server) projectNames() []string {
