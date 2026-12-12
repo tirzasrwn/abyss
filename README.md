@@ -1,0 +1,93 @@
+# Abyss
+
+Markdown notes in one git repo, shared by a human and an AI agent: a local web
+UI for the human, a CLI for the agent, one Go core for both.
+
+- `human/` and `agent/` separate authorship; the CLI refuses agent writes to
+  `human/` unless you pass `--allow-human-write`.
+- Every note carries a required `project:` field; `abyss context <project>`
+  returns all of it.
+- Every write is committed locally. Auto sync runs only while `abyss serve` is
+  running (10 minutes after the last write).
+
+## Install
+
+```bash
+go install ./cmd/abyss
+```
+
+## First run
+
+```bash
+abyss init --remote https://github.com/<you>/abyss-notes.git \
+  --username <you> --email <you@example.com>
+# reads the API key from stdin (or ABYSS_API_KEY), never from a flag
+```
+
+Config is written to `~/.config/abyss/config` with mode `0600`:
+
+```
+remote   = https://github.com/<you>/abyss-notes.git
+username = <you>
+email    = <you@example.com>
+api_key  = <token>
+clone    = ~/.local/share/abyss
+addr     = 127.0.0.1:7777
+```
+
+The key is fed to git through `abyss askpass`; it never enters a URL, argv, or a
+log line. A config readable by others is refused.
+
+## CLI
+
+```
+abyss new --project P [--title T] [--author agent|human] [--file -] [--allow-human-write]
+abyss read <ref>
+abyss edit <ref> [--file -] [--allow-human-write] [--force]
+abyss rm <ref> [--allow-human-write]
+abyss ls [--project P] [--author agent|human] [--json]
+abyss projects [--json]
+abyss search <query...> [--project P] [--limit N] [--json]
+abyss context <project> [--limit N]
+abyss sync
+abyss serve [--addr 127.0.0.1:7777]
+abyss skill [--install PATH]
+```
+
+`<ref>` is a path or a unique suffix. Body input: `--file PATH`, `--file -`, or
+stdin when it is not a TTY.
+
+## Permissions
+
+| Actor | `human/` | `agent/` |
+|---|---|---|
+| Human (web UI) | read/write/delete | read/write/delete |
+| Agent (CLI) | read; write only with `--allow-human-write` | read/write/delete |
+
+Deleting also requires the note to be tracked by git, so history keeps a copy.
+
+## Web UI
+
+```bash
+abyss serve
+```
+
+Server-rendered pages on loopback only (foreign `Host` headers are rejected,
+mutating requests must be same-origin). Catppuccin Latte/Macchiato follows the
+system color scheme. Editing uses a vendored CodeMirror; preview is rendered by
+the same Go renderer as the published note.
+
+## Agent skill
+
+```bash
+abyss skill --install ~/.config/opencode/skills/abyss/SKILL.md
+```
+
+## Development
+
+```bash
+make test   # go vet ./... && go test ./...
+make build  # ./bin/abyss
+```
+
+Data is plain markdown; the repo is the only database.
