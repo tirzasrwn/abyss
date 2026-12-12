@@ -87,11 +87,13 @@ func TestViewHasViewerHooks(t *testing.T) {
 	tpl := template.Must(template.ParseFS(tmplFS, "templates/view.html"))
 	var buf bytes.Buffer
 	err := tpl.ExecuteTemplate(&buf, "content", struct {
-		Note viewNote
-		Body template.HTML
+		Note  viewNote
+		Body  template.HTML
+		HasH1 bool
 	}{
-		Note: viewNote{Title: "Hi Note", Rel: "human/2026/12/x.md", Updated: time.Now()},
-		Body: template.HTML(`<pre class="mermaid">graph TD;A-->B</pre>`),
+		Note:  viewNote{Title: "Hi Note", Rel: "human/2026/12/x.md", Updated: time.Now()},
+		Body:  template.HTML(`<pre class="mermaid">graph TD;A-->B</pre>`),
+		HasH1: false,
 	})
 	if err != nil {
 		t.Fatalf("render content: %v", err)
@@ -129,17 +131,40 @@ func TestEditorPreviewUsesViewer(t *testing.T) {
 	}
 }
 
+func TestViewPassesQuery(t *testing.T) {
+	note := testNote(
+		"human/2026/12/2026-12-12-cache.md", "web-ui", "Cache Note",
+		"# Cache\n\ncache flow details",
+	)
+	h := newTestServer(note).Handler()
+
+	rec := do(t, h, http.MethodGet, "/n/"+note.Rel+"?q=cache+flow", "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `data-q="cache flow"`) {
+		t.Errorf("query not passed to body data-q:\n%s", body)
+	}
+	if !strings.Contains(body, `data-rel="`+note.Rel+`"`) {
+		t.Errorf("note path not passed to body data-rel:\n%s", body)
+	}
+}
+
 func TestViewHasSingleH1(t *testing.T) {
 	withH1 := testNote("human/2026/12/2026-12-12-hi.md", "web-ui", "Hi Note", "# Hi\n\ntext")
 	withoutH1 := testNote("human/2026/12/2026-12-12-plain.md", "web-ui", "Plain Note", "just text")
+	quoted := testNote("human/2026/12/2026-12-12-quoted.md", "web-ui", "Quoted Note", "> summary line\n\n# Heading\n\nbody")
 
-	h := newTestServer(withH1, withoutH1).Handler()
+	h := newTestServer(withH1, withoutH1, quoted).Handler()
 	cases := []struct {
-		rel  string
-		want string
+		rel    string
+		want   string
+		forbid string
 	}{
-		{withH1.Rel, "Hi</h1>"},
-		{withoutH1.Rel, "Plain Note</h1>"},
+		{withH1.Rel, "Hi</h1>", "<h1>Hi Note</h1>"},
+		{withoutH1.Rel, "Plain Note</h1>", ""},
+		{quoted.Rel, "Heading</h1>", "<h1>Quoted Note</h1>"},
 	}
 	for _, tc := range cases {
 		rec := do(t, h, http.MethodGet, "/n/"+tc.rel, "", nil, nil)
@@ -152,6 +177,9 @@ func TestViewHasSingleH1(t *testing.T) {
 		}
 		if !strings.Contains(body, tc.want) {
 			t.Errorf("%s: missing %q", tc.rel, tc.want)
+		}
+		if tc.forbid != "" && strings.Contains(body, tc.forbid) {
+			t.Errorf("%s: template title rendered as %q", tc.rel, tc.forbid)
 		}
 	}
 }
@@ -170,6 +198,8 @@ func TestViewerJSPinsContract(t *testing.T) {
 		"securityLevel: \"strict\"",
 		"suppressErrorRendering: true",
 		"dropMermaidArtifacts",
+		"rerenderMermaid",
+		"mermaidSources",
 		"theme: \"base\"",
 		"getComputedStyle",
 		"prefers-color-scheme",

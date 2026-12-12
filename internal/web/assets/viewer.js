@@ -8,6 +8,7 @@
 
   var mermaidReady = false;
   var mermaidSeq = 0;
+  var mermaidSources = new WeakMap();
   var queryHits = [];
   var queryIndex = -1;
   var globalsReady = false;
@@ -228,6 +229,7 @@
     if (!window.mermaid) return;
     block.setAttribute("data-mermaid-state", "pending");
     var source = block.textContent;
+    mermaidSources.set(block, source);
     var id = "abyss-mermaid-" + (++mermaidSeq);
     var result;
     try {
@@ -245,6 +247,24 @@
       block.setAttribute("aria-label", "diagram");
     }).catch(function (err) {
       mermaidFailed(block, err, id);
+    });
+  }
+
+  // A color-scheme flip must recolor diagrams already on the page. Restore
+  // each block's saved source, drop the done markers and render again; the
+  // existing lazy observers stay attached (one per block, never re-created).
+  function rerenderMermaid() {
+    initMermaid(true);
+    var blocks = document.querySelectorAll(".note-body pre.mermaid");
+    Array.prototype.forEach.call(blocks, function (block) {
+      if (block.getAttribute("data-mermaid-state") !== "done") return;
+      var source = mermaidSources.get(block);
+      if (source == null) return;
+      block.removeAttribute("data-mermaid-state");
+      block.classList.remove("mermaid-rendered");
+      block.removeAttribute("aria-label");
+      block.textContent = source;
+      renderMermaid(block);
     });
   }
 
@@ -516,13 +536,19 @@
     window.addEventListener("resize", updateProgress);
     document.addEventListener("keydown", onKey);
     bindZoom();
-    overlay(document.getElementById("help"), false);
+    var help = document.getElementById("help");
+    overlay(help, false);
+    if (help) {
+      help.addEventListener("click", function (event) {
+        if (event.target === help) overlay(help, false);
+      });
+    }
     overlay(zoomEl(), false);
     updateProgress();
 
     if (window.matchMedia) {
       var media = window.matchMedia("(prefers-color-scheme: dark)");
-      var onChange = function () { initMermaid(true); };
+      var onChange = function () { rerenderMermaid(); };
       if (media.addEventListener) media.addEventListener("change", onChange);
       else if (media.addListener) media.addListener(onChange);
     }
