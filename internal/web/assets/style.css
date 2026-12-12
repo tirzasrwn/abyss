@@ -818,6 +818,12 @@ form#note-form { margin-top: 1rem; }
 .field input:not([type]),
 .field select { flex: 1; }
 
+.note-actions {
+  justify-content: flex-end;
+  margin: 0 0 0.25rem;
+  font-size: 0.9rem;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
