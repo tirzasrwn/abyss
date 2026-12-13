@@ -690,10 +690,10 @@ func TestAskpass(t *testing.T) {
 
 func TestUnknownCommandAndUsage(t *testing.T) {
 	newFixture(t)
-	if code, _, errs := runCLI(t, strings.NewReader(""), "bogus"); code != 2 || !strings.Contains(errs, "usage") {
+	if code, _, errs := runCLI(t, strings.NewReader(""), "bogus"); code != 2 || !strings.Contains(errs, "Usage: abyss") {
 		t.Fatalf("code %d stderr %q", code, errs)
 	}
-	if code, _, errs := runCLI(t, strings.NewReader("")); code != 2 || !strings.Contains(errs, "usage") {
+	if code, _, errs := runCLI(t, strings.NewReader("")); code != 2 || !strings.Contains(errs, "Usage: abyss") {
 		t.Fatalf("no args code %d stderr %q", code, errs)
 	}
 	if code, _, _ := runCLI(t, strings.NewReader(""), "read"); code != 2 {

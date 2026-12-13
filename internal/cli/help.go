@@ -1,0 +1,117 @@
+package cli
+
+import (
+	"fmt"
+	"io"
+	"sort"
+	"strings"
+)
+
+const globalHelp = `abyss — markdown notes in a git repo, shared by a human and an agent.
+
+Usage: abyss <command> [flags]
+
+Commands:
+  init         configure the repo, remote and API key
+  new          create a note (prints its repo path)
+  read         print a note as stored (frontmatter included)
+  edit         replace a note body
+  tag          change only the tags of a note
+  rm           delete a note (git-tracked only)
+  ls           list notes
+  tags         list tags with note counts (alias: projects)
+  search       fuzzy search over every note
+  context      full notes for one tag
+  sync         pull --rebase, then push
+  serve        run the local web UI
+  skill        print or install the agent skill
+  askpass      credential helper for git (internal)
+
+Common flags: --json (machine output), --tag (repeatable), --author agent|human,
+--allow-human-write (agent touching human/), --config via $ABYSS_CONFIG.
+
+Examples:
+  abyss new --tag abyss --title "Cache notes" --file -
+  abyss edit agent/2026/12/x.md --file body.md
+  abyss tag agent/2026/12/x.md --add infra --rm draft
+  abyss search cache --json
+  abyss context abyss
+  abyss serve
+`
+
+var commandHelp = map[string]string{
+	"init": `abyss init --remote URL --username U --email E [--clone PATH]
+
+Reads the API key from stdin, $ABYSS_API_KEY, or an existing config api_key.
+Clones the remote, or initialises and pushes when the remote is empty.`,
+	"new": `abyss new --tag a [--tag b] [--tags a,b] --title "T" [--file -] [--author agent|human]
+
+Creates a note under agent/ (or human/ with --allow-human-write) and prints the
+repo-relative path. Never opens an editor; supply the body with --file or stdin.`,
+	"read": `abyss read <ref>
+
+Prints the raw file. <ref> is a repo path or any unique suffix.`,
+	"edit": `abyss edit <ref> [--file -] [--tag ...] [--if-updated RFC3339] [--force]
+
+Replaces the body. Without --if-updated only the read/write window inside the
+command is guarded; pass the updated value the agent read to catch real staleness.`,
+	"tag": `abyss tag <ref> [--set a,b] [--add x]... [--rm y]... [--json]
+
+Changes tags only; the body is untouched. At least one of --set/--add/--rm is required.`,
+	"rm": `abyss rm <ref> [--allow-human-write]
+
+Deletes a note only when git tracks it, so history keeps a copy.`,
+	"ls": `abyss ls [--tag T] [--author agent|human] [--json]
+
+Prints rel<TAB>tags<TAB>title; --json is an array.`,
+	"tags": `abyss tags [--json]
+
+Prints tag<TAB>count. "projects" still works with a deprecation warning.`,
+	"search": `abyss search <terms...> [--tag T] [--limit N] [--json]
+
+Tab rows: rel<TAB>score<TAB>snippet. --json returns
+{"query":...,"notes":[{"rel","title","tags","matches":[...]}]}.`,
+	"context": `abyss context <tag> [--limit N] [--json]
+
+Markdown sections ("## rel" + body), newest first; --json adds the metadata.`,
+	"sync": `abyss sync
+
+Refuses a dirty worktree, pulls --rebase, pushes, retries once, and reports a
+conflict instead of guessing.`,
+	"serve": `abyss serve [--addr 127.0.0.1:7777]
+
+Runs the local web UI and the 10-minute auto-sync timer. Loopback only.`,
+	"skill": `abyss skill [--install PATH]
+
+Prints the embedded SKILL.md, or writes it to PATH (0644, parents created).`,
+	"askpass": `abyss askpass <prompt>
+
+Internal: answers git's username/password prompt from the config.`,
+}
+
+func helpCommand() []string {
+	names := make([]string, 0, len(commandHelp))
+	for name := range commandHelp {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// printHelp writes global help, or one command's help when named. Unknown names
+// fall back to global help and report an error.
+func printHelp(w io.Writer, command string) bool {
+	if command == "" {
+		fmt.Fprint(w, globalHelp)
+		return true
+	}
+	text, ok := commandHelp[command]
+	if !ok {
+		fmt.Fprint(w, globalHelp)
+		return false
+	}
+	fmt.Fprintln(w, strings.TrimSpace(text))
+	return true
+}
+
+func isHelpFlag(a string) bool { return a == "-h" || a == "--help" }

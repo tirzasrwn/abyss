@@ -50,9 +50,32 @@ func openEnv() (*env, error) {
 
 func Run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		return usage(stderr, "missing command")
+		printHelp(stderr, "")
+		return 2
+	}
+	if isHelpFlag(args[0]) {
+		printHelp(stdout, "")
+		return 0
+	}
+	if args[0] == "help" {
+		if len(args) > 1 {
+			if !printHelp(stdout, args[1]) {
+				return 2
+			}
+			return 0
+		}
+		printHelp(stdout, "")
+		return 0
 	}
 	cmd, rest := args[0], args[1:]
+	for _, a := range rest {
+		if isHelpFlag(a) {
+			if !printHelp(stdout, cmd) {
+				return 2
+			}
+			return 0
+		}
+	}
 	switch cmd {
 	case "init":
 		return cmdInit(rest, stdout, stderr)
@@ -86,7 +109,9 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	case "askpass":
 		return cmdAskpass(rest, stdout, stderr)
 	default:
-		return usage(stderr, fmt.Sprintf("unknown command %q", cmd))
+		fmt.Fprintf(stderr, "abyss: unknown command %q\n\n", cmd)
+		printHelp(stderr, "")
+		return 2
 	}
 }
 
