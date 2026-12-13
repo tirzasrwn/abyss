@@ -1352,12 +1352,6 @@ body.editor-page .main { min-height: 0; }
 .tag-row { align-items: flex-start; }
 .tag-row .tag-strip { flex-wrap: wrap; overflow-x: visible; row-gap: 0.35rem; }
 .side-foot .theme-toggle { font-size: 1rem; line-height: 1; padding: 0.3rem 0.4rem; }
-/* Footer: sync controls and the theme toggle share one row, theme flush right. */
-.side-foot { flex-direction: row; align-items: center; gap: 0.4rem; }
-.side-foot .sync { flex: 1 1 auto; flex-wrap: nowrap; overflow: hidden; }
-.side-foot .sync .meta,
-.side-foot .sync .sync-err { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.side-foot .theme-toggle { margin-left: auto; flex: 0 0 auto; }
 /* Tag field: chips for the chosen tags, a text input for a new one, and the
  * known-tag panel right under it. */
 .tag-field {
@@ -1416,3 +1410,12 @@ body.editor-page .main { min-height: 0; }
 .tag-field:focus-within .tag-known:not([hidden]) { display: flex; }
 /* Contents toggle belongs to the note itself, not the global top bar. */
 .note-tools { display: flex; justify-content: flex-end; margin: 0.1rem 0 0.3rem; }
+/* Footer never squeezes the sync button into two lines. */
+.side-foot .sync form { flex: 0 0 auto; }
+.side-foot .sync form button { white-space: nowrap; }
+/* Footer stack: status line, then the two actions on one row. */
+.side-foot { flex-direction: column; align-items: stretch; gap: 0.3rem; }
+.side-foot .sync { margin: 0; flex-wrap: wrap; font-size: 0.75rem; line-height: 1.35; }
+.side-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
+.side-actions form { margin: 0; }
+.side-actions button { white-space: nowrap; }

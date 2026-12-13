@@ -62,9 +62,11 @@
       {{if ne .SyncState "idle"}}<span class="sync-state sync-{{.SyncState}}">{{.SyncState}}</span>{{end}}
       {{if .SyncAt}}<span class="meta">synced {{.SyncAt}}</span>{{end}}
       {{if .SyncErr}}<span class="sync-err" title="{{.SyncErr}}">{{.SyncErr}}</span>{{end}}
-      <form method="post" action="/sync"><button type="submit">sync now</button></form>
     </div>
-    <button type="button" id="theme-toggle" class="theme-toggle" aria-label="toggle color theme" title="switch color theme">☾</button>
+    <div class="side-actions">
+      <form method="post" action="/sync"><button type="submit">sync now</button></form>
+      <button type="button" id="theme-toggle" class="theme-toggle" aria-label="toggle color theme" title="switch color theme">☾</button>
+    </div>
   </div>
 </aside>
 <div class="main">
