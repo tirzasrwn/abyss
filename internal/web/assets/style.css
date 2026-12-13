@@ -1171,3 +1171,26 @@ ul.notes li a:first-child { font-size: 0.95rem; }
 .home-results { margin-top: 0.25rem; }
 .home-results .hit { padding-bottom: 0.75rem; margin-bottom: 0.75rem; }
 #home-search-status { margin: 0.25rem 0 1rem; }
+
+.tag-page-head {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  margin: 0.2rem 0 0.8rem;
+}
+.tag-page-head .page-title { margin: 0; }
+#tag-filter {
+  flex: 0 1 16rem;
+  margin-left: auto;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-bottom: 1px solid var(--surface0);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+}
+.tag-list li { display: flex; align-items: baseline; justify-content: space-between; }
+.tag-list li .meta { color: var(--subtext0); font-size: 0.78rem; }
+
+.tag-list li[hidden] { display: none !important; }

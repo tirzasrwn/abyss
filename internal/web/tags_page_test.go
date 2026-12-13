@@ -25,6 +25,11 @@ func TestTagsPageListsEveryTag(t *testing.T) {
 			t.Errorf("tags page missing %s", tag)
 		}
 	}
+	for _, want := range []string{`id="tag-filter"`, `class="notes tag-list"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("tags page missing %s", want)
+		}
+	}
 }
 
 func TestIndexShowsTopTwelveTagsAndLink(t *testing.T) {

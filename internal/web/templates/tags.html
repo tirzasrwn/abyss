@@ -1,11 +1,18 @@
 {{define "content"}}
-<h1 class="page-title">All tags</h1>
+<div class="tag-page-head">
+  <h1 class="page-title">All tags</h1>
+  <input id="tag-filter" type="search" placeholder="filter tags" autocomplete="off" aria-label="filter tags">
+</div>
 {{if .TagCounts}}
-<ul class="tag-cloud tag-cloud-all">
+<ul class="notes tag-list">
   {{range .TagCounts}}
-  <li><a class="tag" href="/tags/{{.Tag}}">{{.Tag}} <span class="count">{{.Count}}</span></a></li>
+  <li data-tag="{{.Tag}}">
+    <a href="/tags/{{.Tag}}">{{.Tag}}</a>
+    <span class="meta">{{.Count}} note{{if ne .Count 1}}s{{end}}</span>
+  </li>
   {{end}}
 </ul>
+<p id="tag-empty" class="empty" hidden>No tag matches.</p>
 {{else}}
 <p class="empty">No tags yet.</p>
 {{end}}

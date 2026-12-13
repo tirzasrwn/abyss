@@ -457,3 +457,27 @@
     timer = window.setTimeout(function () { search(input.value); }, 160);
   });
 })();
+
+// Filter the tags page locally; one row per tag, like the home list.
+(function () {
+  'use strict';
+
+  var input = document.getElementById('tag-filter');
+  var list = document.querySelector('.tag-list');
+  if (!input || !list) return;
+  var empty = document.getElementById('tag-empty');
+
+  function apply() {
+    var q = input.value.trim().toLowerCase();
+    var shown = 0;
+    Array.prototype.forEach.call(list.children, function (row) {
+      var tag = (row.getAttribute('data-tag') || '').toLowerCase();
+      var match = !q || tag.indexOf(q) >= 0;
+      row.hidden = !match;
+      if (match) shown++;
+    });
+    if (empty) empty.hidden = shown !== 0;
+  }
+
+  input.addEventListener('input', apply);
+})();
