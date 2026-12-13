@@ -1231,8 +1231,8 @@ body:has(#graph-canvas) main { height: calc(100dvh - 3.35rem); display: flex; fl
 
 .graph-panel {
   position: absolute;
-  top: 0.6rem;
-  left: 0.6rem;
+  top: 3rem;
+  right: 1rem;
   display: flex;
   gap: 0.6rem;
   align-items: baseline;

@@ -200,9 +200,10 @@
       var s = byId[l.source];
       var t = byId[l.target];
       if (!s || !t) return;
-      var connected = focusId && (l.source === focusId || l.target === focusId);
-      if (focus && !connected) return;
-      ctx.globalAlpha = connected ? 0.75 : 0.35;
+      var touchesFocus = focusId && (l.source === focusId || l.target === focusId);
+      var inside = !focus || (focus[l.source] && focus[l.target]);
+      if (!inside) return;
+      ctx.globalAlpha = touchesFocus ? 0.8 : 0.3;
       ctx.beginPath();
       ctx.moveTo(s.x, s.y);
       ctx.lineTo(t.x, t.y);
@@ -224,7 +225,8 @@
         ctx.stroke();
       }
       var showLabel = n.kind === "tag" && (
-        focusTag === n.label || n === hovered || scale > 1.15 || (n.count || 0) >= 5
+        focusTag === n.label || n === hovered || scale > 1.15 || (n.count || 0) >= 5 ||
+        (focus && focus[n.id])
       );
       if (showLabel && (!dim || focusTag === n.label)) {
         ctx.globalAlpha = dim ? 0.35 : 0.9;
