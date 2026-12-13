@@ -2,12 +2,12 @@
 <div class="graph-head">
   <h1 class="page-title">Graph</h1>
   <p id="graph-status" class="meta">loading…</p>
+  <div id="graph-panel" class="graph-panel" hidden>
+    <span id="graph-panel-label"></span>
+    <a id="graph-panel-open" href="#">open →</a>
+  </div>
   <button type="button" id="graph-save" class="graph-save">save png</button>
 </div>
 <canvas id="graph-canvas" aria-label="note and tag graph"></canvas>
-<div id="graph-panel" class="graph-panel" hidden>
-  <span id="graph-panel-label"></span>
-  <a id="graph-panel-open" href="#">open →</a>
-</div>
 <noscript><p class="empty">The graph needs JavaScript. Use the tag pages instead.</p></noscript>
 {{end}}
