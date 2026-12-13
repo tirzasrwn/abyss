@@ -1441,3 +1441,5 @@ body.editor-page .main { min-height: 0; }
  * a leftover content padding. */
 body:has(.list-foot) main { padding-bottom: 0; }
 .list-foot { padding-bottom: 0.8rem; }
+/* The top bar stays put while the list or a note scrolls under it. */
+.main > header.site { position: sticky; top: 0; }
