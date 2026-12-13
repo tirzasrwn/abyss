@@ -141,8 +141,23 @@ abyss edit <ref> --tag a --tag b --file -   # a and b are ALL tags, not a patch
 
 - Body only. The tool computes the body itself when writing; passing the whole
   file (frontmatter included) or a badly sliced body silently truncates or
-  nests a second `---` block. After any scripted edit, check the body line
-  count did not shrink:
+  nests a second `---` block. `abyss read` prints frontmatter, so never pipe it
+  straight into `abyss edit --file -` (13 Des 2026: two notes ended up with
+  three to four frontmatter blocks that way). Strip the leading block first:
+
+```bash
+# body only: drop everything up to the second '---' line
+abyss read agent/2026/12/x.md | awk 'n<2 {if (/^---$/) n++; next} 1' > body.md
+abyss edit agent/2026/12/x.md --file body.md
+grep -c '^---$' agent/2026/12/x.md   # must print 2
+```
+
+- Recover by restoring the last good body, not by hand-patching the extra
+  blocks: `git log --oneline -- agent/2026/12/x.md`, then
+  `git show <good>:agent/2026/12/x.md | awk 'n<2 {if (/^---$/) n++; next} 1'`
+  into a new `abyss edit`.
+
+- After any scripted edit, check the body line count did not shrink:
 
 ```bash
 # run inside the repo (~/.local/share/abyss)
