@@ -5,6 +5,90 @@ function abyssAuthorQS() {
   var author = document.body.getAttribute('data-author');
   return author ? '&author=' + encodeURIComponent(author) : '';
 }
+
+// One result renderer for both /search and the home page: title link, tags,
+// then every matching source line with the query marked.
+function abyssTokens(q) {
+  return q.split(/\s+/).filter(Boolean);
+}
+
+function abyssNoteURL(rel, q) {
+  var path = rel.split('/').map(encodeURIComponent).join('/');
+  return '/n/' + path + '?q=' + encodeURIComponent(q);
+}
+
+function abyssAppendMarked(parent, text, tokens) {
+  if (!tokens.length) {
+    parent.textContent = text;
+    return;
+  }
+  var re = new RegExp(
+    tokens.slice().sort(function (a, b) { return b.length - a.length; })
+      .map(function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|'),
+    'gi'
+  );
+  var last = 0;
+  var match;
+  while ((match = re.exec(text)) !== null) {
+    if (match[0] === '') {
+      re.lastIndex++;
+      continue;
+    }
+    if (match.index > last) {
+      parent.appendChild(document.createTextNode(text.slice(last, match.index)));
+    }
+    var mark = document.createElement('mark');
+    mark.textContent = match[0];
+    parent.appendChild(mark);
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) {
+    parent.appendChild(document.createTextNode(text.slice(last)));
+  }
+}
+
+function abyssSearchArticle(note, q, tokens) {
+  var article = document.createElement('article');
+  article.className = 'search-note';
+
+  var head = document.createElement('h2');
+  head.className = 'search-note-head';
+  var titleLink = document.createElement('a');
+  titleLink.className = 'search-note-title';
+  titleLink.href = abyssNoteURL(note.rel, q);
+  titleLink.textContent = note.title || note.rel;
+  head.appendChild(titleLink);
+  article.appendChild(head);
+
+  if (note.tags && note.tags.length) {
+    var tags = document.createElement('p');
+    tags.className = 'search-tags meta';
+    tags.textContent = note.tags.join(' ');
+    article.appendChild(tags);
+  }
+
+  var list = document.createElement('div');
+  list.className = 'search-matches';
+  (note.matches || []).forEach(function (m) {
+    var row = document.createElement('a');
+    row.className = 'search-match';
+    row.href = abyssNoteURL(note.rel, q);
+
+    var line = document.createElement('span');
+    line.className = 'search-line';
+    line.textContent = 'line ' + m.line + ' — ';
+    row.appendChild(line);
+
+    var snippet = document.createElement('span');
+    snippet.className = 'search-snippet';
+    abyssAppendMarked(snippet, m.snippet || '', tokens);
+    row.appendChild(snippet);
+
+    list.appendChild(row);
+  });
+  article.appendChild(list);
+  return article;
+}
 (function () {
   'use strict';
 
@@ -23,51 +107,6 @@ function abyssAuthorQS() {
   var controller = null;
   var links = [];
   var active = -1;
-
-  function escapeRegExp(s) {
-    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
-
-  function tokenList(q) {
-    return q.split(/\s+/).filter(Boolean);
-  }
-
-  function noteURL(rel, q) {
-    var path = rel.split('/').map(encodeURIComponent).join('/');
-    return '/n/' + path + '?q=' + encodeURIComponent(q);
-  }
-
-  // Append text with every query token wrapped in <mark>. The text arrives as
-  // a DOM string; marks are created as elements, so note content can never
-  // become markup.
-  function appendMarked(parent, text, tokens) {
-    if (!tokens.length) {
-      parent.textContent = text;
-      return;
-    }
-    var re = new RegExp(
-      tokens.slice().sort(function (a, b) { return b.length - a.length; }).map(escapeRegExp).join('|'),
-      'gi'
-    );
-    var last = 0;
-    var match;
-    while ((match = re.exec(text)) !== null) {
-      if (match[0] === '') {
-        re.lastIndex++;
-        continue;
-      }
-      if (match.index > last) {
-        parent.appendChild(document.createTextNode(text.slice(last, match.index)));
-      }
-      var mark = document.createElement('mark');
-      mark.textContent = match[0];
-      parent.appendChild(mark);
-      last = match.index + match[0].length;
-    }
-    if (last < text.length) {
-      parent.appendChild(document.createTextNode(text.slice(last)));
-    }
-  }
 
   function setStatus(text) {
     status.textContent = text;
@@ -102,49 +141,10 @@ function abyssAuthorQS() {
       return;
     }
     setStatus(notes.length + ' note(s) for “' + q + '”');
-    var tokens = tokenList(q);
+    var tokens = abyssTokens(q);
 
     notes.forEach(function (note) {
-      var article = document.createElement('article');
-      article.className = 'search-note';
-
-      var head = document.createElement('h2');
-      head.className = 'search-note-head';
-      var titleLink = document.createElement('a');
-      titleLink.className = 'search-note-title';
-      titleLink.href = noteURL(note.rel, q);
-      titleLink.textContent = note.title || note.rel;
-      head.appendChild(titleLink);
-      article.appendChild(head);
-
-      if (note.tags && note.tags.length) {
-        var tags = document.createElement('p');
-        tags.className = 'search-tags meta';
-        tags.textContent = note.tags.join(' ');
-        article.appendChild(tags);
-      }
-
-      var list = document.createElement('div');
-      list.className = 'search-matches';
-      (note.matches || []).forEach(function (m) {
-        var row = document.createElement('a');
-        row.className = 'search-match';
-        row.href = noteURL(note.rel, q);
-
-        var line = document.createElement('span');
-        line.className = 'search-line';
-        line.textContent = 'line ' + m.line + ' — ';
-        row.appendChild(line);
-
-        var snippet = document.createElement('span');
-        snippet.className = 'search-snippet';
-        appendMarked(snippet, m.snippet || '', tokens);
-        row.appendChild(snippet);
-
-        list.appendChild(row);
-      });
-      article.appendChild(list);
-      results.appendChild(article);
+      results.appendChild(abyssSearchArticle(note, q, tokens));
     });
     collectLinks();
   }
@@ -401,41 +401,17 @@ function abyssAuthorQS() {
   var timer = null;
   var controller = null;
 
-  function hit(note, q) {
-    var article = document.createElement('article');
-    article.className = 'hit';
-    var h2 = document.createElement('h2');
-    var link = document.createElement('a');
-    link.href = '/n/' + note.rel + '?q=' + encodeURIComponent(q);
-    link.textContent = note.title || note.rel;
-    h2.appendChild(link);
-    article.appendChild(h2);
-
-    var meta = document.createElement('p');
-    meta.className = 'meta';
-    var parts = [];
-    if (note.tags && note.tags.length) parts.push(note.tags.join(' · '));
-    if (note.matches && note.matches.length) parts.push(note.matches.length + ' match');
-    meta.textContent = parts.join(' — ');
-    article.appendChild(meta);
-
-    if (note.matches && note.matches.length) {
-      var snippet = document.createElement('p');
-      snippet.className = 'snippet';
-      snippet.textContent = note.matches[0].snippet;
-      article.appendChild(snippet);
-    }
-    return article;
-  }
-
   function render(notes, q) {
     results.textContent = '';
     if (!notes.length) {
-      status.textContent = 'no matches for “' + q + '”';
+      status.textContent = 'No matches.';
       return;
     }
-    status.textContent = notes.length + ' result(s) for “' + q + '”';
-    notes.forEach(function (note) { results.appendChild(hit(note, q)); });
+    status.textContent = notes.length + ' note(s) for “' + q + '”';
+    var tokens = abyssTokens(q);
+    notes.forEach(function (note) {
+      results.appendChild(abyssSearchArticle(note, q, tokens));
+    });
   }
 
   function search(q) {
