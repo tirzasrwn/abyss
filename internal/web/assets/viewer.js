@@ -567,10 +567,17 @@
   // query does not leave the note looking selected.
   function unmark() {
     var marks = document.querySelectorAll(".note-body mark");
+    var parents = [];
     Array.prototype.forEach.call(marks, function (mark) {
-      if (!mark.parentNode) return;
-      mark.parentNode.replaceChild(document.createTextNode(mark.textContent), mark);
+      var parent = mark.parentNode;
+      if (!parent) return;
+      parent.replaceChild(document.createTextNode(mark.textContent), mark);
+      if (parents.indexOf(parent) < 0) parents.push(parent);
     });
+    // Replacing a mark leaves the surrounding text in separate nodes; without
+    // this merge a later, longer query ("n" then "nvim") cannot match across
+    // the seam and reports zero hits.
+    parents.forEach(function (parent) { parent.normalize(); });
     Array.prototype.forEach.call(document.querySelectorAll(".note-body .viewer-status"), function (status) {
       status.remove();
     });

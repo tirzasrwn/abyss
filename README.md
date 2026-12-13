@@ -97,3 +97,7 @@ make build  # ./bin/abyss
 ```
 
 Data is plain markdown; the repo is the only database.
+
+## License
+
+MIT — see `LICENSE`.
