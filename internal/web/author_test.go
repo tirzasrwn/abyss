@@ -170,3 +170,14 @@ func TestGraphJSONFiltersByAuthor(t *testing.T) {
 		t.Fatalf("graph note nodes = %v", notes)
 	}
 }
+
+func TestNoteLinksKeepTheAuthorFilter(t *testing.T) {
+	body := getBody(t, "/?author=human")
+	if !strings.Contains(body, `href="/n/human/2026/12/2026-12-13-human-only.md?author=human"`) {
+		t.Fatalf("list note link dropped the author filter")
+	}
+	editor := getBody(t, "/n/human/2026/12/2026-12-13-human-only.md?author=human")
+	if !strings.Contains(editor, `href="/n/human/2026/12/2026-12-13-human-only.md/edit?author=human"`) {
+		t.Fatalf("edit link dropped the author filter")
+	}
+}

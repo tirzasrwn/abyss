@@ -94,10 +94,40 @@ func New(cfg config.Config, notes Notes, repo *gitx.Repo, syncFn func(context.Co
 	}
 }
 
+// assetVersions maps an embedded asset path to its content hash prefix, so a
+// page can link /static/x?v=<hash> and the browser can cache it for good.
+var assetVersions = map[string]string{}
+
+func init() {
+	sub, err := fs.Sub(assetsFS, "assets")
+	if err != nil {
+		return
+	}
+	_ = fs.WalkDir(sub, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		if data, readErr := fs.ReadFile(sub, p); readErr == nil {
+			sum := sha256.Sum256(data)
+			assetVersions[p] = hex.EncodeToString(sum[:8])
+		}
+		return nil
+	})
+}
+
+// assetURL returns a versioned /static URL for a name like "style.css".
+func assetURL(name string) string {
+	if v, ok := assetVersions[name]; ok {
+		return "/static/" + name + "?v=" + v
+	}
+	return "/static/" + name
+}
+
 func mustPage(name string) *template.Template {
 	return template.Must(template.New(name).Funcs(template.FuncMap{
 		"highlight": highlight,
 		"authorURL": authorURL,
+		"asset":     assetURL,
 	}).ParseFS(tmplFS, "templates/layout.html", "templates/"+name))
 }
 
@@ -255,24 +285,18 @@ func (s *Server) syncStatus() (at time.Time, state, errText string) {
 // staticAssets serves the embedded UI with content-hash ETags so a navigation
 // revalidates each asset with a cheap 304 instead of downloading it again.
 func staticAssets(fsys fs.FS) http.Handler {
-	etags := map[string]string{}
-	_ = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return nil
-		}
-		if data, readErr := fs.ReadFile(fsys, p); readErr == nil {
-			sum := sha256.Sum256(data)
-			etags[p] = `"` + hex.EncodeToString(sum[:8]) + `"`
-		}
-		return nil
-	})
 	files := http.StripPrefix("/static/", http.FileServerFS(fsys))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/static/")
-		if tag, ok := etags[name]; ok {
-			w.Header().Set("ETag", tag)
+		if version, ok := assetVersions[name]; ok {
+			w.Header().Set("ETag", `"`+version+`"`)
 		}
-		w.Header().Set("Cache-Control", "no-cache")
+		if r.URL.Query().Get("v") != "" {
+			// The URL names one exact content hash; it can never go stale.
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
 		files.ServeHTTP(w, r)
 	})
 }

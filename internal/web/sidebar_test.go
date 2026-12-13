@@ -23,7 +23,7 @@ func TestLayoutHasSidebar(t *testing.T) {
 func TestLayoutShipsSidebarScript(t *testing.T) {
 	body := getBody(t, "/")
 	for _, want := range []string{
-		`src="/static/sidebar.js"`,
+		`src="/static/sidebar.js?v=`,
 		`abyss-sidebar`,
 	} {
 		if !strings.Contains(body, want) {
@@ -35,7 +35,7 @@ func TestLayoutShipsSidebarScript(t *testing.T) {
 func TestThemeBootsBeforePaint(t *testing.T) {
 	body := getBody(t, "/")
 	boot := strings.Index(body, "colorScheme")
-	css := strings.Index(body, `href="/static/style.css"`)
+	css := strings.Index(body, `href="/static/style.css?v=`)
 	if boot < 0 || css < 0 {
 		t.Fatalf("missing theme boot script or stylesheet link")
 	}
@@ -77,7 +77,7 @@ func TestEditorOffersKnownAndNewTags(t *testing.T) {
 			`id="known-tags"`,
 			`<option value="agenttag">`,
 			`name="tags"`,
-			`src="/static/tags.js"`,
+			`src="/static/tags.js?v=`,
 		} {
 			if !strings.Contains(body, want) {
 				t.Fatalf("%s is missing %q", target, want)
@@ -203,5 +203,23 @@ func TestStaticAssetsCarryValidators(t *testing.T) {
 	again := do(t, h, "GET", "/static/style.css", "", nil, map[string]string{"If-None-Match": etag})
 	if again.Code != 304 {
 		t.Fatalf("revalidation status %d, want 304", again.Code)
+	}
+}
+
+func TestVersionedAssetsAreImmutable(t *testing.T) {
+	body := getBody(t, "/")
+	if !strings.Contains(body, `href="/static/style.css?v=`) {
+		t.Fatalf("stylesheet link carries no asset version")
+	}
+	h := newTestServer().Handler()
+	rec := do(t, h, "GET", "/static/style.css", "", nil, nil)
+	tag := rec.Header().Get("ETag")
+	if tag == "" {
+		t.Fatalf("asset has no ETag")
+	}
+	version := strings.Trim(tag, `"`)
+	rec = do(t, h, "GET", "/static/style.css?v="+version, "", nil, nil)
+	if got := rec.Header().Get("Cache-Control"); !strings.Contains(got, "immutable") {
+		t.Fatalf("versioned asset cache-control %q", got)
 	}
 }

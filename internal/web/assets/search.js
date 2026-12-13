@@ -14,7 +14,7 @@ function abyssTokens(q) {
 
 function abyssNoteURL(rel, q) {
   var path = rel.split('/').map(encodeURIComponent).join('/');
-  return '/n/' + path + '?q=' + encodeURIComponent(q);
+  return '/n/' + path + '?q=' + encodeURIComponent(q) + abyssAuthorQS();
 }
 
 function abyssAppendMarked(parent, text, tokens) {

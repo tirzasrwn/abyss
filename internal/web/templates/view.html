@@ -10,7 +10,7 @@
   <header>
     {{if not .HasH1}}<h1>{{.Note.Title}}</h1>{{end}}
     <p class="meta">
-      {{range .Note.Tags}}<a class="tag" href="/tags/{{.}}">{{.}}</a> {{end}}
+      {{range .Note.Tags}}<a class="tag" href="{{authorURL (printf "/tags/%s" .) $.AuthorFilter}}">{{.}}</a> {{end}}
       · {{.Note.Author}}
       · updated {{.Note.Updated.Format "2006-01-02 15:04"}}
     </p>

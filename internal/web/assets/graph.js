@@ -19,6 +19,11 @@
   var moved = false;
   var hovered = null;
   var focusTag = new URLSearchParams(location.search).get("tag") || "";
+
+  function authorQS() {
+    var a = document.body.getAttribute("data-author");
+    return a ? "?author=" + encodeURIComponent(a) : "";
+  }
   var selected = null;
   var alpha = 1;
 
@@ -173,7 +178,7 @@
       panel.href = "/tags/" + encodeURIComponent(node.label);
     } else {
       label.textContent = node.label;
-      panel.href = "/n/" + node.rel;
+      panel.href = "/n/" + node.rel + authorQS();
     }
     panel.hidden = false;
   }
@@ -333,8 +338,8 @@
     var p = world(evt);
     var n = pick(p);
     if (!n) return;
-    if (n.kind === "tag") location.href = "/tags/" + encodeURIComponent(n.label);
-    else location.href = "/n/" + n.rel;
+    if (n.kind === "tag") location.href = "/tags/" + encodeURIComponent(n.label) + authorQS();
+    else location.href = "/n/" + n.rel + authorQS();
   });
 
   document.addEventListener("keydown", function (evt) {

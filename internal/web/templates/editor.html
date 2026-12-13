@@ -1,6 +1,6 @@
 {{define "content"}}
 {{if .Err}}<p class="error">{{.Err}}</p>{{end}}
-<form method="post" action="/n/{{.Rel}}" id="note-form">
+<form method="post" action="{{authorURL (printf "/n/%s" .Rel) .AuthorFilter}}" id="note-form">
   <input type="hidden" name="updated" value="{{.Updated}}">
   <div class="editor-bar">
     <input id="title" name="title" class="editor-title" value="{{.FormTitle}}" aria-label="title" required>

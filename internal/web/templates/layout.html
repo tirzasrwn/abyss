@@ -43,11 +43,11 @@
     html:not([data-theme]) .theme-toggle .i-moon { display: none; }
   }
 </style>
-<link rel="stylesheet" href="/static/style.css">
-<link rel="stylesheet" href="/static/highlight-catppuccin.css">
+<link rel="stylesheet" href="{{asset "style.css"}}">
+<link rel="stylesheet" href="{{asset "highlight-catppuccin.css"}}">
 {{if .Editor}}
-<link rel="stylesheet" href="/static/codemirror/codemirror.min.css">
-<link rel="stylesheet" href="/static/codemirror/catppuccin.css">
+<link rel="stylesheet" href="{{asset "codemirror/codemirror.min.css"}}">
+<link rel="stylesheet" href="{{asset "codemirror/catppuccin.css"}}">
 {{end}}
 </head>
 <body class="{{if .Editor}}editor-page{{end}}{{if .Note}} toc-closed{{end}}" data-q="{{.Query}}" data-rel="{{.Rel}}" data-author="{{.AuthorFilter}}">
@@ -110,10 +110,10 @@
   </form>
   {{if and .Note (not .Editor)}}
   <div class="note-actions">
-    <a class="icon-btn icon-edit" href="/n/{{.Rel}}/edit" aria-label="edit note" title="edit note">
+    <a class="icon-btn icon-edit" href="{{authorURL (printf "/n/%s/edit" .Rel) .AuthorFilter}}" aria-label="edit note" title="edit note">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 5l4 4"/></svg>
     </a>
-    <form method="post" action="/n/{{.Rel}}/delete" class="delete">
+    <form method="post" action="{{authorURL (printf "/n/%s/delete" .Rel) .AuthorFilter}}" class="delete">
       <input type="hidden" name="updated" value="{{.Note.Updated.Format "2006-01-02T15:04:05Z07:00"}}">
       <button type="submit" class="icon-btn icon-delete" aria-label="delete note" title="delete note">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>
@@ -125,7 +125,7 @@
   <button type="submit" form="note-form" class="icon-btn icon-save save-note" aria-label="{{if .Rel}}save note{{else}}create note{{end}}" title="{{if .Rel}}save note{{else}}create note{{end}}">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
   </button>
-  <a class="icon-btn icon-cancel" href="{{if .Rel}}/n/{{.Rel}}{{else}}/{{end}}" aria-label="cancel editing" title="cancel editing">
+  <a class="icon-btn icon-cancel" href="{{if .Rel}}{{authorURL (printf "/n/%s" .Rel) .AuthorFilter}}{{else}}{{authorURL "/" .AuthorFilter}}{{end}}" aria-label="cancel editing" title="cancel editing">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
   </a>
   {{end}}
@@ -157,19 +157,19 @@
 </div>
 <div id="diagram-zoom" class="overlay diagram" hidden style="display:none" aria-label="diagram zoom"></div>
 {{if .Editor}}
-<script defer src="/static/codemirror/codemirror.min.js"></script>
-<script defer src="/static/codemirror/markdown.min.js"></script>
+<script defer src="{{asset "codemirror/codemirror.min.js"}}"></script>
+<script defer src="{{asset "codemirror/markdown.min.js"}}"></script>
 {{end}}
-<script defer src="/static/mermaid.min.js"></script>
-<script defer src="/static/highlight.min.js"></script>
-<script defer src="/static/viewer.js"></script>
-<script defer src="/static/theme.js"></script>
-<script defer src="/static/sidebar.js"></script>
-<script defer src="/static/graph.js"></script>
-<script defer src="/static/search.js"></script>
+<script defer src="{{asset "mermaid.min.js"}}"></script>
+<script defer src="{{asset "highlight.min.js"}}"></script>
+<script defer src="{{asset "viewer.js"}}"></script>
+<script defer src="{{asset "theme.js"}}"></script>
+<script defer src="{{asset "sidebar.js"}}"></script>
+<script defer src="{{asset "graph.js"}}"></script>
+<script defer src="{{asset "search.js"}}"></script>
 {{if .Editor}}
-<script defer src="/static/editor.js"></script>
-<script defer src="/static/tags.js"></script>
+<script defer src="{{asset "editor.js"}}"></script>
+<script defer src="{{asset "tags.js"}}"></script>
 {{end}}
 </body>
 </html>{{end}}
@@ -187,7 +187,7 @@
 <ul class="notes">
 {{range .Notes}}
   <li>
-    <a href="/n/{{.Rel}}">{{.Title}}</a>
+    <a href="{{authorURL (printf "/n/%s" .Rel) $.AuthorFilter}}">{{.Title}}</a>
     <span class="meta">{{.Author}} · {{.Updated.Format "2006-01-02 15:04"}}</span>
     {{range .Tags}}<a class="tag" href="{{authorURL (printf "/tags/%s" .) $.AuthorFilter}}">{{.}}</a> {{end}}
   </li>

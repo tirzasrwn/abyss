@@ -559,7 +559,7 @@ func TestEditorServesCodeMirror(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("editor status %d: %s", rec.Code, rec.Body.String())
 	}
-	for _, want := range []string{"codemirror.min.js", "/static/editor.js", `name="body"`} {
+	for _, want := range []string{"codemirror.min.js", "/static/editor.js?v=", `name="body"`} {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Errorf("editor page missing %q", want)
 		}

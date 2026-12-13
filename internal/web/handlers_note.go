@@ -165,7 +165,8 @@ func (s *Server) handleSave(w http.ResponseWriter, r *http.Request, rel string) 
 		return
 	}
 	s.Touch()
-	http.Redirect(w, r, "/n/"+note.Rel, http.StatusSeeOther)
+	_, filter := parseAuthor(r)
+	http.Redirect(w, r, authorURL("/n/"+note.Rel, filter), http.StatusSeeOther)
 }
 
 func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request, rel string) {
@@ -196,7 +197,8 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request, rel string
 		return
 	}
 	s.Touch()
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	_, filter := parseAuthor(r)
+	http.Redirect(w, r, authorURL("/", filter), http.StatusSeeOther)
 }
 
 func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {

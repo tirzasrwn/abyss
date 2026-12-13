@@ -13,9 +13,9 @@ import (
 // viewerAssets is the order layout.html must load them in: mermaid and
 // highlight.js define the globals viewer.js consumes.
 var viewerAssets = []string{
-	`<script defer src="/static/mermaid.min.js"></script>`,
-	`<script defer src="/static/highlight.min.js"></script>`,
-	`<script defer src="/static/viewer.js"></script>`,
+	`<script defer src="/static/mermaid.min.js?v=`,
+	`<script defer src="/static/highlight.min.js?v=`,
+	`<script defer src="/static/viewer.js?v=`,
 }
 
 func assertAssetOrder(t *testing.T, body string) {
@@ -84,7 +84,10 @@ func TestViewHasViewerHooks(t *testing.T) {
 		Rel     string
 		Updated time.Time
 	}
-	tpl := template.Must(template.ParseFS(tmplFS, "templates/view.html"))
+	tpl := template.Must(template.New("view").Funcs(template.FuncMap{
+		"authorURL": authorURL,
+		"highlight": highlight,
+	}).ParseFS(tmplFS, "templates/view.html"))
 	var buf bytes.Buffer
 	err := tpl.ExecuteTemplate(&buf, "content", struct {
 		Note  viewNote
@@ -121,11 +124,11 @@ func TestEditorPreviewUsesViewer(t *testing.T) {
 	}
 	body := rec.Body.String()
 	assertAssetOrder(t, body)
-	if !strings.Contains(body, `href="/static/highlight-catppuccin.css"`) {
+	if !strings.Contains(body, `href="/static/highlight-catppuccin.css?v=`) {
 		t.Error("layout must link the highlight.js Catppuccin theme")
 	}
-	viewerAt := strings.Index(body, `src="/static/viewer.js"`)
-	editorAt := strings.Index(body, `src="/static/editor.js"`)
+	viewerAt := strings.Index(body, `src="/static/viewer.js?v=`)
+	editorAt := strings.Index(body, `src="/static/editor.js?v=`)
 	if viewerAt < 0 || editorAt < 0 || editorAt < viewerAt {
 		t.Errorf("viewer.js must load before editor.js")
 	}

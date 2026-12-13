@@ -31,7 +31,7 @@ func TestSearchPageKeepsServerHitsForNoJS(t *testing.T) {
 		`id="search-live"`,
 		`<mark>redis</mark> for the cache`,
 		`Redis cache`,
-		`/static/search.js`,
+		`/static/search.js?v=`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("search page missing %q", want)

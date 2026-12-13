@@ -4,7 +4,7 @@
 <p class="meta">{{len .Hits}} result(s) for “{{.Query}}”</p>
 {{range .Hits}}
 <article class="hit">
-  <h2><a href="/n/{{.Note.Rel}}?q={{urlquery $.Query}}">{{.Note.Title}}</a></h2>
+  <h2><a href="{{authorURL (printf "/n/%s?q=%s" .Note.Rel (urlquery $.Query)) $.AuthorFilter}}">{{.Note.Title}}</a></h2>
   <p class="meta">{{range .Note.Tags}}{{.}} {{end}}· score {{.Score}}</p>
   <p class="snippet">{{highlight $.Query .Snippet}}</p>
 </article>

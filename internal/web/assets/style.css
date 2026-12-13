@@ -1680,3 +1680,7 @@ html[data-theme="macchiato"] .theme-toggle .i-sun { display: inline-block; }
   html:not([data-theme]) .theme-toggle .i-moon { display: none; }
   html:not([data-theme]) .theme-toggle .i-sun { display: inline-block; }
 }
+/* Primary action and current section must not look alike: new note is blue,
+ * the active nav row keeps the lavender accent. */
+.side .new-note { background: var(--blue); }
+.side .new-note:hover { filter: brightness(1.08); }
