@@ -1669,3 +1669,14 @@ html[data-sidebar="rail"] .side .brand { display: none; }
 html[data-sidebar="rail"] .side-head { flex-direction: row; justify-content: center; margin-bottom: 0.6rem; }
 html[data-sidebar="rail"] .side-toggle { margin: 0; width: 1.9rem; height: 1.9rem; }
 html[data-sidebar="rail"] .side-toggle svg { transform: none; width: 1.05rem; height: 1.05rem; }
+/* The theme icon follows the html attribute that the head script paints before
+ * the first frame, so navigating between pages never flashes the light-mode
+ * moon while the deferred theme script catches up. */
+html[data-theme="macchiato"] .theme-toggle { color: var(--yellow); }
+html[data-theme="macchiato"] .theme-toggle .i-moon { display: none; }
+html[data-theme="macchiato"] .theme-toggle .i-sun { display: inline-block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .theme-toggle { color: var(--yellow); }
+  html:not([data-theme]) .theme-toggle .i-moon { display: none; }
+  html:not([data-theme]) .theme-toggle .i-sun { display: inline-block; }
+}
