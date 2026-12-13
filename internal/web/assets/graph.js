@@ -248,8 +248,17 @@
   });
   canvas.addEventListener("wheel", function (evt) {
     evt.preventDefault();
+    var rect = canvas.getBoundingClientRect();
+    var px = evt.clientX - rect.left;
+    var py = evt.clientY - rect.top;
+    // Keep the point under the pointer fixed while zooming.
+    var wx = (px - tx) / scale;
+    var wy = (py - ty) / scale;
     var factor = evt.deltaY < 0 ? 1.1 : 0.9;
-    scale = Math.min(4, Math.max(0.2, scale * factor));
+    var next = Math.min(4, Math.max(0.15, scale * factor));
+    scale = next;
+    tx = px - wx * scale;
+    ty = py - wy * scale;
   }, {passive: false});
   canvas.addEventListener("click", function (evt) {
     var p = world(evt);
