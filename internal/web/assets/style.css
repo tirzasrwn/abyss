@@ -1228,3 +1228,21 @@ ul.notes li a:first-child { font-size: 0.95rem; }
 
 body:has(#graph-canvas) { overflow: hidden; }
 body:has(#graph-canvas) main { height: calc(100dvh - 3.35rem); display: flex; flex-direction: column; }
+
+.graph-panel {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--surface0);
+  border-radius: 6px;
+  background: var(--mantle);
+  color: var(--subtext0);
+  font-size: 0.8rem;
+  z-index: 5;
+}
+.graph-panel a { color: var(--accent); }
+body:has(#graph-canvas) main { position: relative; }

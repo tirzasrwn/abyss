@@ -19,6 +19,7 @@
   var moved = false;
   var hovered = null;
   var focusTag = new URLSearchParams(location.search).get("tag") || "";
+  var selected = null;
   var alpha = 1;
 
   function cssVar(name, fallback) {
@@ -66,6 +67,8 @@
         var tagCount = nodes.length - noteCount;
         status.textContent = noteCount + " notes · " + tagCount + " tags" +
           (focusTag ? " · focusing " + focusTag : "");
+        if (focusTag && byId["tag:" + focusTag]) selected = byId["tag:" + focusTag];
+        updatePanel();
         requestAnimationFrame(frame);
       })
       .catch(function (err) {
@@ -121,24 +124,58 @@
     if (alpha > 0.08) alpha *= 0.995;
   }
 
-  function focused() {
-    if (!focusTag) return null;
+  function neighborhood(node) {
+    if (!node) return null;
     var set = {};
-    var tagId = "tag:" + focusTag;
-    var tag = byId[tagId];
-    if (!tag) return null;
-    set[tagId] = true;
+    set[node.id] = true;
     links.forEach(function (l) {
-      if (l.target === tagId) {
-        set[l.source] = true;
-        var note = byId[l.source];
-        if (!note) return;
-        links.forEach(function (l2) {
-          if (l2.source === note.id) set[l2.target] = true;
-        });
-      }
+      if (l.source === node.id) set[l.target] = true;
+      if (l.target === node.id) set[l.source] = true;
     });
     return set;
+  }
+
+  function focusNode() {
+    if (selected) return selected;
+    if (!focusTag) return null;
+    return byId["tag:" + focusTag] || null;
+  }
+
+  function focused() {
+    var node = focusNode();
+    if (!node) return null;
+    var set = neighborhood(node);
+    // A focused tag also lights the sibling tags of its notes.
+    if (node.kind === "tag") {
+      links.forEach(function (l) {
+        if (l.target === node.id) {
+          links.forEach(function (l2) {
+            if (l2.source === l.source) set[l2.target] = true;
+          });
+        }
+      });
+    }
+    return set;
+  }
+
+  function updatePanel() {
+    var panel = document.getElementById("graph-panel");
+    var label = document.getElementById("graph-panel-label");
+    var open = document.getElementById("graph-panel-open");
+    if (!panel || !label || !open) return;
+    var node = focusNode();
+    if (!node) {
+      panel.hidden = true;
+      return;
+    }
+    if (node.kind === "tag") {
+      label.textContent = "tag " + node.label + " · " + (node.count || 0) + ((node.count || 0) === 1 ? " note" : " notes");
+      open.href = "/tags/" + encodeURIComponent(node.label);
+    } else {
+      label.textContent = node.label;
+      open.href = "/n/" + node.rel;
+    }
+    panel.hidden = false;
   }
 
   function radius(n) {
@@ -151,18 +188,21 @@
     var h = canvas.clientHeight;
     ctx.clearRect(0, 0, w, h);
     var focus = focused();
+    var focusId = focusNode() ? focusNode().id : null;
     ctx.save();
     ctx.translate(tx, ty);
     ctx.scale(scale, scale);
 
     ctx.strokeStyle = colors.edge;
-    ctx.globalAlpha = focus ? 0.12 : 0.35;
+    ctx.globalAlpha = focus ? 0.1 : 0.35;
     ctx.lineWidth = 1 / scale;
     links.forEach(function (l) {
       var s = byId[l.source];
       var t = byId[l.target];
       if (!s || !t) return;
-      if (focus && !(focus[l.source] && focus[l.target])) return;
+      var connected = focusId && (l.source === focusId || l.target === focusId);
+      if (focus && !connected) return;
+      ctx.globalAlpha = connected ? 0.75 : 0.35;
       ctx.beginPath();
       ctx.moveTo(s.x, s.y);
       ctx.lineTo(t.x, t.y);
@@ -276,9 +316,30 @@
     }
     var p = world(evt);
     var n = pick(p);
+    selected = n || null;
+    if (selected && selected.kind === "tag") {
+      var q = new URLSearchParams(location.search);
+      q.set("tag", selected.label);
+      history.replaceState(null, "", "/graph?" + q.toString());
+    } else if (!selected) {
+      history.replaceState(null, "", "/graph");
+    }
+    updatePanel();
+  });
+
+  canvas.addEventListener("dblclick", function (evt) {
+    var p = world(evt);
+    var n = pick(p);
     if (!n) return;
     if (n.kind === "tag") location.href = "/tags/" + encodeURIComponent(n.label);
     else location.href = "/n/" + n.rel;
+  });
+
+  document.addEventListener("keydown", function (evt) {
+    if (evt.key !== "Escape" || !selected) return;
+    selected = null;
+    history.replaceState(null, "", "/graph");
+    updatePanel();
   });
 
   var save = document.getElementById("graph-save");
