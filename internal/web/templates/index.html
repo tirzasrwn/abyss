@@ -1,15 +1,38 @@
 {{define "content"}}
+<div id="home-search" hidden>
+  <p id="home-search-status" class="meta"></p>
+  <div id="home-search-results" class="home-results"></div>
+</div>
+<div id="home-browse">
 {{if .TagCounts}}
-<nav class="tag-strip" aria-label="tags">
-  {{range .TagCounts}}<a class="tag" href="/tags/{{.Tag}}">{{.Tag}} <span class="count">{{.Count}}</span></a>{{end}}
-</nav>
-{{if .TagMore}}<p class="tag-more"><a href="/tags">all tags →</a></p>{{end}}
+<div class="tag-row">
+  <nav class="tag-strip" aria-label="tags">
+    {{range .TagCounts}}<a class="tag" href="/tags/{{.Tag}}">{{.Tag}} <span class="count">{{.Count}}</span></a>{{end}}
+  </nav>
+  {{if .TagMore}}<a class="tag-more" href="/tags">all tags →</a>{{end}}
+</div>
 {{end}}
 {{if .Notes}}
 {{template "note-list" .Notes}}
 {{else}}
 <p class="empty">No notes yet.</p>
 {{end}}
+{{if gt .PageCount 1}}
+<nav class="pager" aria-label="pagination">
+  {{if .PrevPage}}<a href="/?page={{.PrevPage}}&per={{.Per}}">← prev</a>{{else}}<span class="disabled">← prev</span>{{end}}
+  <span class="pager-info">{{.Page}} / {{.PageCount}}</span>
+  {{if .NextPage}}<a href="/?page={{.NextPage}}&per={{.Per}}">next →</a>{{else}}<span class="disabled">next →</span>{{end}}
+</nav>
+{{end}}
+{{if .Notes}}
+<p class="per-page">per page:
+  {{if eq .Per 20}}<span class="current">20</span>{{else}}<a href="/?per=20">20</a>{{end}}
+  {{if eq .Per 50}}<span class="current">50</span>{{else}}<a href="/?per=50">50</a>{{end}}
+  {{if eq .Per 100}}<span class="current">100</span>{{else}}<a href="/?per=100">100</a>{{end}}
+  <span class="meta">· {{.Total}} notes</span>
+</p>
+{{end}}
+</div>
 
 {{end}}
 

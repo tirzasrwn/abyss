@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"abyss/internal/store"
@@ -21,13 +22,61 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sortRecent(notes)
+
+	per := 20
+	if v := r.URL.Query().Get("per"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			per = n
+		}
+	}
+	if per < 1 {
+		per = 20
+	}
+	if per > 200 {
+		per = 200
+	}
+
+	page := 1
+	if v := r.URL.Query().Get("page"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			page = n
+		}
+	}
+	total := len(notes)
+	pageCount := (total + per - 1) / per
+	if pageCount == 0 {
+		pageCount = 1
+	}
+	if page < 1 {
+		page = 1
+	}
+	if page > pageCount {
+		page = pageCount
+	}
+	start := (page - 1) * per
+	end := start + per
+	if end > total {
+		end = total
+	}
+	visible := notes[start:end]
+
 	top := counts
 	more := false
 	if len(top) > 12 {
 		top = top[:12]
 		more = true
 	}
-	s.renderPage(w, s.index, pageData{Title: "notes", Notes: notes, TagCounts: top, TagMore: more})
+	data := pageData{
+		Title: "notes", Notes: visible, TagCounts: top, TagMore: more,
+		Page: page, Per: per, Total: total, PageCount: pageCount,
+	}
+	if page > 1 {
+		data.PrevPage = page - 1
+	}
+	if page < pageCount {
+		data.NextPage = page + 1
+	}
+	s.renderPage(w, s.index, data)
 }
 
 // sortRecent orders notes newest first, path breaking ties so the list is

@@ -166,6 +166,12 @@ type pageData struct {
 	Notes     []store.Note
 	TagCounts []store.TagCount
 	TagMore   bool
+	Page      int
+	Per       int
+	Total     int
+	PageCount int
+	PrevPage  int
+	NextPage  int
 	Tag       string
 	Note      *store.Note
 	Body      template.HTML

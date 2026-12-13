@@ -278,6 +278,8 @@
   var input = form && form.querySelector('input[name="q"]');
   var box = document.getElementById('quick-results');
   if (!form || !input || !box || document.getElementById('search-live')) return;
+  // The home page has its own full-width live results; no dropdown there.
+  if (document.getElementById('home-search')) return;
 
   var timer = null;
   var controller = null;
@@ -375,5 +377,83 @@
 
   document.addEventListener('click', function (event) {
     if (!form.contains(event.target)) hide();
+  });
+})();
+
+// Home: typing in the header replaces the note list with search results, laid
+// out exactly like the /search page.
+(function () {
+  'use strict';
+
+  var home = document.getElementById('home-search');
+  var browse = document.getElementById('home-browse');
+  var results = document.getElementById('home-search-results');
+  var status = document.getElementById('home-search-status');
+  var form = document.querySelector('header.site form.search');
+  var input = form && form.querySelector('input[name="q"]');
+  if (!home || !browse || !results || !status || !input) return;
+  if (document.getElementById('search-live')) return;
+
+  var timer = null;
+  var controller = null;
+
+  function hit(note, q) {
+    var article = document.createElement('article');
+    article.className = 'hit';
+    var h2 = document.createElement('h2');
+    var link = document.createElement('a');
+    link.href = '/n/' + note.rel + '?q=' + encodeURIComponent(q);
+    link.textContent = note.title || note.rel;
+    h2.appendChild(link);
+    article.appendChild(h2);
+
+    var meta = document.createElement('p');
+    meta.className = 'meta';
+    var parts = [];
+    if (note.tags && note.tags.length) parts.push(note.tags.join(' · '));
+    if (note.matches && note.matches.length) parts.push(note.matches.length + ' match');
+    meta.textContent = parts.join(' — ');
+    article.appendChild(meta);
+
+    if (note.matches && note.matches.length) {
+      var snippet = document.createElement('p');
+      snippet.className = 'snippet';
+      snippet.textContent = note.matches[0].snippet;
+      article.appendChild(snippet);
+    }
+    return article;
+  }
+
+  function render(notes, q) {
+    results.textContent = '';
+    if (!notes.length) {
+      status.textContent = 'no matches for “' + q + '”';
+      return;
+    }
+    status.textContent = notes.length + ' result(s) for “' + q + '”';
+    notes.forEach(function (note) { results.appendChild(hit(note, q)); });
+  }
+
+  function search(q) {
+    if (controller) controller.abort();
+    if (!q.trim()) {
+      home.hidden = true;
+      browse.hidden = false;
+      return;
+    }
+    controller = new AbortController();
+    fetch('/search.json?q=' + encodeURIComponent(q), { signal: controller.signal })
+      .then(function (r) { return r.ok ? r.json() : { notes: [] }; })
+      .then(function (data) {
+        home.hidden = false;
+        browse.hidden = true;
+        render(data.notes || [], q);
+      })
+      .catch(function () {});
+  }
+
+  input.addEventListener('input', function () {
+    if (timer) window.clearTimeout(timer);
+    timer = window.setTimeout(function () { search(input.value); }, 160);
   });
 })();

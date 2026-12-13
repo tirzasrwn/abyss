@@ -1128,7 +1128,7 @@ ul.notes li a:first-child { font-size: 0.95rem; }
   overflow: hidden;
 }
 
-.tag-more { margin: -0.5rem 0 1rem; font-size: 0.82rem; }
+.tag-more { font-size: 0.82rem; }
 .tag-cloud-all {
   display: flex;
   flex-wrap: wrap;
@@ -1136,3 +1136,38 @@ ul.notes li a:first-child { font-size: 0.95rem; }
   padding: 0;
   list-style: none;
 }
+
+.pager {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+  justify-content: center;
+  margin: 1rem 0 0.5rem;
+  font-size: 0.85rem;
+}
+.pager .disabled { color: var(--overlay0); }
+.pager-info { color: var(--subtext0); }
+.per-page {
+  margin: 0 0 1.5rem;
+  font-size: 0.8rem;
+  color: var(--subtext0);
+}
+.per-page .current { color: var(--text); font-weight: 600; }
+
+.tag-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.15rem 0 0.9rem;
+}
+.tag-row .tag-strip { flex: 1; padding: 0; margin: 0; }
+.tag-row .tag-more {
+  flex: 0 0 auto;
+  font-size: 0.8rem;
+  color: var(--subtext0);
+}
+.tag-row .tag-more:hover { color: var(--text); }
+
+.home-results { margin-top: 0.25rem; }
+.home-results .hit { padding-bottom: 0.75rem; margin-bottom: 0.75rem; }
+#home-search-status { margin: 0.25rem 0 1rem; }
