@@ -1,0 +1,62 @@
+package web
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+
+	"abyss/internal/store"
+)
+
+func TestTagsPageListsEveryTag(t *testing.T) {
+	n1 := testNote("human/2026/12/a.md", "alpha", "A", "x")
+	n1.Tags = []string{"alpha", "beta"}
+	n2 := testNote("human/2026/12/b.md", "gamma", "B", "x")
+	h := newTestServer(n1, n2).Handler()
+
+	rec := do(t, h, http.MethodGet, "/tags", "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, tag := range []string{"alpha", "beta", "gamma"} {
+		if !strings.Contains(body, "/tags/"+tag) {
+			t.Errorf("tags page missing %s", tag)
+		}
+	}
+}
+
+func TestIndexShowsTopTwelveTagsAndLink(t *testing.T) {
+	all := make([]store.Note, 0, 15)
+	for i := 0; i < 15; i++ {
+		all = append(all, testNote(
+			fmt.Sprintf("human/2026/12/n%02d.md", i),
+			fmt.Sprintf("tag%02d", i), "N", "x",
+		))
+	}
+	h := newTestServer(all...).Handler()
+	rec := do(t, h, http.MethodGet, "/", "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `href="/tags"`) {
+		t.Error("index missing all-tags link")
+	}
+	stripStart := strings.Index(body, `class="tag-strip"`)
+	stripEnd := strings.Index(body[stripStart:], "</nav>")
+	if stripStart < 0 || stripEnd < 0 {
+		t.Fatal("tag strip missing")
+	}
+	strip := body[stripStart : stripStart+stripEnd]
+	shown := 0
+	for i := 0; i < 15; i++ {
+		if strings.Contains(strip, fmt.Sprintf("/tags/tag%02d", i)) {
+			shown++
+		}
+	}
+	if shown != 12 {
+		t.Errorf("index shows %d tags, want 12", shown)
+	}
+}

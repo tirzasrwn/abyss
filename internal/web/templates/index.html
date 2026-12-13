@@ -3,6 +3,7 @@
 <nav class="tag-strip" aria-label="tags">
   {{range .TagCounts}}<a class="tag" href="/tags/{{.Tag}}">{{.Tag}} <span class="count">{{.Count}}</span></a>{{end}}
 </nav>
+{{if .TagMore}}<p class="tag-more"><a href="/tags">all tags →</a></p>{{end}}
 {{end}}
 {{if .Notes}}
 {{template "note-list" .Notes}}

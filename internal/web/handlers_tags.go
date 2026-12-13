@@ -8,6 +8,16 @@ import (
 	"abyss/internal/store"
 )
 
+// handleTags lists every tag with its note count.
+func (s *Server) handleTags(w http.ResponseWriter, r *http.Request) {
+	counts, err := s.Store.Tags()
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	s.renderPage(w, s.tags, pageData{Title: "tags", TagCounts: counts})
+}
+
 // handleTag lists the notes carrying exactly one canonical tag, newest first.
 // A non-canonical URL segment redirects to its canonical form; a tag no note
 // carries is a 404.

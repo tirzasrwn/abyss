@@ -1127,3 +1127,12 @@ ul.notes li a:first-child { font-size: 0.95rem; }
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+.tag-more { margin: -0.5rem 0 1rem; font-size: 0.82rem; }
+.tag-cloud-all {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0;
+  list-style: none;
+}

@@ -1,0 +1,12 @@
+{{define "content"}}
+<h1 class="page-title">All tags</h1>
+{{if .TagCounts}}
+<ul class="tag-cloud tag-cloud-all">
+  {{range .TagCounts}}
+  <li><a class="tag" href="/tags/{{.Tag}}">{{.Tag}} <span class="count">{{.Count}}</span></a></li>
+  {{end}}
+</ul>
+{{else}}
+<p class="empty">No tags yet.</p>
+{{end}}
+{{end}}

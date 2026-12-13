@@ -21,7 +21,13 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sortRecent(notes)
-	s.renderPage(w, s.index, pageData{Title: "notes", Notes: notes, TagCounts: counts})
+	top := counts
+	more := false
+	if len(top) > 12 {
+		top = top[:12]
+		more = true
+	}
+	s.renderPage(w, s.index, pageData{Title: "notes", Notes: notes, TagCounts: top, TagMore: more})
 }
 
 // sortRecent orders notes newest first, path breaking ties so the list is

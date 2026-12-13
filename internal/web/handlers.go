@@ -165,6 +165,7 @@ type pageData struct {
 	Query     string
 	Notes     []store.Note
 	TagCounts []store.TagCount
+	TagMore   bool
 	Tag       string
 	Note      *store.Note
 	Body      template.HTML
