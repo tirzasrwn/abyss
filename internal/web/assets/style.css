@@ -1570,3 +1570,31 @@ body:has(.list-foot) #page-browse {
   flex: 1;
 }
 body:has(.list-foot) .list-foot { margin-top: auto; }
+/* In-note search: every hit is tinted, the current hit (n / N) is solid, the
+ * way vim separates the current match from the rest. */
+.note-body mark {
+  background: color-mix(in srgb, var(--yellow) 45%, transparent);
+  color: var(--text);
+  border-radius: 3px;
+  padding: 0 0.1rem;
+}
+.note-body mark.current {
+  background: var(--lavender);
+  color: var(--base);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--lavender) 45%, transparent);
+}
+.icon-save { color: var(--green); }
+.icon-cancel { color: var(--red); }
+/* Editor: the scroll container chain must reach the split panes now that the
+ * content sits inside #page-browse. */
+body.editor-page #page-browse {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+body.editor-page .main > main {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}

@@ -95,8 +95,12 @@
   </div>
   {{end}}
   {{if .Editor}}
-  <button type="submit" form="note-form" class="save-note">{{if .Rel}}save{{else}}create{{end}}</button>
-  <a class="cancel-note" href="{{if .Rel}}/n/{{.Rel}}{{else}}/{{end}}">cancel</a>
+  <button type="submit" form="note-form" class="icon-btn icon-save save-note" aria-label="{{if .Rel}}save note{{else}}create note{{end}}" title="{{if .Rel}}save note{{else}}create note{{end}}">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
+  </button>
+  <a class="icon-btn icon-cancel" href="{{if .Rel}}/n/{{.Rel}}{{else}}/{{end}}" aria-label="cancel editing" title="cancel editing">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </a>
   {{end}}
 </header>
 <main>

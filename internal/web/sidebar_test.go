@@ -169,3 +169,20 @@ func TestNoteActionsAndSyncAreIcons(t *testing.T) {
 		t.Fatalf("sync button still renders its label")
 	}
 }
+
+func TestEditorActionsAreIcons(t *testing.T) {
+	editor := getBody(t, "/n/agent/2026/12/2026-12-13-agent-only.md/edit")
+	for _, want := range []string{
+		"icon-save",
+		"icon-cancel",
+		`aria-label="save note"`,
+		`aria-label="cancel editing"`,
+	} {
+		if !strings.Contains(editor, want) {
+			t.Fatalf("editor is missing %q", want)
+		}
+	}
+	if strings.Contains(editor, ">cancel<") {
+		t.Fatalf("editor still renders a text cancel link")
+	}
+}

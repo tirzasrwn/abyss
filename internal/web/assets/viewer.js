@@ -373,12 +373,19 @@
     return !!target.closest("input, textarea, select, [contenteditable=''], [contenteditable='true'], .CodeMirror, .cm-editor");
   }
 
+  function paintCurrentHit() {
+    for (var i = 0; i < queryHits.length; i++) {
+      if (queryHits[i].classList) queryHits[i].classList.toggle("current", i === queryIndex);
+    }
+  }
+
   function cycleHit(delta) {
     var live = queryHits.filter(function (mark) { return mark.isConnected; });
     queryHits = live;
     if (!live.length) return;
     if (queryIndex < 0 || queryIndex >= live.length) queryIndex = 0;
     else queryIndex = (queryIndex + delta + live.length) % live.length;
+    paintCurrentHit();
     live[queryIndex].scrollIntoView({ block: "center", behavior: "smooth" });
   }
 
@@ -531,6 +538,7 @@
 
     queryHits = Array.prototype.slice.call(document.querySelectorAll(".note-body mark"));
     queryIndex = 0;
+    paintCurrentHit();
     queryHits[0].scrollIntoView({ block: "center" });
   }
 
