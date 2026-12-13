@@ -1084,3 +1084,46 @@ body.editor-page #source-pane {
 }
 .cancel-note { color: var(--subtext0); font-size: 0.85rem; }
 .cancel-note:hover { color: var(--text); }
+
+/* Less-dense index: tag strip, tight rows, no page title. */
+.tag-strip {
+  display: flex;
+  gap: 0.35rem;
+  overflow-x: auto;
+  padding: 0.15rem 0 1rem;
+  margin: 0;
+  scrollbar-width: thin;
+}
+.tag-strip .tag { white-space: nowrap; }
+.tag-strip .count { opacity: 0.55; }
+ul.notes { margin: 0 0 1rem; }
+ul.notes li { padding: 0.35rem 0.2rem; border-bottom: 1px solid var(--surface0); }
+ul.notes li:last-child { border-bottom: 0; }
+ul.notes li a:first-child { font-size: 0.95rem; }
+.editor-author {
+  padding: 0.3rem 0.4rem;
+  border: 0;
+  border-bottom: 1px solid var(--surface0);
+  background: transparent;
+  color: var(--subtext0);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+/* Quick results look like the /search page results. */
+.quick .hit {
+  padding: 0.45rem 0.55rem;
+  margin: 0;
+  border-bottom: 1px solid var(--surface0);
+}
+.quick .hit:last-child { border-bottom: 0; }
+.quick .hit h2 { margin: 0 0 0.15rem; font-size: 0.95rem; }
+.quick .hit .meta,
+.quick .hit .snippet { font-size: 0.8rem; }
+.quick .hit .snippet {
+  margin: 0.2rem 0 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

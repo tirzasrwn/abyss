@@ -1,20 +1,15 @@
 {{define "content"}}
-<h1 class="page-title">Recent</h1>
+{{if .TagCounts}}
+<nav class="tag-strip" aria-label="tags">
+  {{range .TagCounts}}<a class="tag" href="/tags/{{.Tag}}">{{.Tag}} <span class="count">{{.Count}}</span></a>{{end}}
+</nav>
+{{end}}
 {{if .Notes}}
 {{template "note-list" .Notes}}
 {{else}}
 <p class="empty">No notes yet.</p>
 {{end}}
-{{if .TagCounts}}
-<section class="tags-index">
-  <h2>tags</h2>
-  <ul class="tag-cloud">
-  {{range .TagCounts}}
-    <li><a class="tag" href="/tags/{{.Tag}}">{{.Tag}}</a> <span class="count">{{.Count}}</span></li>
-  {{end}}
-  </ul>
-</section>
-{{end}}
+
 {{end}}
 
 {{define "note-list"}}

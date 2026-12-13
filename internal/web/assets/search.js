@@ -288,26 +288,40 @@
   }
 
   function show(notes, q) {
-    box.textContent = '';
+    box.textContent = "";
     if (!notes.length) {
       hide();
       return;
     }
     notes.slice(0, 8).forEach(function (note) {
-      var row = document.createElement('a');
-      row.className = 'quick-row';
-      row.href = '/n/' + note.rel + '?q=' + encodeURIComponent(q);
-      var title = document.createElement('span');
-      title.className = 'quick-title';
-      title.textContent = note.title || note.rel;
-      row.appendChild(title);
+      var hit = document.createElement("article");
+      hit.className = "hit quick-row";
+
+      var heading = document.createElement("h2");
+      var link = document.createElement("a");
+      link.className = "quick-link";
+      link.href = "/n/" + note.rel + "?q=" + encodeURIComponent(q);
+      link.textContent = note.title || note.rel;
+      heading.appendChild(link);
+      hit.appendChild(heading);
+
+      var meta = document.createElement("p");
+      meta.className = "meta";
+      var parts = [];
+      if (note.tags && note.tags.length) parts.push(note.tags.join(" · "));
       if (note.matches && note.matches.length) {
-        var snippet = document.createElement('span');
-        snippet.className = 'quick-snippet';
-        snippet.textContent = note.matches[0].snippet;
-        row.appendChild(snippet);
+        parts.push(note.matches.length + " match");
       }
-      box.appendChild(row);
+      meta.textContent = parts.join(" — ");
+      hit.appendChild(meta);
+
+      if (note.matches && note.matches.length) {
+        var snippet = document.createElement("p");
+        snippet.className = "snippet";
+        snippet.textContent = note.matches[0].snippet;
+        hit.appendChild(snippet);
+      }
+      box.appendChild(hit);
     });
     box.hidden = false;
   }
@@ -331,7 +345,7 @@
   });
 
   input.addEventListener('keydown', function (event) {
-    var rows = box.querySelectorAll('a.quick-row');
+    var rows = box.querySelectorAll("a.quick-link");
     if (event.key === 'Escape') {
       hide();
       return;
@@ -344,7 +358,7 @@
   });
 
   box.addEventListener('keydown', function (event) {
-    var rows = Array.prototype.slice.call(box.querySelectorAll('a.quick-row'));
+    var rows = Array.prototype.slice.call(box.querySelectorAll("a.quick-link"));
     var i = rows.indexOf(document.activeElement);
     if (event.key === 'ArrowDown') {
       event.preventDefault();

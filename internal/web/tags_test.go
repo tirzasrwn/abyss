@@ -108,10 +108,10 @@ func TestIndexIsFlatRecentListWithTagCounts(t *testing.T) {
 	if !(g < a && a < b) {
 		t.Errorf("index not newest first (Gamma, Alpha, Beta):\n%s", body)
 	}
-	if !strings.Contains(body, `<a class="tag" href="/tags/web-ui">web-ui</a> <span class="count">2</span>`) {
+	if !strings.Contains(body, `<a class="tag" href="/tags/web-ui">web-ui <span class="count">2</span></a>`) {
 		t.Errorf("index missing web-ui count 2:\n%s", body)
 	}
-	if !strings.Contains(body, `<a class="tag" href="/tags/infra">infra</a> <span class="count">1</span>`) {
+	if !strings.Contains(body, `<a class="tag" href="/tags/infra">infra <span class="count">1</span></a>`) {
 		t.Errorf("index missing infra count 1:\n%s", body)
 	}
 }
