@@ -1448,3 +1448,87 @@ body:has(.list-foot) main { padding-bottom: 0; }
 .quick { width: min(46rem, 90vw); padding: 0.6rem 0.7rem; }
 .quick .search-note { padding: 0.45rem 0; }
 .quick .search-note-title { font-size: 0.95rem; }
+/* Numbered pager in one rounded pill, per-page picker at its right end. */
+.pager {
+  display: inline-flex;
+  gap: 0.15rem;
+  align-items: center;
+  justify-content: flex-start;
+  margin: 0;
+  padding: 0.25rem 0.35rem;
+  background: var(--mantle);
+  border: 1px solid var(--surface0);
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+.pager .pg,
+.pager .pg-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: var(--subtext0);
+}
+.pager .pg:hover,
+.pager .pg-arrow:hover {
+  background: var(--surface0);
+  color: var(--text);
+  text-decoration: none;
+}
+.pager .pg.current {
+  background: color-mix(in srgb, var(--lavender) 28%, transparent);
+  color: var(--text);
+  font-weight: 600;
+}
+.pager .pg-gap { min-width: 1.4rem; text-align: center; color: var(--overlay0); font-size: 0.85rem; }
+.pager .pg-arrow.disabled { opacity: 0.35; }
+.pg-divider { width: 1px; height: 1.1rem; background: var(--surface1); margin: 0 0.35rem; }
+.pager .per-page { display: inline-flex; align-items: center; margin: 0; }
+.pager .per-page-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.pager select {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  padding: 0.2rem 0.35rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.pager select:hover { background: var(--surface0); }
+/* Small icon buttons: edit, delete, contents and sync carry a colour instead
+ * of a text label; the accessible name stays on the element. */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.icon-btn:hover { background: var(--surface0); text-decoration: none; }
+.icon-edit { color: var(--blue); }
+.icon-delete { color: var(--red); }
+.icon-toc { color: var(--lavender); }
+.icon-sync { color: var(--teal); }
+.note-actions .icon-btn,
+.delete .icon-btn { padding: 0; }
+.icon-btn { font-size: 1.15rem; }
+.icon-btn { font-size: 1.35rem; font-weight: 600; }

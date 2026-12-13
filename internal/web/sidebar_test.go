@@ -1,6 +1,7 @@
 package web
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -100,5 +101,71 @@ func TestSearchPageHasNoTitleHeading(t *testing.T) {
 	body := getBody(t, "/search?q=needle")
 	if strings.Contains(body, ">Search</h1>") {
 		t.Fatalf("search page still renders its title heading")
+	}
+}
+
+func TestPageItemsWindow(t *testing.T) {
+	cases := []struct {
+		page, count int
+		want        string
+	}{
+		{1, 1, "1"},
+		{1, 7, "1,2,3,4,5,6,7"},
+		{1, 9, "1,2,3,4,5,…,9"},
+		{5, 9, "1,…,4,5,6,…,9"},
+		{9, 9, "1,…,5,6,7,8,9"},
+	}
+	for _, c := range cases {
+		var parts []string
+		for _, it := range pageItems(c.page, c.count) {
+			if it.Gap {
+				parts = append(parts, "…")
+			} else {
+				parts = append(parts, strconv.Itoa(it.N))
+			}
+		}
+		if got := strings.Join(parts, ","); got != c.want {
+			t.Errorf("pageItems(%d,%d) = %s, want %s", c.page, c.count, got, c.want)
+		}
+	}
+}
+
+func TestPagerShowsNumberedPages(t *testing.T) {
+	body := getBody(t, "/?per=1")
+	for _, want := range []string{
+		`class="pg current"`,
+		`aria-current="page"`,
+		`id="per-page"`,
+		"20 / page",
+	} {
+		if !strings.Contains(body, want) {
+			i := strings.Index(body, "pager")
+			if i < 0 {
+				i = 0
+			}
+			end := i + 1200
+			if end > len(body) {
+				end = len(body)
+			}
+			t.Fatalf("pager is missing %q; near: %s", want, body[i:end])
+		}
+	}
+}
+
+func TestNoteActionsAndSyncAreIcons(t *testing.T) {
+	view := getBody(t, "/n/agent/2026/12/2026-12-13-agent-only.md")
+	for _, want := range []string{
+		`class="icon-btn icon-edit"`,
+		`class="icon-btn icon-delete"`,
+		`class="icon-btn icon-toc"`,
+		`class="icon-btn icon-sync"`,
+		`aria-label="sync notes with remote"`,
+	} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("note view is missing %q", want)
+		}
+	}
+	if strings.Contains(view, ">sync now<") {
+		t.Fatalf("sync button still renders its label")
 	}
 }

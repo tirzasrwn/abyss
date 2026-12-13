@@ -172,6 +172,7 @@ type pageData struct {
 	PageCount int
 	PrevPage  int
 	NextPage  int
+	Pages     []pageItem
 	Tag       string
 	Note      *store.Note
 	Body      template.HTML
@@ -282,6 +283,42 @@ func authorURL(base, author string) string {
 	}
 	u.RawQuery = q.Encode()
 	return u.RequestURI()
+}
+
+// pageItem is one cell of the numbered pager: a page number or a gap marker.
+type pageItem struct {
+	N       int
+	Gap     bool
+	Current bool
+}
+
+// pageItems builds the numbered window: first and last page, the current page
+// with one neighbour on each side, and an ellipsis wherever pages are skipped.
+func pageItems(page, count int) []pageItem {
+	if count <= 7 {
+		out := make([]pageItem, 0, count)
+		for i := 1; i <= count; i++ {
+			out = append(out, pageItem{N: i, Current: i == page})
+		}
+		return out
+	}
+	var nums []int
+	switch {
+	case page <= 4:
+		nums = []int{1, 2, 3, 4, 5, count}
+	case page >= count-3:
+		nums = []int{1, count - 4, count - 3, count - 2, count - 1, count}
+	default:
+		nums = []int{1, page - 1, page, page + 1, count}
+	}
+	out := make([]pageItem, 0, len(nums)+2)
+	for i, n := range nums {
+		if i > 0 && n-nums[i-1] > 1 {
+			out = append(out, pageItem{Gap: true})
+		}
+		out = append(out, pageItem{N: n, Current: n == page})
+	}
+	return out
 }
 
 func (s *Server) renderPage(w http.ResponseWriter, r *http.Request, tmpl *template.Template, data pageData) {

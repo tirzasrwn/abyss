@@ -34,11 +34,11 @@ func TestIndexDefaultsToTwentyPerPage(t *testing.T) {
 	if got := countHits(body, "/n/human/2026/12/n"); got != 20 {
 		t.Fatalf("listed %d notes, want 20", got)
 	}
-	if !strings.Contains(body, "1 / 3") {
-		t.Error("missing page indicator 1 / 3")
+	if !strings.Contains(body, "aria-current=\"page\" href=\"/?page=1&amp;per=20\"") {
+		t.Error("missing current page marker for 1 of 3")
 	}
-	if !strings.Contains(body, "per=50") {
-		t.Error("missing per-page links")
+	if !strings.Contains(body, `id="per-page"`) {
+		t.Error("missing per-page picker")
 	}
 }
 
@@ -50,8 +50,8 @@ func TestIndexPageTwoAndPerParam(t *testing.T) {
 	if countHits(body, "/n/human/2026/12/n") != 20 {
 		t.Fatalf("page 2 should list 20 notes: %d", countHits(body, "/n/human/2026/12/n"))
 	}
-	if !strings.Contains(body, "2 / 3") {
-		t.Error("missing page indicator 2 / 3")
+	if !strings.Contains(body, "aria-current=\"page\" href=\"/?page=2&amp;per=20\"") {
+		t.Error("missing current page marker for 2 of 3")
 	}
 
 	rec = do(t, h, http.MethodGet, "/?per=50", "", nil, nil)

@@ -64,7 +64,7 @@
       {{if .SyncErr}}<span class="sync-err" title="{{.SyncErr}}">{{.SyncErr}}</span>{{end}}
     </div>
     <div class="side-actions">
-      <form method="post" action="/sync"><button type="submit">sync now</button></form>
+      <form method="post" action="/sync"><button type="submit" class="icon-btn icon-sync" aria-label="sync notes with remote" title="sync now">⟳</button></form>
       <button type="button" id="theme-toggle" class="theme-toggle" aria-label="toggle color theme" title="switch color theme">☾</button>
     </div>
   </div>
@@ -75,14 +75,13 @@
   <form class="search" action="/search" method="get" role="search">
     <input type="search" name="q" value="{{.Query}}" placeholder="search notes" aria-label="search notes" autocomplete="off">
     {{if .AuthorFilter}}<input type="hidden" name="author" value="{{.AuthorFilter}}">{{end}}
-    <div id="quick-results" class="quick" hidden></div>
   </form>
   {{if and .Note (not .Editor)}}
   <div class="note-actions">
-    <a href="/n/{{.Rel}}/edit">edit</a>
+    <a class="icon-btn icon-edit" href="/n/{{.Rel}}/edit" aria-label="edit note" title="edit note">✎</a>
     <form method="post" action="/n/{{.Rel}}/delete" class="delete">
       <input type="hidden" name="updated" value="{{.Note.Updated.Format "2006-01-02T15:04:05Z07:00"}}">
-      <button type="submit">delete</button>
+      <button type="submit" class="icon-btn icon-delete" aria-label="delete note" title="delete note">✕</button>
     </form>
   </div>
   {{end}}
@@ -92,7 +91,13 @@
   {{end}}
 </header>
 <main>
+<div id="page-search" hidden>
+  <p id="page-search-status" class="meta" aria-live="polite"></p>
+  <div id="page-search-results"></div>
+</div>
+<div id="page-browse">
 {{template "content" .}}
+</div>
 </main>
 </div>
 </div>

@@ -273,105 +273,21 @@ function abyssSearchArticle(note, q, tokens) {
   }
 })();
 
-// Minimal quick results under the header box on every page except /search,
-// where the full result list already lives.
+// Header search takes over the page on every surface except /search, which
+// already owns a full result list: typing hides the current view, Escape or an
+// empty box restores it. Cards are the shared abyssSearchArticle.
 (function () {
   'use strict';
 
-  var form = document.querySelector('header.site form.search');
-  var input = form && form.querySelector('input[name="q"]');
-  var box = document.getElementById('quick-results');
-  if (!form || !input || !box || document.getElementById('search-live')) return;
-  // The home page has its own full-width live results; no dropdown there.
-  if (document.getElementById('home-search')) return;
+  if (document.getElementById('search-live')) return;
 
-  var timer = null;
-  var controller = null;
-
-  function hide() {
-    box.hidden = true;
-    box.textContent = '';
-  }
-
-  function show(notes, q) {
-    box.textContent = "";
-    if (!notes.length) {
-      hide();
-      return;
-    }
-    // Same card as /search and the home page: every matching line, marked.
-    var tokens = abyssTokens(q);
-    notes.forEach(function (note) {
-      box.appendChild(abyssSearchArticle(note, q, tokens));
-    });
-    box.hidden = false;
-  }
-
-  function run(q) {
-    if (controller) controller.abort();
-    if (!q.trim()) {
-      hide();
-      return;
-    }
-    controller = new AbortController();
-    fetch('/search.json?q=' + encodeURIComponent(q) + abyssAuthorQS(), { signal: controller.signal })
-      .then(function (response) { return response.ok ? response.json() : { notes: [] }; })
-      .then(function (data) { show(data.notes || [], q); })
-      .catch(function () {});
-  }
-
-  input.addEventListener('input', function () {
-    if (timer) window.clearTimeout(timer);
-    timer = window.setTimeout(function () { run(input.value); }, 140);
-  });
-
-  input.addEventListener('keydown', function (event) {
-    var rows = box.querySelectorAll("a.search-note-title, a.search-match");
-    if (event.key === 'Escape') {
-      hide();
-      return;
-    }
-    if (!rows.length) return;
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      rows[0].focus();
-    }
-  });
-
-  box.addEventListener('keydown', function (event) {
-    var rows = Array.prototype.slice.call(box.querySelectorAll("a.search-note-title, a.search-match"));
-    var i = rows.indexOf(document.activeElement);
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      rows[(i + 1) % rows.length].focus();
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      if (i <= 0) input.focus();
-      else rows[i - 1].focus();
-    } else if (event.key === 'Escape') {
-      hide();
-      input.focus();
-    }
-  });
-
-  document.addEventListener('click', function (event) {
-    if (!form.contains(event.target)) hide();
-  });
-})();
-
-// Home: typing in the header replaces the note list with search results, laid
-// out exactly like the /search page.
-(function () {
-  'use strict';
-
-  var home = document.getElementById('home-search');
-  var browse = document.getElementById('home-browse');
-  var results = document.getElementById('home-search-results');
-  var status = document.getElementById('home-search-status');
+  var home = document.getElementById('page-search');
+  var browse = document.getElementById('page-browse');
+  var results = document.getElementById('page-search-results');
+  var status = document.getElementById('page-search-status');
   var form = document.querySelector('header.site form.search');
   var input = form && form.querySelector('input[name="q"]');
   if (!home || !browse || !results || !status || !input) return;
-  if (document.getElementById('search-live')) return;
 
   var timer = null;
   var controller = null;
@@ -382,34 +298,46 @@ function abyssSearchArticle(note, q, tokens) {
       status.textContent = 'No matches.';
       return;
     }
-    status.textContent = notes.length + ' note(s) for “' + q + '”';
+    status.textContent = notes.length + ' note(s) for \u201c' + q + '\u201d';
     var tokens = abyssTokens(q);
     notes.forEach(function (note) {
       results.appendChild(abyssSearchArticle(note, q, tokens));
     });
   }
 
+  function restore() {
+    home.hidden = true;
+    browse.hidden = false;
+    results.textContent = '';
+  }
+
   function search(q) {
     if (controller) controller.abort();
     if (!q.trim()) {
-      home.hidden = true;
-      browse.hidden = false;
+      restore();
       return;
     }
     controller = new AbortController();
+    status.textContent = 'Searching\u2026';
+    home.hidden = false;
+    browse.hidden = true;
     fetch('/search.json?q=' + encodeURIComponent(q) + abyssAuthorQS(), { signal: controller.signal })
       .then(function (r) { return r.ok ? r.json() : { notes: [] }; })
-      .then(function (data) {
-        home.hidden = false;
-        browse.hidden = true;
-        render(data.notes || [], q);
-      })
+      .then(function (data) { render(data.notes || [], q); })
       .catch(function () {});
   }
 
   input.addEventListener('input', function () {
     if (timer) window.clearTimeout(timer);
     timer = window.setTimeout(function () { search(input.value); }, 160);
+  });
+
+  input.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') return;
+    if (timer) window.clearTimeout(timer);
+    if (controller) controller.abort();
+    input.value = '';
+    restore();
   });
 })();
 

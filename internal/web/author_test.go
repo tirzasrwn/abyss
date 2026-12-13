@@ -115,8 +115,8 @@ func TestHeaderRendersAuthorFilter(t *testing.T) {
 	if !strings.Contains(body, `<input type="hidden" name="author" value="agent">`) {
 		t.Fatalf("search form dropped the author filter")
 	}
-	if !strings.Contains(body, `href="/?author=agent&amp;per=50"`) {
-		t.Fatalf("per-page link dropped the author filter")
+	if !strings.Contains(body, `aria-current="page" href="/?author=agent&amp;page=1&amp;per=20"`) {
+		t.Fatalf("pager link dropped the author filter")
 	}
 }
 
