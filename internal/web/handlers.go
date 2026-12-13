@@ -201,6 +201,8 @@ type pageData struct {
 	Self string
 	// Nav is the active sidebar section: notes, tags, graph or search.
 	Nav string
+	// NewNote shows the top-bar create button on list pages only.
+	NewNote bool
 }
 
 func safeRef(rel string) bool {

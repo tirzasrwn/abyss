@@ -67,7 +67,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		Title: "notes", Notes: visible, TagCounts: top, TagMore: more,
 		Page: page, Per: per, Total: total, PageCount: pageCount,
 		Pages:        pageItems(page, pageCount),
-		AuthorFilter: raw, Nav: "notes",
+		AuthorFilter: raw, Nav: "notes", NewNote: true,
 	}
 	if page > 1 {
 		data.PrevPage = page - 1

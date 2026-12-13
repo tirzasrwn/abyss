@@ -243,3 +243,21 @@ func TestGraphInfoSitsInsideTheCanvasBox(t *testing.T) {
 		t.Fatalf("graph status is not inside the canvas box")
 	}
 }
+
+func TestNewNoteButtonIsTopBarOnlyOnListPages(t *testing.T) {
+	for _, target := range []string{"/", "/tags", "/graph"} {
+		if !strings.Contains(getBody(t, target), `id="new-note"`) {
+			t.Fatalf("%s is missing the new-note button", target)
+		}
+	}
+	for _, target := range []string{
+		"/n/agent/2026/12/2026-12-13-agent-only.md",
+		"/n/agent/2026/12/2026-12-13-agent-only.md/edit",
+		"/search?q=needle",
+		"/new",
+	} {
+		if strings.Contains(getBody(t, target), `id="new-note"`) {
+			t.Fatalf("%s should not show the new-note button", target)
+		}
+	}
+}

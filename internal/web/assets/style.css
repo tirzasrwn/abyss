@@ -1737,3 +1737,26 @@ body:has(#graph-canvas) #page-browse { display: flex; flex-direction: column; fl
 }
 .graph-actions { top: 0.6rem; right: 0.6rem; }
 .graph-panel[hidden], .graph-save[hidden] { display: none; }
+/* Create action sits in the top bar, on list pages only. */
+.new-note-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 8px;
+  background: var(--blue);
+  color: var(--base);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.new-note-btn:hover { filter: brightness(1.08); text-decoration: none; }
+.new-note-btn svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}

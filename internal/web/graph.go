@@ -71,7 +71,7 @@ func buildGraph(notes []store.Note) graphData {
 
 func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
 	_, raw := parseAuthor(r)
-	s.renderPage(w, r, s.graph, pageData{Title: "graph", AuthorFilter: raw, Nav: "graph"})
+	s.renderPage(w, r, s.graph, pageData{Title: "graph", AuthorFilter: raw, Nav: "graph", NewNote: true})
 }
 
 func (s *Server) handleGraphJSON(w http.ResponseWriter, r *http.Request) {

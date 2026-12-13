@@ -59,10 +59,6 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
     </button>
   </div>
-  <a class="new-note" href="/new" title="new note">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-    <span class="nav-label">new note</span>
-  </a>
   <nav class="side-nav" aria-label="sections">
     <a{{if eq .Nav "notes"}} class="active"{{end}} href="{{authorURL "/" .AuthorFilter}}" title="notes">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>
@@ -108,6 +104,12 @@
     <input type="search" name="q" value="{{.Query}}" placeholder="search notes" aria-label="search notes" autocomplete="off">
     {{if .AuthorFilter}}<input type="hidden" name="author" value="{{.AuthorFilter}}">{{end}}
   </form>
+  {{if .NewNote}}
+  <a id="new-note" class="new-note-btn" href="/new" title="new note">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    <span>new note</span>
+  </a>
+  {{end}}
   {{if and .Note (not .Editor)}}
   <div class="note-actions">
     <a class="icon-btn icon-edit" href="{{authorURL (printf "/n/%s/edit" .Rel) .AuthorFilter}}" aria-label="edit note" title="edit note">

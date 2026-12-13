@@ -17,7 +17,7 @@ func (s *Server) handleTags(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.renderPage(w, r, s.tags, pageData{
-		Title: "tags", TagCounts: store.CountTags(notes), AuthorFilter: raw, Nav: "tags",
+		Title: "tags", TagCounts: store.CountTags(notes), AuthorFilter: raw, Nav: "tags", NewNote: true,
 	})
 }
 
@@ -54,5 +54,5 @@ func (s *Server) handleTag(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sortRecent(tagged)
-	s.renderPage(w, r, s.tag, pageData{Title: "#" + tag, Tag: tag, Notes: tagged, AuthorFilter: raw, Nav: "tags"})
+	s.renderPage(w, r, s.tag, pageData{Title: "#" + tag, Tag: tag, Notes: tagged, AuthorFilter: raw, Nav: "tags", NewNote: true})
 }
