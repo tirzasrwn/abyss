@@ -51,9 +51,13 @@ type contextOut struct {
 }
 
 func noteToOut(n store.Note) noteOut {
+	tags := n.Tags
+	if tags == nil {
+		tags = []string{}
+	}
 	return noteOut{
 		Rel:     n.Rel,
-		Tags:    n.Tags,
+		Tags:    tags,
 		Title:   n.Title,
 		Author:  string(n.Author),
 		Created: formatTime(n.Created),
@@ -83,9 +87,13 @@ func searchToOut(query string, hits []search.Hit, perLine map[string][]search.Ma
 }
 
 func contextToOut(n store.Note) contextOut {
+	tags := n.Tags
+	if tags == nil {
+		tags = []string{}
+	}
 	return contextOut{
 		Rel:     n.Rel,
-		Tags:    n.Tags,
+		Tags:    tags,
 		Title:   n.Title,
 		Author:  string(n.Author),
 		Updated: formatTime(n.Updated),

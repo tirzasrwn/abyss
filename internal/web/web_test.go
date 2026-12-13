@@ -23,7 +23,19 @@ type fakeNotes struct {
 	updates int
 }
 
-func (f *fakeNotes) List(store.Filter) ([]store.Note, error) { return f.notes, f.err }
+func (f *fakeNotes) List(filter store.Filter) ([]store.Note, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	out := make([]store.Note, 0, len(f.notes))
+	for _, n := range f.notes {
+		if filter.Author != "" && n.Author != filter.Author {
+			continue
+		}
+		out = append(out, n)
+	}
+	return out, nil
+}
 
 func (f *fakeNotes) ReadActor(_ store.Actor, rel string) (store.Note, error) {
 	for _, n := range f.notes {

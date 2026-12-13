@@ -13,7 +13,8 @@ func TestEditFormPrefillsTags(t *testing.T) {
 		t.Fatalf("status %d", rec.Code)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, `id="tags"`) || !strings.Contains(body, `value="alpha"`) {
+	// The visible input keeps the value so the form still submits without JS.
+	if !strings.Contains(body, `id="tag-input"`) || !strings.Contains(body, `value="alpha"`) {
 		t.Fatalf("tags input not prefilled: %s", body)
 	}
 }

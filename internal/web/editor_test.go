@@ -19,15 +19,28 @@ func TestEditorMarkupSplitContract(t *testing.T) {
 		`class="editor-bar"`,
 		`name="title"`,
 		`value="{{.FormTitle}}"`,
-		`name="tags"`,
-		`list="known-tags"`,
-		`value="{{.TagsText}}"`,
-		`{{range .Tags}}`,
+		`{{template "tag-field" .}}`,
 		`<div class="toolbar"`,
 		`data-wrap="bold"`,
 	} {
 		if !strings.Contains(tpl, want) {
 			t.Errorf("editor.html missing %q", want)
+		}
+	}
+
+	// The tag field lives in layout.html so the editor and the new-note form
+	// share one control; it must still carry a plain input for the no-JS path.
+	layout := readAsset(t, "templates/layout.html")
+	for _, want := range []string{
+		`id="tag-editor"`,
+		`name="tags"`,
+		`list="known-tags"`,
+		`value="{{.TagsText}}"`,
+		`{{range .Tags}}`,
+		`id="tag-known"`,
+	} {
+		if !strings.Contains(layout, want) {
+			t.Errorf("layout tag-field missing %q", want)
 		}
 	}
 

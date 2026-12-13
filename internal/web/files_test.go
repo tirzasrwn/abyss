@@ -51,6 +51,27 @@ func TestFilesServesImage(t *testing.T) {
 	}
 }
 
+func TestFilesRejectsSymlinkOutsideRepo(t *testing.T) {
+	root := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "secret.png")
+	if err := os.WriteFile(outside, []byte("secret"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "agent", "2026", "12", "leak.png")
+	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, link); err != nil {
+		t.Skipf("symlink: %v", err)
+	}
+	h := filesServer(t, root)
+
+	rec := do(t, h, http.MethodGet, "/files/agent/2026/12/leak.png", "", nil, nil)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("symlink escape: status %d, body %q", rec.Code, rec.Body.String())
+	}
+}
+
 func TestFilesRejectsTraversalAndMarkdown(t *testing.T) {
 	root := t.TempDir()
 	writeRepoFile(t, root, "agent/2026/12/note.md", []byte("# note"))

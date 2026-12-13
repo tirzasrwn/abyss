@@ -10,30 +10,34 @@ import (
 
 // handleTags lists every tag with its note count.
 func (s *Server) handleTags(w http.ResponseWriter, r *http.Request) {
-	counts, err := s.Store.Tags()
+	author, raw := parseAuthor(r)
+	notes, err := s.Store.List(store.Filter{Author: author})
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	s.renderPage(w, s.tags, pageData{Title: "tags", TagCounts: counts})
+	s.renderPage(w, r, s.tags, pageData{
+		Title: "tags", TagCounts: store.CountTags(notes), AuthorFilter: raw, Nav: "tags",
+	})
 }
 
 // handleTag lists the notes carrying exactly one canonical tag, newest first.
 // A non-canonical URL segment redirects to its canonical form; a tag no note
 // carries is a 404.
 func (s *Server) handleTag(w http.ResponseWriter, r *http.Request) {
-	raw := r.PathValue("tag")
-	tag, err := store.CanonicalTag(raw)
+	author, raw := parseAuthor(r)
+	rawTag := r.PathValue("tag")
+	tag, err := store.CanonicalTag(rawTag)
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	if tag != raw {
-		http.Redirect(w, r, "/tags/"+url.PathEscape(tag), http.StatusMovedPermanently)
+	if tag != rawTag {
+		http.Redirect(w, r, authorURL("/tags/"+url.PathEscape(tag), raw), http.StatusMovedPermanently)
 		return
 	}
 
-	notes, err := s.Store.List(store.Filter{})
+	notes, err := s.Store.List(store.Filter{Author: author})
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
@@ -44,11 +48,11 @@ func (s *Server) handleTag(w http.ResponseWriter, r *http.Request) {
 			tagged = append(tagged, n)
 		}
 	}
-	if len(tagged) == 0 {
+	if len(tagged) == 0 && raw == "" {
 		http.NotFound(w, r)
 		return
 	}
 
 	sortRecent(tagged)
-	s.renderPage(w, s.tag, pageData{Title: "#" + tag, Tag: tag, Notes: tagged})
+	s.renderPage(w, r, s.tag, pageData{Title: "#" + tag, Tag: tag, Notes: tagged, AuthorFilter: raw, Nav: "tags"})
 }

@@ -173,7 +173,9 @@ wc -l agent/2026/12/x.md                     # after the edit
 - `edit` guards only its own read→write window. To protect against a change
   since your earlier `abyss read`, pass
   `--if-updated <the updated: value you read>`; a changed note is refused with
-  both timestamps. Pass `--force` only when you mean to overwrite.
+  both timestamps. Pass `--force` only when you mean to overwrite. An empty
+  body is refused unless `--force` is also passed, so a missing pipe cannot
+  wipe a note.
 - Never delete a note unless the human asked. Untracked notes cannot be deleted
   at all.
 

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"io/fs"
 	"net/http"
 	"os"
 	"path"
@@ -43,7 +44,8 @@ func safeFileRef(rel string) (string, bool) {
 
 // handleFiles serves note images and attachments from the repo. It is
 // read-only, has no directory listing, and sets an explicit content type from
-// the whitelist so a stored file can never be sniffed into script.
+// the whitelist so a stored file can never be sniffed into script. Symlinks
+// that resolve outside the repo are refused.
 func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request) {
 	rel := r.PathValue("path")
 	ct, ok := safeFileRef(rel)
@@ -51,7 +53,12 @@ func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	f, err := os.Open(filepath.Join(s.Repo.Dir, filepath.FromSlash(rel)))
+	p, err := repoFile(s.Repo.Dir, rel)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	f, err := os.Open(p)
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -71,4 +78,24 @@ func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request) {
 		h.Set("Content-Security-Policy", "default-src 'none'")
 	}
 	http.ServeContent(w, r, info.Name(), info.ModTime(), f)
+}
+
+// repoFile resolves rel inside root and refuses a symlink that escapes the
+// repo, so a committed link cannot read files outside the clone.
+func repoFile(root, rel string) (string, error) {
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", err
+	}
+	p, err := filepath.EvalSymlinks(filepath.Join(root, filepath.FromSlash(rel)))
+	if err != nil {
+		return "", err
+	}
+	if p != root && !strings.HasPrefix(p, root+string(filepath.Separator)) {
+		return "", fs.ErrNotExist
+	}
+	if info, err := os.Stat(p); err != nil || info.IsDir() {
+		return "", fs.ErrNotExist
+	}
+	return p, nil
 }

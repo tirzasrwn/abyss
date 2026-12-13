@@ -5,7 +5,7 @@ UI for the human, a CLI for the agent, one Go core for both.
 
 - `human/` and `agent/` separate authorship; the CLI refuses agent writes to
   `human/` unless you pass `--allow-human-write`.
-- Every note carries a required `project:` field; `abyss context <project>`
+- Every note carries at least one tag (frontmatter `tags:`); `abyss context <tag>`
   returns all of it.
 - Every write is committed locally. Auto sync runs only while `abyss serve` is
   running (10 minutes after the last write).
@@ -42,21 +42,23 @@ log line. A config readable by others is refused.
 ## CLI
 
 ```
-abyss new --project P [--title T] [--author agent|human] [--file -] [--allow-human-write]
+abyss new --tag T [--tag T2] [--tags a,b] [--title T] [--author agent|human] [--file -] [--allow-human-write]
 abyss read <ref>
-abyss edit <ref> [--file -] [--allow-human-write] [--force]
+abyss edit <ref> [--file -] [--tag ...] [--if-updated RFC3339] [--allow-human-write] [--force]
+abyss tag <ref> [--set a,b] [--add x] [--rm y] [--json]
 abyss rm <ref> [--allow-human-write]
-abyss ls [--project P] [--author agent|human] [--json]
-abyss projects [--json]
-abyss search <query...> [--project P] [--limit N] [--json]
-abyss context <project> [--limit N]
+abyss ls [--tag T] [--author agent|human] [--json]
+abyss tags [--json]
+abyss search <query...> [--tag T] [--limit N] [--json]
+abyss context <tag> [--limit N] [--json]
 abyss sync
 abyss serve [--addr 127.0.0.1:7777]
 abyss skill [--install PATH]
 ```
 
 `<ref>` is a path or a unique suffix. Body input: `--file PATH`, `--file -`, or
-stdin when it is not a TTY.
+stdin when it is not a TTY. `projects` and `--project` still work as deprecated
+aliases for `tags` and `--tag`.
 
 ## Permissions
 
@@ -75,8 +77,11 @@ abyss serve
 
 Server-rendered pages on loopback only (foreign `Host` headers are rejected,
 mutating requests must be same-origin). Catppuccin Latte/Macchiato follows the
-system color scheme. Editing uses a vendored CodeMirror; preview is rendered by
-the same Go renderer as the published note.
+system color scheme. Navigation, the `all / agent / human` author filter (every
+list, via `?author=`), sync status and the theme switch live in a left sidebar
+that can be hidden from the top bar and remembers the choice. Editing uses a
+vendored CodeMirror; preview is rendered by the same Go renderer as the
+published note.
 
 ## Agent skill
 

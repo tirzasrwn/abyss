@@ -230,6 +230,23 @@ func TestEditRequiresBody(t *testing.T) {
 	}
 }
 
+func TestEditRefusesEmptyBody(t *testing.T) {
+	f := newFixture(t)
+	n := f.create("demo", "hello", "old body", store.Agent, noteTime(2026, 12, 12))
+	before := f.read(n.Rel)
+	code, _, errs := runCLI(t, strings.NewReader(""), "edit", n.Rel, "--file", "-")
+	if code != 1 || !strings.Contains(errs, "--force") {
+		t.Fatalf("code %d, stderr %q", code, errs)
+	}
+	if after := f.read(n.Rel); after != before {
+		t.Fatalf("empty edit touched the note")
+	}
+	code, _, errs = runCLI(t, strings.NewReader(""), "edit", n.Rel, "--file", "-", "--force")
+	if code != 0 {
+		t.Fatalf("forced empty edit: code %d, stderr %q", code, errs)
+	}
+}
+
 // hookReader runs hook on its first Read, then yields data. It lets a test
 // simulate a concurrent writer between the CLI's note read and its update.
 type hookReader struct {

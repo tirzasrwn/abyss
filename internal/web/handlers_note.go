@@ -41,13 +41,16 @@ func (s *Server) handleNote(w http.ResponseWriter, r *http.Request) {
 		note.Title = strings.TrimSuffix(path.Base(rel), ".md")
 	}
 	body := renderMarkdown(note.Rel, note.Body)
-	s.renderPage(w, s.view, pageData{
-		Title: note.Title,
-		Note:  &note,
-		Body:  body,
-		HasH1: strings.Contains(string(body), "<h1"),
-		Query: r.URL.Query().Get("q"),
-		Rel:   note.Rel,
+	_, raw := parseAuthor(r)
+	s.renderPage(w, r, s.view, pageData{
+		Title:        note.Title,
+		Note:         &note,
+		Body:         body,
+		HasH1:        strings.Contains(string(body), "<h1"),
+		Query:        r.URL.Query().Get("q"),
+		Rel:          note.Rel,
+		AuthorFilter: raw,
+		Nav:          "notes",
 	})
 }
 
@@ -61,16 +64,19 @@ func (s *Server) handleEdit(w http.ResponseWriter, r *http.Request, rel string) 
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	s.renderPage(w, s.editor, pageData{
-		Title:     "edit " + note.Title,
-		Editor:    true,
-		Note:      &note,
-		Rel:       note.Rel,
-		BodyText:  string(note.Body),
-		Updated:   note.Updated.Format(time.RFC3339),
-		TagsText:  strings.Join(note.Tags, ", "),
-		FormTitle: note.Title,
-		Tags:      s.tagNames(),
+	_, raw := parseAuthor(r)
+	s.renderPage(w, r, s.editor, pageData{
+		Title:        "edit " + note.Title,
+		Editor:       true,
+		Note:         &note,
+		Rel:          note.Rel,
+		BodyText:     string(note.Body),
+		Updated:      note.Updated.Format(time.RFC3339),
+		TagsText:     strings.Join(note.Tags, ", "),
+		FormTitle:    note.Title,
+		Tags:         s.tagNames(),
+		AuthorFilter: raw,
+		Nav:          "notes",
 	})
 }
 
@@ -132,7 +138,7 @@ func (s *Server) handleSave(w http.ResponseWriter, r *http.Request, rel string) 
 		if errors.Is(err, store.ErrTitleRequired) {
 			msg = "title is required"
 		}
-		s.renderPageStatus(w, s.editor, pageData{
+		s.renderPageStatus(w, r, s.editor, pageData{
 			Title:     "edit " + current.Title,
 			Editor:    true,
 			Note:      &current,
@@ -147,7 +153,7 @@ func (s *Server) handleSave(w http.ResponseWriter, r *http.Request, rel string) 
 		return
 	}
 	if errors.Is(err, store.ErrStale) {
-		s.renderConflict(w, rel, r.PostFormValue("updated"), string(body))
+		s.renderConflict(w, r, rel, r.PostFormValue("updated"), string(body))
 		return
 	}
 	if errors.Is(err, os.ErrNotExist) {
@@ -178,7 +184,7 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request, rel string
 		Actor: store.Human, IfUpdated: updated, Force: force,
 	}, rel)
 	if errors.Is(err, store.ErrStale) {
-		s.renderDeleteConflict(w, rel, r.PostFormValue("updated"))
+		s.renderDeleteConflict(w, r, rel, r.PostFormValue("updated"))
 		return
 	}
 	if errors.Is(err, os.ErrNotExist) {

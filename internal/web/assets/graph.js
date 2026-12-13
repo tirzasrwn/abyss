@@ -45,7 +45,8 @@
   resize();
 
   function load() {
-    fetch("/graph.json")
+    var author = document.body.getAttribute("data-author");
+    fetch("/graph.json" + (author ? "?author=" + encodeURIComponent(author) : ""))
       .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error("http " + r.status)); })
       .then(function (data) {
         if (data.truncated) {

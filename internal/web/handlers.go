@@ -193,6 +193,13 @@ type pageData struct {
 	SyncAt    string
 	SyncState string
 	SyncErr   string
+
+	// Author filter: "" is all, otherwise the raw valid value (agent|human).
+	AuthorFilter string
+	// Self is the current request URI, used to rebuild filter links.
+	Self string
+	// Nav is the active sidebar section: notes, tags, graph or search.
+	Nav string
 }
 
 func safeRef(rel string) bool {
@@ -215,7 +222,18 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-func (s *Server) renderConflict(w http.ResponseWriter, rel, rawUpdated, body string) {
+// parseAuthor reads ?author. Only agent and human filter; anything else,
+// including empty, means all authors.
+func parseAuthor(r *http.Request) (store.Actor, string) {
+	v := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("author")))
+	switch v {
+	case string(store.Agent), string(store.Human):
+		return store.Actor(v), v
+	}
+	return "", ""
+}
+
+func (s *Server) renderConflict(w http.ResponseWriter, r *http.Request, rel, rawUpdated, body string) {
 	data := pageData{
 		Title:    "note changed",
 		Rel:      rel,
@@ -223,20 +241,20 @@ func (s *Server) renderConflict(w http.ResponseWriter, rel, rawUpdated, body str
 		Updated:  rawUpdated,
 		Err:      "This note changed on disk since you opened it. Copy your text or tick force to overwrite.",
 	}
-	s.renderPageStatus(w, s.conflict, data, http.StatusConflict)
+	s.renderPageStatus(w, r, s.conflict, data, http.StatusConflict)
 }
 
 // renderDeleteConflict is the stale-delete page. Its form targets the delete
 // route (not save) and requires force, so "delete anyway" never writes a body.
 
-func (s *Server) renderDeleteConflict(w http.ResponseWriter, rel, rawUpdated string) {
+func (s *Server) renderDeleteConflict(w http.ResponseWriter, r *http.Request, rel, rawUpdated string) {
 	data := pageData{
 		Title:   "note changed",
 		Rel:     rel,
 		Updated: rawUpdated,
 		Err:     "This note changed on disk since you opened it. Deleting anyway discards the version on disk.",
 	}
-	s.renderPageStatus(w, s.deleteConflict, data, http.StatusConflict)
+	s.renderPageStatus(w, r, s.deleteConflict, data, http.StatusConflict)
 }
 
 func parseUpdated(v string) (time.Time, bool) {
@@ -250,11 +268,30 @@ func parseUpdated(v string) (time.Time, bool) {
 	return t, true
 }
 
-func (s *Server) renderPage(w http.ResponseWriter, tmpl *template.Template, data pageData) {
-	s.renderPageStatus(w, tmpl, data, 0)
+// authorURL returns base with its author parameter replaced; empty author
+// means all and drops the parameter.
+func authorURL(base, author string) string {
+	u, err := url.Parse(base)
+	if err != nil {
+		return base
+	}
+	q := u.Query()
+	q.Del("author")
+	if author != "" {
+		q.Set("author", author)
+	}
+	u.RawQuery = q.Encode()
+	return u.RequestURI()
 }
 
-func (s *Server) renderPageStatus(w http.ResponseWriter, tmpl *template.Template, data pageData, status int) {
+func (s *Server) renderPage(w http.ResponseWriter, r *http.Request, tmpl *template.Template, data pageData) {
+	s.renderPageStatus(w, r, tmpl, data, 0)
+}
+
+// renderPageStatus records the request URI so shared templates can rebuild a
+// link with a different author filter.
+func (s *Server) renderPageStatus(w http.ResponseWriter, r *http.Request, tmpl *template.Template, data pageData, status int) {
+	data.Self = r.URL.RequestURI()
 	at, state, errText := s.syncStatus()
 	if !at.IsZero() {
 		data.SyncAt = at.Format("2006-01-02 15:04")

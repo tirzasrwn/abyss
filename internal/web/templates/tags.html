@@ -7,7 +7,7 @@
 <ul class="notes tag-list">
   {{range .TagCounts}}
   <li data-tag="{{.Tag}}">
-    <a href="/tags/{{.Tag}}">{{.Tag}}</a>
+    <a href="{{authorURL (printf "/tags/%s" .Tag) $.AuthorFilter}}">{{.Tag}}</a>
     <span class="meta">{{.Count}} note{{if ne .Count 1}}s{{end}}</span>
   </li>
   {{end}}

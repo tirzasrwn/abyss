@@ -70,11 +70,13 @@ func buildGraph(notes []store.Note) graphData {
 }
 
 func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
-	s.renderPage(w, s.graph, pageData{Title: "graph"})
+	_, raw := parseAuthor(r)
+	s.renderPage(w, r, s.graph, pageData{Title: "graph", AuthorFilter: raw, Nav: "graph"})
 }
 
 func (s *Server) handleGraphJSON(w http.ResponseWriter, r *http.Request) {
-	notes, err := s.Store.List(store.Filter{})
+	author, _ := parseAuthor(r)
+	notes, err := s.Store.List(store.Filter{Author: author})
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return

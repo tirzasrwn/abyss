@@ -7,43 +7,31 @@
 {{if .TagCounts}}
 <div class="tag-row">
   <nav class="tag-strip" aria-label="tags">
-    {{range .TagCounts}}<a class="tag" href="/tags/{{.Tag}}">{{.Tag}} <span class="count">{{.Count}}</span></a>{{end}}
+    {{range .TagCounts}}<a class="tag" href="{{authorURL (printf "/tags/%s" .Tag) $.AuthorFilter}}">{{.Tag}} <span class="count">{{.Count}}</span></a>{{end}}
   </nav>
-  {{if .TagMore}}<a class="tag-more" href="/tags">all tags →</a>{{end}}
+  {{if .TagMore}}<a class="tag-more" href="{{authorURL "/tags" .AuthorFilter}}">all tags →</a>{{end}}
 </div>
 {{end}}
 {{if .Notes}}
-{{template "note-list" .Notes}}
+{{template "note-list" .}}
 {{else}}
-<p class="empty">No notes yet.</p>
+<p class="empty">{{if .AuthorFilter}}No notes by this author.{{else}}No notes yet.{{end}}</p>
 {{end}}
 {{if gt .PageCount 1}}
 <nav class="pager" aria-label="pagination">
-  {{if .PrevPage}}<a href="/?page={{.PrevPage}}&per={{.Per}}">← prev</a>{{else}}<span class="disabled">← prev</span>{{end}}
+  {{if .PrevPage}}<a href="{{authorURL (printf "/?page=%d&per=%d" .PrevPage .Per) .AuthorFilter}}">← prev</a>{{else}}<span class="disabled">← prev</span>{{end}}
   <span class="pager-info">{{.Page}} / {{.PageCount}}</span>
-  {{if .NextPage}}<a href="/?page={{.NextPage}}&per={{.Per}}">next →</a>{{else}}<span class="disabled">next →</span>{{end}}
+  {{if .NextPage}}<a href="{{authorURL (printf "/?page=%d&per=%d" .NextPage .Per) .AuthorFilter}}">next →</a>{{else}}<span class="disabled">next →</span>{{end}}
 </nav>
 {{end}}
 {{if .Notes}}
 <p class="per-page">per page:
-  {{if eq .Per 20}}<span class="current">20</span>{{else}}<a href="/?per=20">20</a>{{end}}
-  {{if eq .Per 50}}<span class="current">50</span>{{else}}<a href="/?per=50">50</a>{{end}}
-  {{if eq .Per 100}}<span class="current">100</span>{{else}}<a href="/?per=100">100</a>{{end}}
+  {{if eq .Per 20}}<span class="current">20</span>{{else}}<a href="{{authorURL "/?per=20" .AuthorFilter}}">20</a>{{end}}
+  {{if eq .Per 50}}<span class="current">50</span>{{else}}<a href="{{authorURL "/?per=50" .AuthorFilter}}">50</a>{{end}}
+  {{if eq .Per 100}}<span class="current">100</span>{{else}}<a href="{{authorURL "/?per=100" .AuthorFilter}}">100</a>{{end}}
   <span class="meta">· {{.Total}} notes</span>
 </p>
 {{end}}
 </div>
 
-{{end}}
-
-{{define "note-list"}}
-<ul class="notes">
-{{range .}}
-  <li>
-    <a href="/n/{{.Rel}}">{{.Title}}</a>
-    <span class="meta">{{.Author}} · {{.Updated.Format "2006-01-02 15:04"}}</span>
-    {{range .Tags}}<a class="tag" href="/tags/{{.}}">{{.}}</a> {{end}}
-  </li>
-{{end}}
-</ul>
 {{end}}

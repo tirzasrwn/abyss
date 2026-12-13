@@ -1,6 +1,10 @@
 // Live search. Progressive enhancement: the server-rendered /search list stays
 // in the page for no-JS use, and this script replaces it once it finds
 // #search-live. Every note text node is built with textContent, never innerHTML.
+function abyssAuthorQS() {
+  var author = document.body.getAttribute('data-author');
+  return author ? '&author=' + encodeURIComponent(author) : '';
+}
 (function () {
   'use strict';
 
@@ -164,7 +168,7 @@
     var current = new AbortController();
     controller = current;
     setStatus('Searching…');
-    fetch('/search.json?q=' + encodeURIComponent(q), {
+    fetch('/search.json?q=' + encodeURIComponent(q) + abyssAuthorQS(), {
       signal: current.signal,
       headers: { Accept: 'application/json' }
     })
@@ -335,7 +339,7 @@
       return;
     }
     controller = new AbortController();
-    fetch('/search.json?q=' + encodeURIComponent(q), { signal: controller.signal })
+    fetch('/search.json?q=' + encodeURIComponent(q) + abyssAuthorQS(), { signal: controller.signal })
       .then(function (response) { return response.ok ? response.json() : { notes: [] }; })
       .then(function (data) { show(data.notes || [], q); })
       .catch(function () {});
@@ -442,7 +446,7 @@
       return;
     }
     controller = new AbortController();
-    fetch('/search.json?q=' + encodeURIComponent(q), { signal: controller.signal })
+    fetch('/search.json?q=' + encodeURIComponent(q) + abyssAuthorQS(), { signal: controller.signal })
       .then(function (r) { return r.ok ? r.json() : { notes: [] }; })
       .then(function (data) {
         home.hidden = false;

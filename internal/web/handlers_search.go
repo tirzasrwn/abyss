@@ -11,16 +11,17 @@ import (
 
 func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	author, raw := parseAuthor(r)
 	var hits []search.Hit
 	if q != "" {
-		notes, err := s.Store.List(store.Filter{})
+		notes, err := s.Store.List(store.Filter{Author: author})
 		if err != nil {
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
 		}
 		hits = s.searchFn(notes, q, 20)
 	}
-	s.renderPage(w, s.search, pageData{Title: "search", Query: q, Hits: hits})
+	s.renderPage(w, r, s.search, pageData{Title: "search", Query: q, Hits: hits, AuthorFilter: raw, Nav: "search"})
 }
 
 type searchJSON struct {
@@ -41,7 +42,8 @@ func (s *Server) handleSearchJSON(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	resp := searchJSON{Query: q, Notes: []searchNoteJSON{}}
 	if q != "" {
-		notes, err := s.Store.List(store.Filter{})
+		author, _ := parseAuthor(r)
+		notes, err := s.Store.List(store.Filter{Author: author})
 		if err != nil {
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return

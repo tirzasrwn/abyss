@@ -15,8 +15,14 @@
 
   function paint() {
     var dark = isDark();
-    button.textContent = dark ? "light" : "dark";
-    button.title = dark ? "switch to light theme" : "switch to dark theme";
+    button.textContent = dark ? "☀" : "☾";
+    var label = dark ? "switch to light theme" : "switch to dark theme";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    // Keep the canvas in step with the stored choice so a reload never paints
+    // the OS default first.
+    document.documentElement.style.colorScheme = dark ? "dark" : "light";
+    document.documentElement.style.backgroundColor = dark ? "#24273a" : "#eff1f5";
   }
 
   button.addEventListener("click", function () {

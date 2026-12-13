@@ -62,7 +62,7 @@ The CLI and the web UI share one core package, so behavior stays consistent acro
 - The local clone lives at `~/.local/share/abyss` by default (overridable in the config).
 - Two top-level folders separate authorship: `human/` and `agent/`.
 - Notes are organized by date, for example `agent/2026/12/2026-12-12-<slug>.md`.
-- Every note has a required `project:` field in its frontmatter, so fuzzy search can retrieve all context for a project.
+- Every note has at least one required tag in its frontmatter `tags:` list, so fuzzy search can retrieve all context for a topic.
 - GitHub and GitLab are the target providers.
 
 ### FR2: Permissions
@@ -80,7 +80,7 @@ The CLI and the web UI share one core package, so behavior stays consistent acro
 - Create, read, update, list, and delete notes in `agent/`, within the rules in FR2.
 - Read-only access to `human/`.
 - `search <query>`: fuzzy search over the full content of all notes.
-- `context <project>`: return the notes relevant to a project. This is a convenience over search; manual search remains available.
+- `context <tag>`: return the notes carrying a tag, newest first. This is a convenience over search; manual search remains available.
 - `sync`: manual pull and push.
 - Output is easy for an agent to parse.
 
@@ -107,8 +107,8 @@ The CLI and the web UI share one core package, so behavior stays consistent acro
 
 ### FR7: Agent Skill
 A `SKILL.md` for opencode that instructs the agent to:
-- Run `context` or `search` at the start of a session.
-- Save useful project findings into `agent/` as it works, always with a `project:` field.
+- Search by tag (`abyss context <tag>`) or by fuzzy query at the start of a session.
+- Save useful project findings into `agent/` as it works, always with at least one tag.
 - Treat `human/` as read-only unless the human asks for an edit.
 - Run `abyss sync` when it needs its notes on the remote right away, since auto sync only runs while `abyss serve` is running.
 

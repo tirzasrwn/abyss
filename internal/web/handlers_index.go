@@ -10,16 +10,13 @@ import (
 )
 
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
-	notes, err := s.Store.List(store.Filter{})
+	author, raw := parseAuthor(r)
+	notes, err := s.Store.List(store.Filter{Author: author})
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	counts, err := s.Store.Tags()
-	if err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
+	counts := store.CountTags(notes)
 
 	sortRecent(notes)
 
@@ -69,6 +66,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	data := pageData{
 		Title: "notes", Notes: visible, TagCounts: top, TagMore: more,
 		Page: page, Per: per, Total: total, PageCount: pageCount,
+		AuthorFilter: raw, Nav: "notes",
 	}
 	if page > 1 {
 		data.PrevPage = page - 1
@@ -76,7 +74,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	if page < pageCount {
 		data.NextPage = page + 1
 	}
-	s.renderPage(w, s.index, data)
+	s.renderPage(w, r, s.index, data)
 }
 
 // sortRecent orders notes newest first, path breaking ties so the list is

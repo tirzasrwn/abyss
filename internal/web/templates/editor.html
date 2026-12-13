@@ -4,8 +4,7 @@
   <input type="hidden" name="updated" value="{{.Updated}}">
   <div class="editor-bar">
     <input id="title" name="title" class="editor-title" value="{{.FormTitle}}" aria-label="title" required>
-    <input id="tags" name="tags" class="editor-tags" list="known-tags" value="{{.TagsText}}" aria-label="tags" placeholder="tags: a, b">
-    <datalist id="known-tags">{{range .Tags}}<option value="{{.}}">{{end}}</datalist>
+    {{template "tag-field" .}}
     <span class="editor-spacer"></span>
   </div>
   <div id="editor-split">

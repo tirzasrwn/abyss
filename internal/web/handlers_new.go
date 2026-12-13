@@ -7,11 +7,12 @@ import (
 )
 
 func (s *Server) handleNewForm(w http.ResponseWriter, r *http.Request) {
-	s.renderPage(w, s.newNote, pageData{
+	s.renderPage(w, r, s.newNote, pageData{
 		Title:  "new note",
 		Editor: true,
 		Author: string(store.Human),
 		Tags:   s.tagNames(),
+		Nav:    "notes",
 	})
 }
 
@@ -33,7 +34,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	note, err := s.Store.Create(opts)
 	if errors.Is(err, store.ErrTagsRequired) {
-		s.renderPageStatus(w, s.newNote, pageData{
+		s.renderPageStatus(w, r, s.newNote, pageData{
 			Title:     "new note",
 			Editor:    true,
 			Author:    string(author),

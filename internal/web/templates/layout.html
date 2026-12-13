@@ -2,6 +2,25 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+  (function () {
+    var root = document.documentElement;
+    try {
+      var t = localStorage.getItem("abyss-theme");
+      if (t === "dark") root.setAttribute("data-theme", "macchiato");
+      else if (t === "light") root.setAttribute("data-theme", "latte");
+      var s = localStorage.getItem("abyss-sidebar");
+      if (s === "hidden" || (!s && window.matchMedia("(max-width: 900px)").matches)) {
+        root.setAttribute("data-sidebar", "hidden");
+      }
+    } catch (e) {}
+    var explicit = root.getAttribute("data-theme");
+    var dark = explicit ? explicit === "macchiato"
+      : !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    root.style.colorScheme = dark ? "dark" : "light";
+    root.style.backgroundColor = dark ? "#24273a" : "#eff1f5";
+  })();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>{{.Title}} · abyss</title>
@@ -13,13 +32,6 @@
     html:not([data-theme]) { background: #24273a; color-scheme: dark; }
   }
 </style>
-<script>
-  try {
-    var t = localStorage.getItem("abyss-theme");
-    if (t === "dark") document.documentElement.setAttribute("data-theme", "macchiato");
-    if (t === "light") document.documentElement.setAttribute("data-theme", "latte");
-  } catch (e) {}
-</script>
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/highlight-catppuccin.css">
 {{if .Editor}}
@@ -27,22 +39,43 @@
 <link rel="stylesheet" href="/static/codemirror/catppuccin.css">
 {{end}}
 </head>
-<body class="{{if .Editor}}editor-page{{end}}{{if .Note}} toc-closed{{end}}" data-q="{{.Query}}" data-rel="{{.Rel}}">
+<body class="{{if .Editor}}editor-page{{end}}{{if .Note}} toc-closed{{end}}" data-q="{{.Query}}" data-rel="{{.Rel}}" data-author="{{.AuthorFilter}}">
+<div class="app">
+<aside class="side" id="sidebar">
+  <a class="brand" href="{{authorURL "/" .AuthorFilter}}">abyss</a>
+  <a class="new-note" href="/new">+ new note</a>
+  <nav class="side-nav" aria-label="sections">
+    <a{{if eq .Nav "notes"}} class="active"{{end}} href="{{authorURL "/" .AuthorFilter}}">notes</a>
+    <a{{if eq .Nav "tags"}} class="active"{{end}} href="{{authorURL "/tags" .AuthorFilter}}">tags</a>
+    <a{{if eq .Nav "graph"}} class="active"{{end}} href="{{authorURL "/graph" .AuthorFilter}}">graph</a>
+  </nav>
+  <div class="side-group">
+    <div class="side-label">author</div>
+    <nav class="author-filter" aria-label="author filter">
+      <a{{if eq .AuthorFilter ""}} class="current"{{end}} href="{{authorURL .Self ""}}">all</a>
+      <a{{if eq .AuthorFilter "agent"}} class="current"{{end}} href="{{authorURL .Self "agent"}}">agent</a>
+      <a{{if eq .AuthorFilter "human"}} class="current"{{end}} href="{{authorURL .Self "human"}}">human</a>
+    </nav>
+  </div>
+  <div class="side-foot">
+    <div class="sync">
+      {{if ne .SyncState "idle"}}<span class="sync-state sync-{{.SyncState}}">{{.SyncState}}</span>{{end}}
+      {{if .SyncAt}}<span class="meta">synced {{.SyncAt}}</span>{{end}}
+      {{if .SyncErr}}<span class="sync-err" title="{{.SyncErr}}">{{.SyncErr}}</span>{{end}}
+      <form method="post" action="/sync"><button type="submit">sync now</button></form>
+    </div>
+    <button type="button" id="theme-toggle" class="theme-toggle" aria-label="toggle color theme" title="switch color theme">☾</button>
+  </div>
+</aside>
+<div class="main">
 <header class="site">
-  <a class="brand" href="/">abyss</a>
+  <button type="button" id="sidebar-toggle" class="sidebar-toggle" aria-label="toggle sidebar" aria-controls="sidebar" aria-expanded="true" title="toggle sidebar">☰</button>
   <form class="search" action="/search" method="get" role="search">
     <input type="search" name="q" value="{{.Query}}" placeholder="search notes" aria-label="search notes" autocomplete="off">
+    {{if .AuthorFilter}}<input type="hidden" name="author" value="{{.AuthorFilter}}">{{end}}
     <div id="quick-results" class="quick" hidden></div>
   </form>
-  {{if .Note}}<button type="button" id="toc-toggle" class="toc-toggle" aria-label="toggle table of contents" title="toggle contents">contents</button>{{end}}
-  <button type="button" id="theme-toggle" class="theme-toggle" aria-label="toggle color theme" title="switch color theme">◐</button>
-  <div class="sync">
-    {{if ne .SyncState "idle"}}<span class="sync-state sync-{{.SyncState}}">{{.SyncState}}</span>{{end}}
-    {{if .SyncAt}}<span class="meta">synced {{.SyncAt}}</span>{{end}}
-    {{if .SyncErr}}<span class="sync-err" title="{{.SyncErr}}">{{.SyncErr}}</span>{{end}}
-    <form method="post" action="/sync"><button type="submit">sync now</button></form>
-  </div>
-  {{if and .Note .Rel (not .Editor)}}
+  {{if and .Note (not .Editor)}}
   <div class="note-actions">
     <a href="/n/{{.Rel}}/edit">edit</a>
     <form method="post" action="/n/{{.Rel}}/delete" class="delete">
@@ -55,12 +88,12 @@
   <button type="submit" form="note-form" class="save-note">{{if .Rel}}save{{else}}create{{end}}</button>
   <a class="cancel-note" href="{{if .Rel}}/n/{{.Rel}}{{else}}/{{end}}">cancel</a>
   {{end}}
-  <a class="graph-link" href="/graph">graph</a>
-  <a class="new-note" href="/new">new note</a>
 </header>
 <main>
 {{template "content" .}}
 </main>
+</div>
+</div>
 <div id="help" class="overlay help" hidden style="display:none" aria-label="keyboard shortcuts">
   <div class="overlay-card">
     <h2>keyboard</h2>
@@ -84,10 +117,33 @@
 <script defer src="/static/highlight.min.js"></script>
 <script defer src="/static/viewer.js"></script>
 <script defer src="/static/theme.js"></script>
+<script defer src="/static/sidebar.js"></script>
 <script defer src="/static/graph.js"></script>
 <script defer src="/static/search.js"></script>
 {{if .Editor}}
 <script defer src="/static/editor.js"></script>
+<script defer src="/static/tags.js"></script>
 {{end}}
 </body>
 </html>{{end}}
+
+{{define "tag-field"}}
+<div class="tag-field" id="tag-editor">
+  <ul class="tag-chips" id="tag-chips" aria-label="selected tags"></ul>
+  <input id="tag-input" name="tags" class="editor-tags" list="known-tags" value="{{.TagsText}}" aria-label="tags" placeholder="pick a tag or type a new one" autocomplete="off">
+  <datalist id="known-tags">{{range .Tags}}<option value="{{.}}"></option>{{end}}</datalist>
+  <div class="tag-known" id="tag-known" hidden aria-label="known tags"></div>
+</div>
+{{end}}
+
+{{define "note-list"}}
+<ul class="notes">
+{{range .Notes}}
+  <li>
+    <a href="/n/{{.Rel}}">{{.Title}}</a>
+    <span class="meta">{{.Author}} · {{.Updated.Format "2006-01-02 15:04"}}</span>
+    {{range .Tags}}<a class="tag" href="{{authorURL (printf "/tags/%s" .) $.AuthorFilter}}">{{.}}</a> {{end}}
+  </li>
+{{end}}
+</ul>
+{{end}}

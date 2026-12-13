@@ -3,8 +3,7 @@
 <form method="post" action="/new" id="note-form">
   <div class="editor-bar">
     <input id="title" name="title" class="editor-title" value="{{.FormTitle}}" aria-label="title" placeholder="title" autofocus>
-    <input id="tags" name="tags" class="editor-tags" list="known-tags" value="{{.TagsText}}" aria-label="tags" placeholder="tags: a, b — or untagged">
-    <datalist id="known-tags">{{range .Tags}}<option value="{{.}}">{{end}}</datalist>
+    {{template "tag-field" .}}
     <select id="author" name="author" class="editor-author" aria-label="author">
       <option value="human"{{if eq .Author "human"}} selected{{end}}>human</option>
       <option value="agent"{{if eq .Author "agent"}} selected{{end}}>agent</option>

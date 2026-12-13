@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -257,6 +258,10 @@ func cmdEdit(args []string, in io.Reader, stdout, stderr io.Writer) int {
 	body, err := readBody(p.values["file"], in)
 	if err != nil {
 		return fail(stderr, err)
+	}
+	// A missing --file with an empty pipe used to wipe the note silently.
+	if len(bytes.TrimSpace(body)) == 0 && !p.bools["force"] {
+		return fail(stderr, errors.New("edit: refusing to write an empty body; pass --force to clear the note"))
 	}
 	var tags []string
 	if t := tagsFromFlags(p); len(t) > 0 {

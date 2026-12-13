@@ -95,6 +95,7 @@ func New(cfg config.Config, notes Notes, repo *gitx.Repo, syncFn func(context.Co
 func mustPage(name string) *template.Template {
 	return template.Must(template.New(name).Funcs(template.FuncMap{
 		"highlight": highlight,
+		"authorURL": authorURL,
 	}).ParseFS(tmplFS, "templates/layout.html", "templates/"+name))
 }
 
@@ -137,7 +138,12 @@ func (s *Server) Run(ctx context.Context) error {
 	defer stopLoop()
 	go s.syncLoop(loopCtx)
 
-	srv := &http.Server{Addr: addr, Handler: s.Handler()}
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           s.Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
 
