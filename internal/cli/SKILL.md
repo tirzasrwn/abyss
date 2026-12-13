@@ -198,6 +198,24 @@ with no `ahead` marker after a sync.
 open, or copy it, not even to debug. Use `abyss` commands only. If a token does
 appear in your context, say so immediately and tell the human to rotate it.
 
+## Updating stale notes
+
+Agent notes go stale. You may update a note under `agent/` without being asked
+when a claim in it is contradicted by the current repo — but verify before you
+rewrite:
+
+- Read the whole note first; list which claims you intend to change.
+- Check each one against the code, config, or command output now, and cite the
+  evidence in the updated text (path, symbol, commit, error).
+- Change the smallest set of lines. Keep tables and diagrams that are still
+  accurate; update only the parts that moved.
+- Keep the title and tags unless they are wrong (then `abyss tag` or `--title`).
+- Write with `abyss edit <rel> --file -`; pass `--if-updated` with the value you
+  read so a concurrent write is caught. `abyss sync` when done.
+- If you cannot verify a claim, leave it (or mark it "perlu dicek") rather than
+  deleting context on a guess.
+- Never edit `human/` this way; that always needs the human's explicit request.
+
 ## Human notes
 
 `human/` is read-only for the agent. Read it freely (`abyss read <ref>`). Write
