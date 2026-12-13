@@ -223,3 +223,16 @@ func TestVersionedAssetsAreImmutable(t *testing.T) {
 		t.Fatalf("versioned asset cache-control %q", got)
 	}
 }
+
+func TestNotePageHasFindBarOnlyInViewer(t *testing.T) {
+	view := getBody(t, "/n/agent/2026/12/2026-12-13-agent-only.md")
+	for _, want := range []string{`id="find-bar"`, `id="find-input"`, `id="find-count"`, `id="find-all"`} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("view is missing %q", want)
+		}
+	}
+	editor := getBody(t, "/n/agent/2026/12/2026-12-13-agent-only.md/edit")
+	if strings.Contains(editor, `id="find-bar"`) {
+		t.Fatalf("editor should not render the find bar")
+	}
+}

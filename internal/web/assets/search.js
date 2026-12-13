@@ -370,3 +370,85 @@ function abyssSearchArticle(note, q, tokens) {
 
   input.addEventListener('input', apply);
 })();
+
+// Find bar for the note viewer: `/` or Ctrl+F opens it, Enter / Shift+Enter
+// step through the matches, Esc closes and clears the marks. "all notes"
+// hands the same query to the global header search.
+(function () {
+  'use strict';
+
+  var bar = document.getElementById('find-bar');
+  if (!bar || document.body.classList.contains('editor-page')) return;
+  var input = document.getElementById('find-input');
+  var count = document.getElementById('find-count');
+  var prev = document.getElementById('find-prev');
+  var next = document.getElementById('find-next');
+  var all = document.getElementById('find-all');
+  var close = document.getElementById('find-close');
+  var headerInput = document.querySelector('header.site form.search input[name="q"]');
+  var timer = null;
+
+  document.addEventListener('abyss:find', function (event) {
+    var d = event.detail || {};
+    count.textContent = d.total ? ((d.index < 0 ? 0 : d.index + 1) + '/' + d.total) : '0/0';
+  });
+
+  function run() {
+    if (window.abyssViewer && window.abyssViewer.find) window.abyssViewer.find(input.value.trim());
+  }
+
+  function open() {
+    bar.hidden = false;
+    if (!input.value && document.body.dataset.q) input.value = document.body.dataset.q;
+    if (input.value) run();
+    input.focus();
+    input.select();
+  }
+
+  function shut() {
+    bar.hidden = true;
+    if (window.abyssViewer && window.abyssViewer.find) window.abyssViewer.find('');
+  }
+
+  input.addEventListener('input', function () {
+    if (timer) window.clearTimeout(timer);
+    timer = window.setTimeout(run, 120);
+  });
+
+  input.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (window.abyssViewer) window.abyssViewer.findStep(event.shiftKey ? -1 : 1);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      shut();
+    }
+  });
+
+  prev.addEventListener('click', function () { if (window.abyssViewer) window.abyssViewer.findStep(-1); });
+  next.addEventListener('click', function () { if (window.abyssViewer) window.abyssViewer.findStep(1); });
+  close.addEventListener('click', shut);
+  all.addEventListener('click', function () {
+    var q = input.value.trim();
+    shut();
+    if (headerInput && q) {
+      headerInput.value = q;
+      headerInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.ctrlKey || event.metaKey) {
+      if (event.key === 'f' || event.key === 'F') {
+        event.preventDefault();
+        open();
+      }
+      return;
+    }
+    if (event.key !== '/' || event.altKey) return;
+    var target = event.target;
+    if (target && target.closest && target.closest('input, textarea, select, [contenteditable], .CodeMirror, .cm-editor')) return;
+    event.preventDefault();
+    open();
+  });
+})();

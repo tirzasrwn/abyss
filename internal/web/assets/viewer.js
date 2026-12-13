@@ -377,12 +377,33 @@
     for (var i = 0; i < queryHits.length; i++) {
       if (queryHits[i].classList) queryHits[i].classList.toggle("current", i === queryIndex);
     }
+    document.dispatchEvent(new CustomEvent("abyss:find", {
+      detail: { index: queryIndex, total: queryHits.length }
+    }));
+  }
+
+  // find replaces the in-note query (the find bar); findStep moves the active
+  // hit and keeps the counter event in sync.
+  function find(q) {
+    unmark();
+    if (q) {
+      if (document.body) document.body.setAttribute("data-q", q);
+      highlightQuery(document);
+    }
+    paintCurrentHit();
+  }
+
+  function findStep(delta) {
+    cycleHit(delta);
   }
 
   function cycleHit(delta) {
     var live = queryHits.filter(function (mark) { return mark.isConnected; });
     queryHits = live;
-    if (!live.length) return;
+    if (!live.length) {
+      paintCurrentHit();
+      return;
+    }
     if (queryIndex < 0 || queryIndex >= live.length) queryIndex = 0;
     else queryIndex = (queryIndex + delta + live.length) % live.length;
     paintCurrentHit();
@@ -614,7 +635,7 @@
     if (root === document) updateProgress();
   }
 
-  window.abyssViewer = { enhance: enhance, retheme: rerenderMermaid, unmark: unmark };
+  window.abyssViewer = { enhance: enhance, retheme: rerenderMermaid, unmark: unmark, find: find, findStep: findStep };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () { enhance(document); });

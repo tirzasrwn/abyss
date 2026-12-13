@@ -4,6 +4,14 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
   </button>
 </div>
+<div id="find-bar" hidden role="search" aria-label="find in note">
+  <input id="find-input" type="search" placeholder="find in note" aria-label="find in note" autocomplete="off">
+  <span id="find-count" class="meta">0/0</span>
+  <button type="button" id="find-prev" class="icon-btn" aria-label="previous match" title="previous match">‹</button>
+  <button type="button" id="find-next" class="icon-btn" aria-label="next match" title="next match">›</button>
+  <button type="button" id="find-all" class="find-all" title="search all notes">all notes</button>
+  <button type="button" id="find-close" class="icon-btn" aria-label="close find" title="close find">✕</button>
+</div>
 <div id="progress" aria-hidden="true" hidden style="display:none"></div>
 <nav id="toc" class="toc" aria-label="table of contents" hidden style="display:none"></nav>
 <article class="note">
