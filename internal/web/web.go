@@ -2,7 +2,9 @@ package web
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"html/template"
@@ -120,7 +122,7 @@ func (s *Server) Handler() http.Handler {
 	if err != nil {
 		panic(err)
 	}
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
+	mux.Handle("GET /static/", staticAssets(static))
 
 	return guard(mux)
 }
@@ -248,6 +250,31 @@ func (s *Server) syncStatus() (at time.Time, state, errText string) {
 	s.syncMu.Lock()
 	defer s.syncMu.Unlock()
 	return s.syncAt, s.syncState, s.syncErr
+}
+
+// staticAssets serves the embedded UI with content-hash ETags so a navigation
+// revalidates each asset with a cheap 304 instead of downloading it again.
+func staticAssets(fsys fs.FS) http.Handler {
+	etags := map[string]string{}
+	_ = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		if data, readErr := fs.ReadFile(fsys, p); readErr == nil {
+			sum := sha256.Sum256(data)
+			etags[p] = `"` + hex.EncodeToString(sum[:8]) + `"`
+		}
+		return nil
+	})
+	files := http.StripPrefix("/static/", http.FileServerFS(fsys))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := strings.TrimPrefix(r.URL.Path, "/static/")
+		if tag, ok := etags[name]; ok {
+			w.Header().Set("ETag", tag)
+		}
+		w.Header().Set("Cache-Control", "no-cache")
+		files.ServeHTTP(w, r)
+	})
 }
 
 func checkLoopbackAddr(addr string) error {

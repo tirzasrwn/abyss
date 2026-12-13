@@ -186,3 +186,22 @@ func TestEditorActionsAreIcons(t *testing.T) {
 		t.Fatalf("editor still renders a text cancel link")
 	}
 }
+
+func TestStaticAssetsCarryValidators(t *testing.T) {
+	h := newTestServer().Handler()
+	rec := do(t, h, "GET", "/static/style.css", "", nil, nil)
+	if rec.Code != 200 {
+		t.Fatalf("status %d", rec.Code)
+	}
+	if got := rec.Header().Get("Cache-Control"); !strings.Contains(got, "no-cache") {
+		t.Fatalf("cache-control %q", got)
+	}
+	etag := rec.Header().Get("ETag")
+	if etag == "" {
+		t.Fatalf("static asset has no ETag")
+	}
+	again := do(t, h, "GET", "/static/style.css", "", nil, map[string]string{"If-None-Match": etag})
+	if again.Code != 304 {
+		t.Fatalf("revalidation status %d, want 304", again.Code)
+	}
+}
