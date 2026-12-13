@@ -95,6 +95,22 @@ abyss ls --json | jq 'length'
 abyss ls --json | jq -r '.[] | select(.tags|index("work")) | .rel' | wc -l
 ```
 
+## When the human says "remember this"
+
+Phrases like "ingat ini", "catat ini", "simpan ini", "remember this", "save this
+to memory", or "masukkan ke abyss" mean: create the note now, do not ask for
+confirmation and do not wait until the end of the session.
+
+1. Decide the tag: reuse one from `abyss tags` when it fits, otherwise create a
+   short new one; add `laporan` only when the text is a report.
+2. Pick a title that states what the note is about, not "notes" or "catatan".
+3. Write the body in the note shape above (mermaid first, summary with the words
+   a future query will use).
+4. Pipe it: `abyss new --tag <tag> --title "<title>" --file -` and print the
+   returned repo path.
+5. Run `abyss sync` unless the human explicitly said to keep it local; an
+   explicit memory request means it should survive this machine.
+
 ## Save findings
 
 ```bash
