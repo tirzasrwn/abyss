@@ -15,6 +15,8 @@
   var ty = 0;
   var dragging = null;
   var panning = null;
+  var downAt = null;
+  var moved = false;
   var hovered = null;
   var focusTag = new URLSearchParams(location.search).get("tag") || "";
   var alpha = 1;
@@ -226,10 +228,17 @@
   canvas.addEventListener("mousedown", function (evt) {
     var p = world(evt);
     var n = pick(p);
+    downAt = {x: evt.clientX, y: evt.clientY};
+    moved = false;
     if (n) dragging = n;
     else panning = {x: evt.clientX - tx, y: evt.clientY - ty};
   });
   canvas.addEventListener("mousemove", function (evt) {
+    if (downAt) {
+      var mdx = evt.clientX - downAt.x;
+      var mdy = evt.clientY - downAt.y;
+      if (mdx * mdx + mdy * mdy > 16) moved = true;
+    }
     var p = world(evt);
     hovered = dragging || pick(p);
     canvas.style.cursor = hovered ? "pointer" : "grab";
@@ -261,6 +270,10 @@
     ty = py - wy * scale;
   }, {passive: false});
   canvas.addEventListener("click", function (evt) {
+    if (moved) {
+      moved = false;
+      return;
+    }
     var p = world(evt);
     var n = pick(p);
     if (!n) return;
