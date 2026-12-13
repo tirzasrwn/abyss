@@ -1602,18 +1602,6 @@ body.editor-page .main > main {
 .side { transition: width 0.15s ease, flex-basis 0.15s ease, padding 0.15s ease; }
 .side-head { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.8rem; }
 .side .brand { display: inline-flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 1.1rem; }
-.side .logo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 8px;
-  background: var(--lavender);
-  color: var(--base);
-  font-size: 0.85rem;
-  font-weight: 700;
-}
 .side-toggle {
   margin-left: auto;
   display: inline-flex;
@@ -1660,7 +1648,6 @@ html[data-sidebar="rail"] .side {
   padding: 0.9rem 0.6rem;
   align-items: center;
 }
-html[data-sidebar="rail"] .brand-name,
 html[data-sidebar="rail"] .nav-label,
 html[data-sidebar="rail"] .side-label,
 html[data-sidebar="rail"] .side-group,
@@ -1676,3 +1663,9 @@ html[data-sidebar="rail"] .side-nav a {
 }
 html[data-sidebar="rail"] .side-foot { align-items: center; width: 100%; }
 html[data-sidebar="rail"] .side-actions { flex-direction: column; justify-content: center; gap: 0.3rem; }
+/* Rail: one hamburger at the top, nothing else; the brand text only appears
+ * when the sidebar is expanded. */
+html[data-sidebar="rail"] .side .brand { display: none; }
+html[data-sidebar="rail"] .side-head { flex-direction: row; justify-content: center; margin-bottom: 0.6rem; }
+html[data-sidebar="rail"] .side-toggle { margin: 0; width: 1.9rem; height: 1.9rem; }
+html[data-sidebar="rail"] .side-toggle svg { transform: none; width: 1.05rem; height: 1.05rem; }
