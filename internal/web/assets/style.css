@@ -1419,3 +1419,25 @@ body.editor-page .main { min-height: 0; }
 .side-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
 .side-actions form { margin: 0; }
 .side-actions button { white-space: nowrap; }
+/* Pager and per-page controls live in one sticky footer so they stay
+ * reachable while the list scrolls. */
+.list-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0.5rem 0 0;
+  padding: 0.55rem 0.2rem;
+  background: var(--base);
+  border-top: 1px solid var(--surface0);
+}
+.list-foot .pager { margin: 0; }
+.list-foot .per-page { margin: 0; }
+/* The list footer owns the page bottom on the index, so it never floats above
+ * a leftover content padding. */
+body:has(.list-foot) main { padding-bottom: 0; }
+.list-foot { padding-bottom: 0.8rem; }

@@ -84,3 +84,21 @@ func TestEditorOffersKnownAndNewTags(t *testing.T) {
 		}
 	}
 }
+
+func TestPagerAndPerPageShareStickyFooter(t *testing.T) {
+	body := getBody(t, "/?per=1")
+	if !strings.Contains(body, `class="list-foot"`) {
+		t.Fatalf("index has no list footer for pager and per-page")
+	}
+	foot := body[strings.Index(body, `class="list-foot"`):]
+	if !strings.Contains(foot, `class="pager"`) || !strings.Contains(foot, `class="per-page"`) {
+		t.Fatalf("list footer does not carry the pager and per-page controls")
+	}
+}
+
+func TestSearchPageHasNoTitleHeading(t *testing.T) {
+	body := getBody(t, "/search?q=needle")
+	if strings.Contains(body, ">Search</h1>") {
+		t.Fatalf("search page still renders its title heading")
+	}
+}
