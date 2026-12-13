@@ -652,3 +652,89 @@ func firstNonEmpty(vals ...string) string {
 	}
 	return ""
 }
+
+// cmdTag edits only the tags of a note; the body is untouched.
+func cmdTag(args []string, stdout, stderr io.Writer) int {
+	p, err := parseArgs(args, []string{"set", "add", "rm", "author", "if-updated"}, []string{"allow-human-write", "json"})
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	if len(p.pos) != 1 {
+		return usage(stderr, "tag needs exactly one ref")
+	}
+	if len(p.lists["set"]) == 0 && len(p.lists["add"]) == 0 && len(p.lists["rm"]) == 0 {
+		return usage(stderr, "tag needs --set a,b, --add x or --rm y")
+	}
+	var loaded time.Time
+	if v := p.values["if-updated"]; v != "" {
+		loaded, err = time.Parse(time.RFC3339, v)
+		if err != nil {
+			return usage(stderr, "tag: --if-updated must be an RFC3339 timestamp")
+		}
+	}
+	actor, err := actorFlag(p)
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	allow := p.bools["allow-human-write"]
+	if err := requireHumanFlag(actor, allow); err != nil {
+		return fail(stderr, err)
+	}
+	e, err := openEnv()
+	if err != nil {
+		return fail(stderr, err)
+	}
+	note, err := e.st.ReadActor(actor, p.pos[0])
+	if err != nil {
+		return fail(stderr, err)
+	}
+
+	tags := append([]string{}, note.Tags...)
+	split := func(vals []string) []string {
+		var out []string
+		for _, v := range vals {
+			for _, part := range strings.Split(v, ",") {
+				if t := strings.TrimSpace(part); t != "" {
+					out = append(out, t)
+				}
+			}
+		}
+		return out
+	}
+	if len(p.lists["set"]) > 0 {
+		tags = split(p.lists["set"])
+	}
+	tags = append(tags, split(p.lists["add"])...)
+	for _, raw := range split(p.lists["rm"]) {
+		want, err := store.CanonicalTag(raw)
+		if err != nil {
+			return fail(stderr, fmt.Errorf("tag: invalid tag %q", raw))
+		}
+		kept := tags[:0]
+		for _, t := range tags {
+			if t != want {
+				kept = append(kept, t)
+			}
+		}
+		tags = kept
+	}
+	canon, err := store.CanonicalTags(tags)
+	if err != nil {
+		return fail(stderr, err)
+	}
+
+	updated, err := e.st.Update(store.WriteOpts{
+		Actor: actor, AllowHuman: allow, IfUpdated: loaded, Tags: canon,
+	}, note.Rel, note.Body)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if p.bools["json"] {
+		if err := writeJSON(stdout, map[string]any{"rel": updated.Rel, "tags": updated.Tags}); err != nil {
+			return fail(stderr, err)
+		}
+		return 0
+	}
+	fmt.Fprintln(stdout, strings.Join(updated.Tags, ","))
+	return 0
+}

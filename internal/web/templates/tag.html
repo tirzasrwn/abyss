@@ -1,5 +1,8 @@
 {{define "content"}}
-<h1>tag: {{.Tag}}</h1>
+<div class="tag-page-head">
+  <h1>tag: {{.Tag}}</h1>
+  <a class="tag-graph" href="/graph?tag={{.Tag}}">graph →</a>
+</div>
 {{template "note-list" .Notes}}
 {{end}}
 

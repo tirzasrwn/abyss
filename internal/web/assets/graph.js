@@ -1,0 +1,273 @@
+/* Note–tag graph. Bipartite: notes and tags are nodes, membership is an edge.
+   Plain canvas force simulation; no dependency, no document writes. */
+(function () {
+  "use strict";
+
+  var canvas = document.getElementById("graph-canvas");
+  if (!canvas) return;
+  var status = document.getElementById("graph-status");
+  var ctx = canvas.getContext("2d");
+  var nodes = [];
+  var links = [];
+  var byId = {};
+  var scale = 1;
+  var tx = 0;
+  var ty = 0;
+  var dragging = null;
+  var panning = null;
+  var hovered = null;
+  var focusTag = new URLSearchParams(location.search).get("tag") || "";
+  var alpha = 1;
+
+  function cssVar(name, fallback) {
+    var v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return v || fallback;
+  }
+  var colors = {
+    note: cssVar("--lavender", "#7287fd"),
+    agent: cssVar("--blue", "#1e66f5"),
+    tag: cssVar("--mauve", "#8839ef"),
+    edge: cssVar("--overlay0", "#9ca0b0"),
+    text: cssVar("--text", "#4c4f69"),
+    dim: cssVar("--overlay0", "#9ca0b0")
+  };
+
+  function resize() {
+    var dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.floor(canvas.clientWidth * dpr);
+    canvas.height = Math.floor(canvas.clientHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  function load() {
+    fetch("/graph.json")
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error("http " + r.status)); })
+      .then(function (data) {
+        if (data.truncated) {
+          status.textContent = "graph too large to render (more than 2000 nodes)";
+          return;
+        }
+        nodes = data.nodes || [];
+        links = data.links || [];
+        var w = canvas.clientWidth || 900;
+        var h = canvas.clientHeight || 600;
+        nodes.forEach(function (n, i) {
+          n.x = w / 2 + Math.cos(i) * Math.min(w, h) * 0.35;
+          n.y = h / 2 + Math.sin(i) * Math.min(w, h) * 0.35;
+          n.vx = 0;
+          n.vy = 0;
+          byId[n.id] = n;
+        });
+        var noteCount = nodes.filter(function (n) { return n.kind === "note"; }).length;
+        var tagCount = nodes.length - noteCount;
+        status.textContent = noteCount + " notes · " + tagCount + " tags" +
+          (focusTag ? " · focusing " + focusTag : "");
+        requestAnimationFrame(frame);
+      })
+      .catch(function (err) {
+        status.textContent = "could not load graph: " + err.message;
+      });
+  }
+
+  function step() {
+    var w = canvas.clientWidth || 900;
+    var h = canvas.clientHeight || 600;
+    var cx = w / 2;
+    var cy = h / 2;
+    for (var i = 0; i < nodes.length; i++) {
+      var a = nodes[i];
+      a.vx += (cx - a.x) * 0.0015;
+      a.vy += (cy - a.y) * 0.0015;
+      for (var j = i + 1; j < nodes.length; j++) {
+        var b = nodes[j];
+        var dx = a.x - b.x;
+        var dy = a.y - b.y;
+        var d2 = dx * dx + dy * dy;
+        if (d2 < 1) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d2 = 1; }
+        if (d2 > 40000) continue;
+        var f = 900 / d2;
+        var d = Math.sqrt(d2);
+        a.vx += (dx / d) * f;
+        a.vy += (dy / d) * f;
+        b.vx -= (dx / d) * f;
+        b.vy -= (dy / d) * f;
+      }
+    }
+    for (var k = 0; k < links.length; k++) {
+      var s = byId[links[k].source];
+      var t = byId[links[k].target];
+      if (!s || !t) continue;
+      var dx2 = t.x - s.x;
+      var dy2 = t.y - s.y;
+      var dist = Math.sqrt(dx2 * dx2 + dy2 * dy2) || 1;
+      var force = (dist - 70) * 0.012;
+      s.vx += (dx2 / dist) * force;
+      s.vy += (dy2 / dist) * force;
+      t.vx -= (dx2 / dist) * force;
+      t.vy -= (dy2 / dist) * force;
+    }
+    for (var m = 0; m < nodes.length; m++) {
+      var n = nodes[m];
+      if (n === dragging) continue;
+      n.vx *= 0.85;
+      n.vy *= 0.85;
+      n.x += n.vx * alpha;
+      n.y += n.vy * alpha;
+    }
+    if (alpha > 0.08) alpha *= 0.995;
+  }
+
+  function focused() {
+    if (!focusTag) return null;
+    var set = {};
+    var tagId = "tag:" + focusTag;
+    var tag = byId[tagId];
+    if (!tag) return null;
+    set[tagId] = true;
+    links.forEach(function (l) {
+      if (l.target === tagId) {
+        set[l.source] = true;
+        var note = byId[l.source];
+        if (!note) return;
+        links.forEach(function (l2) {
+          if (l2.source === note.id) set[l2.target] = true;
+        });
+      }
+    });
+    return set;
+  }
+
+  function radius(n) {
+    if (n.kind === "tag") return 3 + Math.sqrt(n.count || 1) * 1.9;
+    return 4;
+  }
+
+  function draw() {
+    var w = canvas.clientWidth;
+    var h = canvas.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+    var focus = focused();
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.scale(scale, scale);
+
+    ctx.strokeStyle = colors.edge;
+    ctx.globalAlpha = focus ? 0.12 : 0.35;
+    ctx.lineWidth = 1 / scale;
+    links.forEach(function (l) {
+      var s = byId[l.source];
+      var t = byId[l.target];
+      if (!s || !t) return;
+      if (focus && !(focus[l.source] && focus[l.target])) return;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(t.x, t.y);
+      ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+
+    nodes.forEach(function (n) {
+      var dim = focus && !focus[n.id];
+      var r = radius(n);
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = n.kind === "tag" ? colors.tag : (n.author === "agent" ? colors.agent : colors.note);
+      ctx.globalAlpha = dim ? 0.18 : 1;
+      ctx.fill();
+      if (n === hovered) {
+        ctx.lineWidth = 2 / scale;
+        ctx.strokeStyle = colors.text;
+        ctx.stroke();
+      }
+      var showLabel = n.kind === "tag" && (
+        focusTag === n.label || n === hovered || scale > 1.15 || (n.count || 0) >= 5
+      );
+      if (showLabel && (!dim || focusTag === n.label)) {
+        ctx.globalAlpha = dim ? 0.35 : 0.9;
+        ctx.fillStyle = colors.text;
+        ctx.font = (10 / scale) + "px ui-monospace, monospace";
+        ctx.fillText(n.label, n.x + r + 3, n.y + 3);
+      }
+    });
+    ctx.restore();
+  }
+
+  function frame() {
+    step();
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  function world(evt) {
+    var rect = canvas.getBoundingClientRect();
+    return {
+      x: (evt.clientX - rect.left - tx) / scale,
+      y: (evt.clientY - rect.top - ty) / scale
+    };
+  }
+
+  function pick(p) {
+    var best = null;
+    var bestD = Infinity;
+    nodes.forEach(function (n) {
+      var dx = n.x - p.x;
+      var dy = n.y - p.y;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d < radius(n) + 4 / scale && d < bestD) {
+        best = n;
+        bestD = d;
+      }
+    });
+    return best;
+  }
+
+  canvas.addEventListener("mousedown", function (evt) {
+    var p = world(evt);
+    var n = pick(p);
+    if (n) dragging = n;
+    else panning = {x: evt.clientX - tx, y: evt.clientY - ty};
+  });
+  canvas.addEventListener("mousemove", function (evt) {
+    var p = world(evt);
+    hovered = dragging || pick(p);
+    canvas.style.cursor = hovered ? "pointer" : "grab";
+    if (dragging) {
+      dragging.x = p.x;
+      dragging.y = p.y;
+      dragging.vx = dragging.vy = 0;
+    } else if (panning) {
+      tx = evt.clientX - panning.x;
+      ty = evt.clientY - panning.y;
+    }
+  });
+  window.addEventListener("mouseup", function () {
+    dragging = null;
+    panning = null;
+  });
+  canvas.addEventListener("wheel", function (evt) {
+    evt.preventDefault();
+    var factor = evt.deltaY < 0 ? 1.1 : 0.9;
+    scale = Math.min(4, Math.max(0.2, scale * factor));
+  }, {passive: false});
+  canvas.addEventListener("click", function (evt) {
+    var p = world(evt);
+    var n = pick(p);
+    if (!n) return;
+    if (n.kind === "tag") location.href = "/tags/" + encodeURIComponent(n.label);
+    else location.href = "/n/" + n.rel;
+  });
+
+  var save = document.getElementById("graph-save");
+  if (save) {
+    save.addEventListener("click", function () {
+      var a = document.createElement("a");
+      a.download = "abyss-graph.png";
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+    });
+  }
+
+  load();
+})();

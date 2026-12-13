@@ -55,6 +55,7 @@
   <button type="submit" form="note-form" class="save-note">{{if .Rel}}save{{else}}create{{end}}</button>
   <a class="cancel-note" href="{{if .Rel}}/n/{{.Rel}}{{else}}/{{end}}">cancel</a>
   {{end}}
+  <a class="graph-link" href="/graph">graph</a>
   <a class="new-note" href="/new">new note</a>
 </header>
 <main>
@@ -83,6 +84,7 @@
 <script defer src="/static/highlight.min.js"></script>
 <script defer src="/static/viewer.js"></script>
 <script defer src="/static/theme.js"></script>
+<script defer src="/static/graph.js"></script>
 <script defer src="/static/search.js"></script>
 {{if .Editor}}
 <script defer src="/static/editor.js"></script>

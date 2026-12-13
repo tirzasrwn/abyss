@@ -64,6 +64,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return cmdEdit(rest, stdin, stdout, stderr)
 	case "rm":
 		return cmdRm(rest, stdout, stderr)
+	case "tag":
+		return cmdTag(rest, stdout, stderr)
 	case "ls":
 		return cmdLs(rest, stdout, stderr)
 	case "projects", "tags":
