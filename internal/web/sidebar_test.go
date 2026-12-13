@@ -236,3 +236,10 @@ func TestNotePageHasFindBarOnlyInViewer(t *testing.T) {
 		t.Fatalf("editor should not render the find bar")
 	}
 }
+
+func TestGraphInfoSitsInsideTheCanvasBox(t *testing.T) {
+	body := getBody(t, "/graph")
+	if !strings.Contains(body, `class="graph-wrap"`) || !strings.Contains(body, `<div class="graph-overlay graph-info">`) {
+		t.Fatalf("graph status is not inside the canvas box")
+	}
+}

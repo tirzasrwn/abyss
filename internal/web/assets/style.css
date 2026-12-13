@@ -1722,3 +1722,18 @@ html[data-theme="macchiato"] .theme-toggle .i-sun { display: inline-block; }
   cursor: pointer;
 }
 .find-all:hover { color: var(--text); background: var(--surface0); }
+/* Graph: one bordered box holds the canvas, its status and its actions. */
+body:has(#graph-canvas) #page-browse { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.graph-wrap { position: relative; flex: 1; min-height: 0; }
+#graph-canvas { height: 100%; }
+.graph-overlay { position: absolute; z-index: 5; display: flex; align-items: center; gap: 0.5rem; }
+.graph-info {
+  top: 0.6rem;
+  left: 0.6rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--surface0);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--mantle) 85%, transparent);
+}
+.graph-actions { top: 0.6rem; right: 0.6rem; }
+.graph-panel[hidden], .graph-save[hidden] { display: none; }

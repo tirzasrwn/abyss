@@ -388,13 +388,24 @@ function abyssSearchArticle(note, q, tokens) {
   var headerInput = document.querySelector('header.site form.search input[name="q"]');
   var timer = null;
 
-  document.addEventListener('abyss:find', function (event) {
-    var d = event.detail || {};
-    count.textContent = d.total ? ((d.index < 0 ? 0 : d.index + 1) + '/' + d.total) : '0/0';
-  });
+  // The counter is read straight from the DOM, so it stays right even if the
+  // viewer's event is missed (for example after an in-place cache restore).
+  function refreshCount() {
+    var all = document.querySelectorAll('.note-body mark');
+    var current = document.querySelectorAll('.note-body mark.current');
+    var index = current.length ? Array.prototype.indexOf.call(all, current[0]) + 1 : 0;
+    count.textContent = all.length ? index + '/' + all.length : '0/0';
+  }
+
+  document.addEventListener('abyss:find', refreshCount);
 
   function run() {
-    if (window.abyssViewer && window.abyssViewer.find) window.abyssViewer.find(input.value.trim());
+    if (!window.abyssViewer || !window.abyssViewer.find) {
+      count.textContent = 'reload';
+      return;
+    }
+    window.abyssViewer.find(input.value.trim());
+    refreshCount();
   }
 
   function open() {
@@ -415,18 +426,23 @@ function abyssSearchArticle(note, q, tokens) {
     timer = window.setTimeout(run, 120);
   });
 
+  function step(delta) {
+    if (window.abyssViewer && window.abyssViewer.findStep) window.abyssViewer.findStep(delta);
+    refreshCount();
+  }
+
   input.addEventListener('keydown', function (event) {
     if (event.key === 'Enter') {
       event.preventDefault();
-      if (window.abyssViewer) window.abyssViewer.findStep(event.shiftKey ? -1 : 1);
+      step(event.shiftKey ? -1 : 1);
     } else if (event.key === 'Escape') {
       event.preventDefault();
       shut();
     }
   });
 
-  prev.addEventListener('click', function () { if (window.abyssViewer) window.abyssViewer.findStep(-1); });
-  next.addEventListener('click', function () { if (window.abyssViewer) window.abyssViewer.findStep(1); });
+  prev.addEventListener('click', function () { step(-1); });
+  next.addEventListener('click', function () { step(1); });
   close.addEventListener('click', shut);
   all.addEventListener('click', function () {
     var q = input.value.trim();
