@@ -1532,3 +1532,41 @@ body:has(.list-foot) main { padding-bottom: 0; }
 .delete .icon-btn { padding: 0; }
 .icon-btn { font-size: 1.15rem; }
 .icon-btn { font-size: 1.35rem; font-weight: 600; }
+/* Bigger glyphs in the icon buttons; the theme toggle carries a mode colour. */
+.icon-btn { font-size: 1.5rem; }
+.theme-toggle[data-mode="dark"] { color: var(--yellow); }
+.theme-toggle[data-mode="light"] { color: var(--lavender); }
+/* Icons are drawn, not typed: one size and stroke for every action button. */
+.icon-btn svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.theme-toggle { color: var(--lavender); }
+.theme-toggle[data-mode="dark"] { color: var(--yellow); }
+.theme-toggle .i-sun { display: none; }
+.theme-toggle[data-mode="dark"] .i-sun { display: inline-block; }
+.theme-toggle[data-mode="dark"] .i-moon { display: none; }
+/* The active search box reads as focused even for a mouse click. */
+form.search input:focus {
+  border-color: var(--lavender);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lavender) 25%, transparent);
+  outline: none;
+}
+/* Short pages (last page of the list) still end with the footer at the viewport
+ * bottom: the content column stretches and the footer takes the slack. */
+body:has(.list-foot) .main > main {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 3.6rem);
+}
+body:has(.list-foot) #page-browse {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+body:has(.list-foot) .list-foot { margin-top: auto; }

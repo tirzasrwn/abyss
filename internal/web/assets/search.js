@@ -309,6 +309,12 @@ function abyssSearchArticle(note, q, tokens) {
     home.hidden = true;
     browse.hidden = false;
     results.textContent = '';
+    if (window.abyssViewer && window.abyssViewer.unmark) window.abyssViewer.unmark();
+    var url = new URL(window.location.href);
+    if (url.searchParams.has('q')) {
+      url.searchParams.delete('q');
+      window.history.replaceState(null, '', url);
+    }
   }
 
   function search(q) {

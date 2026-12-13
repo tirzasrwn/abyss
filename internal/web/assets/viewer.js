@@ -534,6 +534,22 @@
     queryHits[0].scrollIntoView({ block: "center" });
   }
 
+  // Clearing the search box removes the in-note marks again, so a deleted
+  // query does not leave the note looking selected.
+  function unmark() {
+    var marks = document.querySelectorAll(".note-body mark");
+    Array.prototype.forEach.call(marks, function (mark) {
+      if (!mark.parentNode) return;
+      mark.parentNode.replaceChild(document.createTextNode(mark.textContent), mark);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".note-body .viewer-status"), function (status) {
+      status.remove();
+    });
+    queryHits = [];
+    queryIndex = -1;
+    if (document.body) document.body.setAttribute("data-q", "");
+  }
+
   function initGlobals() {
     if (globalsReady) return;
     globalsReady = true;
@@ -590,7 +606,7 @@
     if (root === document) updateProgress();
   }
 
-  window.abyssViewer = { enhance: enhance, retheme: rerenderMermaid };
+  window.abyssViewer = { enhance: enhance, retheme: rerenderMermaid, unmark: unmark };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () { enhance(document); });

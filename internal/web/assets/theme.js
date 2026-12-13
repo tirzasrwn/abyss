@@ -15,7 +15,7 @@
 
   function paint() {
     var dark = isDark();
-    button.textContent = dark ? "☀" : "☾";
+    button.dataset.mode = dark ? "dark" : "light";
     var label = dark ? "switch to light theme" : "switch to dark theme";
     button.setAttribute("aria-label", label);
     button.title = label;
