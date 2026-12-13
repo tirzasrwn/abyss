@@ -161,8 +161,7 @@
   function updatePanel() {
     var panel = document.getElementById("graph-panel");
     var label = document.getElementById("graph-panel-label");
-    var open = document.getElementById("graph-panel-open");
-    if (!panel || !label || !open) return;
+    if (!panel || !label) return;
     var node = focusNode();
     if (!node) {
       panel.hidden = true;
@@ -170,10 +169,10 @@
     }
     if (node.kind === "tag") {
       label.textContent = "tag " + node.label + " · " + (node.count || 0) + ((node.count || 0) === 1 ? " note" : " notes");
-      open.href = "/tags/" + encodeURIComponent(node.label);
+      panel.href = "/tags/" + encodeURIComponent(node.label);
     } else {
       label.textContent = node.label;
-      open.href = "/n/" + node.rel;
+      panel.href = "/n/" + node.rel;
     }
     panel.hidden = false;
   }

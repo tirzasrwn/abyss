@@ -1242,5 +1242,5 @@ body:has(#graph-canvas) main { height: calc(100dvh - 3.35rem); display: flex; fl
   font-size: 0.8rem;
   z-index: 5;
 }
-.graph-panel a { color: var(--accent); }
+.graph-panel:hover { color: var(--text); }
 body:has(#graph-canvas) main { position: relative; }
