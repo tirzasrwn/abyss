@@ -431,14 +431,28 @@ function abyssSearchArticle(note, q, tokens) {
     refreshCount();
   }
 
+  // Enter confirms the query like vim: highlights and the counter stay, the
+  // input gives up focus so n / N move between matches.
+  function commit() {
+    if (timer) window.clearTimeout(timer);
+    timer = null;
+    run();
+    input.blur();
+  }
+
   input.addEventListener('keydown', function (event) {
     if (event.key === 'Enter') {
       event.preventDefault();
-      step(event.shiftKey ? -1 : 1);
+      commit();
+      if (event.shiftKey) step(-1);
     } else if (event.key === 'Escape') {
       event.preventDefault();
       shut();
     }
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !bar.hidden && event.target !== input) shut();
   });
 
   prev.addEventListener('click', function () { step(-1); });
