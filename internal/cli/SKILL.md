@@ -103,14 +103,6 @@ running (10 minutes after the last write). When the remote must be current right
 away, run `abyss sync`. A conflict is reported with the file list, never
 auto-resolved.
 
-## Migration
-
-The repo moved from a single `project:` key to `tags:`. Run
-`abyss migrate-tags --dry-run` to see what would change, then `abyss migrate-tags`
-to rewrite legacy notes in one commit. `project:` is never written again; the
-reader still folds a stray one into tags. Notes without any old project get the
-`untagged` tag. The command refuses a dirty worktree and is idempotent.
-
 ## Output
 
 - `ls` prints `rel<TAB>tags<TAB>title`.

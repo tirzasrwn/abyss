@@ -16,7 +16,7 @@ func TestSkillPrintsEmbeddedDoc(t *testing.T) {
 	if out != SkillDoc() {
 		t.Fatalf("stdout differs from embedded doc")
 	}
-	for _, want := range []string{"abyss tags", "abyss context", "abyss new", "abyss sync", "--tag", "migrate-tags"} {
+	for _, want := range []string{"abyss tags", "abyss context", "abyss new", "abyss sync", "--tag"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("doc missing %q", want)
 		}

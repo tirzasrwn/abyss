@@ -377,42 +377,6 @@ func cmdTags(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func cmdMigrateTags(args []string, stdout, stderr io.Writer) int {
-	p, err := parseArgs(args, nil, []string{"dry-run"})
-	if err != nil {
-		return usage(stderr, err.Error())
-	}
-	if len(p.pos) != 0 {
-		return usage(stderr, "migrate-tags takes no positional arguments")
-	}
-	e, err := openEnv()
-	if err != nil {
-		return fail(stderr, err)
-	}
-	if clean, files, err := e.repo.Clean(); err != nil {
-		return fail(stderr, err)
-	} else if !clean {
-		return fail(stderr, fmt.Errorf("%w: %s", gitx.ErrDirty, strings.Join(files, ", ")))
-	}
-	rep, err := store.MigrateTags(e.repo.Dir, e.repo, p.bools["dry-run"])
-	if err != nil {
-		return fail(stderr, err)
-	}
-	for _, ch := range rep.Notes {
-		project := ch.Project
-		if project == "" {
-			project = "(none)"
-		}
-		if ch.Untagged {
-			fmt.Fprintf(stdout, "%s: %s → untagged\n", ch.Rel, project)
-			continue
-		}
-		fmt.Fprintf(stdout, "%s: project=%s → tags=%v\n", ch.Rel, ch.Project, ch.Tags)
-	}
-	fmt.Fprintf(stdout, "changed %d, untagged %d\n", len(rep.Changed), len(rep.Untagged))
-	return 0
-}
-
 func cmdSearch(args []string, stdout, stderr io.Writer) int {
 	p, err := parseArgs(args, []string{"tag", "project", "limit"}, []string{"json"})
 	if err != nil {

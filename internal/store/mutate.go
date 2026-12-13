@@ -175,3 +175,29 @@ func (s *Store) exists(rel string) bool {
 }
 
 func (s *Store) write(n Note) error { return writeNoteFile(s.repo, n) }
+
+// writeNoteFile writes a note atomically (temp file + rename).
+func writeNoteFile(repo string, n Note) error {
+	path := filepath.Join(repo, filepath.FromSlash(n.Rel))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".abyss-*")
+	if err != nil {
+		return err
+	}
+	if _, err := tmp.Write(n.Format()); err != nil {
+		tmp.Close()
+		os.Remove(tmp.Name())
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmp.Name())
+		return err
+	}
+	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
+		os.Remove(tmp.Name())
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
+}
