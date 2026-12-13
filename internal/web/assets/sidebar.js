@@ -1,6 +1,5 @@
-/* Sidebar toggle: one attribute on <html> controls the layout, and the choice
-   survives reloads. The initial state is applied by the inline head script so
-   the sidebar never flashes before paint. */
+/* Sidebar toggle: expanded (labels) or rail (icons only). The initial state is
+   applied by the inline head script so the sidebar never flashes before paint. */
 (function () {
   "use strict";
 
@@ -8,21 +7,24 @@
   if (!button) return;
   var root = document.documentElement;
 
-  function shown() {
-    return root.getAttribute("data-sidebar") !== "hidden";
+  function railed() {
+    return root.getAttribute("data-sidebar") === "rail";
   }
 
-  function set(on) {
-    if (on) root.removeAttribute("data-sidebar");
-    else root.setAttribute("data-sidebar", "hidden");
-    button.setAttribute("aria-expanded", String(on));
+  function setRail(on) {
+    if (on) root.setAttribute("data-sidebar", "rail");
+    else root.removeAttribute("data-sidebar");
+    button.setAttribute("aria-expanded", String(!on));
+    var label = on ? "expand sidebar" : "collapse sidebar";
+    button.setAttribute("aria-label", label);
+    button.title = label;
     try {
-      localStorage.setItem("abyss-sidebar", on ? "shown" : "hidden");
+      localStorage.setItem("abyss-sidebar", on ? "rail" : "shown");
     } catch (e) {}
   }
 
-  button.setAttribute("aria-expanded", String(shown()));
+  setRail(railed());
   button.addEventListener("click", function () {
-    set(!shown());
+    setRail(!railed());
   });
 })();

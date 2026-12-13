@@ -79,7 +79,7 @@ Server-rendered pages on loopback only (foreign `Host` headers are rejected,
 mutating requests must be same-origin). Catppuccin Latte/Macchiato follows the
 system color scheme. Navigation, the `all / agent / human` author filter (every
 list, via `?author=`), sync status and the theme switch live in a left sidebar
-that can be hidden from the top bar and remembers the choice. Editing uses a
+that collapses to an icon rail (toggle at its top) and remembers the choice. Editing uses a
 vendored CodeMirror; preview is rendered by the same Go renderer as the
 published note.
 

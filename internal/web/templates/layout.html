@@ -10,8 +10,8 @@
       if (t === "dark") root.setAttribute("data-theme", "macchiato");
       else if (t === "light") root.setAttribute("data-theme", "latte");
       var s = localStorage.getItem("abyss-sidebar");
-      if (s === "hidden" || (!s && window.matchMedia("(max-width: 900px)").matches)) {
-        root.setAttribute("data-sidebar", "hidden");
+      if (s === "rail" || (!s && window.matchMedia("(max-width: 900px)").matches)) {
+        root.setAttribute("data-sidebar", "rail");
       }
     } catch (e) {}
     var explicit = root.getAttribute("data-theme");
@@ -42,12 +42,29 @@
 <body class="{{if .Editor}}editor-page{{end}}{{if .Note}} toc-closed{{end}}" data-q="{{.Query}}" data-rel="{{.Rel}}" data-author="{{.AuthorFilter}}">
 <div class="app">
 <aside class="side" id="sidebar">
-  <a class="brand" href="{{authorURL "/" .AuthorFilter}}">abyss</a>
-  <a class="new-note" href="/new">+ new note</a>
+  <div class="side-head">
+    <a class="brand" href="{{authorURL "/" .AuthorFilter}}"><span class="logo">ab</span><span class="brand-name">abyss</span></a>
+    <button type="button" id="sidebar-toggle" class="side-toggle" aria-controls="sidebar" aria-expanded="true" aria-label="collapse sidebar" title="collapse sidebar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg>
+    </button>
+  </div>
+  <a class="new-note" href="/new" title="new note">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    <span class="nav-label">new note</span>
+  </a>
   <nav class="side-nav" aria-label="sections">
-    <a{{if eq .Nav "notes"}} class="active"{{end}} href="{{authorURL "/" .AuthorFilter}}">notes</a>
-    <a{{if eq .Nav "tags"}} class="active"{{end}} href="{{authorURL "/tags" .AuthorFilter}}">tags</a>
-    <a{{if eq .Nav "graph"}} class="active"{{end}} href="{{authorURL "/graph" .AuthorFilter}}">graph</a>
+    <a{{if eq .Nav "notes"}} class="active"{{end}} href="{{authorURL "/" .AuthorFilter}}" title="notes">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>
+      <span class="nav-label">notes</span>
+    </a>
+    <a{{if eq .Nav "tags"}} class="active"{{end}} href="{{authorURL "/tags" .AuthorFilter}}" title="tags">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l9 9-7 7z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>
+      <span class="nav-label">tags</span>
+    </a>
+    <a{{if eq .Nav "graph"}} class="active"{{end}} href="{{authorURL "/graph" .AuthorFilter}}" title="graph">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="8" r="2.2"/><circle cx="11" cy="18" r="2.2"/><path d="M8 7l8 0M7 8l3 8M16 10l-4 6"/></svg>
+      <span class="nav-label">graph</span>
+    </a>
   </nav>
   <div class="side-group">
     <div class="side-label">author</div>
@@ -76,7 +93,6 @@
 </aside>
 <div class="main">
 <header class="site">
-  <button type="button" id="sidebar-toggle" class="sidebar-toggle" aria-label="toggle sidebar" aria-controls="sidebar" aria-expanded="true" title="toggle sidebar">☰</button>
   <form class="search" action="/search" method="get" role="search">
     <input type="search" name="q" value="{{.Query}}" placeholder="search notes" aria-label="search notes" autocomplete="off">
     {{if .AuthorFilter}}<input type="hidden" name="author" value="{{.AuthorFilter}}">{{end}}
