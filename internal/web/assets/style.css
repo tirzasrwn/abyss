@@ -1443,3 +1443,8 @@ body:has(.list-foot) main { padding-bottom: 0; }
 .list-foot { padding-bottom: 0.8rem; }
 /* The top bar stays put while the list or a note scrolls under it. */
 .main > header.site { position: sticky; top: 0; }
+/* The header dropdown now carries the same result cards as /search and the
+ * home page, so it needs their width and a scroll region. */
+.quick { width: min(46rem, 90vw); padding: 0.6rem 0.7rem; }
+.quick .search-note { padding: 0.45rem 0; }
+.quick .search-note-title { font-size: 0.95rem; }

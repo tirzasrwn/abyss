@@ -299,35 +299,10 @@ function abyssSearchArticle(note, q, tokens) {
       hide();
       return;
     }
-    notes.slice(0, 8).forEach(function (note) {
-      var hit = document.createElement("article");
-      hit.className = "hit quick-row";
-
-      var heading = document.createElement("h2");
-      var link = document.createElement("a");
-      link.className = "quick-link";
-      link.href = "/n/" + note.rel + "?q=" + encodeURIComponent(q);
-      link.textContent = note.title || note.rel;
-      heading.appendChild(link);
-      hit.appendChild(heading);
-
-      var meta = document.createElement("p");
-      meta.className = "meta";
-      var parts = [];
-      if (note.tags && note.tags.length) parts.push(note.tags.join(" · "));
-      if (note.matches && note.matches.length) {
-        parts.push(note.matches.length + " match");
-      }
-      meta.textContent = parts.join(" — ");
-      hit.appendChild(meta);
-
-      if (note.matches && note.matches.length) {
-        var snippet = document.createElement("p");
-        snippet.className = "snippet";
-        snippet.textContent = note.matches[0].snippet;
-        hit.appendChild(snippet);
-      }
-      box.appendChild(hit);
+    // Same card as /search and the home page: every matching line, marked.
+    var tokens = abyssTokens(q);
+    notes.forEach(function (note) {
+      box.appendChild(abyssSearchArticle(note, q, tokens));
     });
     box.hidden = false;
   }
@@ -351,7 +326,7 @@ function abyssSearchArticle(note, q, tokens) {
   });
 
   input.addEventListener('keydown', function (event) {
-    var rows = box.querySelectorAll("a.quick-link");
+    var rows = box.querySelectorAll("a.search-note-title, a.search-match");
     if (event.key === 'Escape') {
       hide();
       return;
@@ -364,7 +339,7 @@ function abyssSearchArticle(note, q, tokens) {
   });
 
   box.addEventListener('keydown', function (event) {
-    var rows = Array.prototype.slice.call(box.querySelectorAll("a.quick-link"));
+    var rows = Array.prototype.slice.call(box.querySelectorAll("a.search-note-title, a.search-match"));
     var i = rows.indexOf(document.activeElement);
     if (event.key === 'ArrowDown') {
       event.preventDefault();
