@@ -41,7 +41,7 @@
 {{range .}}
   <li>
     <a href="/n/{{.Rel}}">{{.Title}}</a>
-    <span class="meta">{{.Author}} · {{.Updated.Format "2006-01-02"}}</span>
+    <span class="meta">{{.Author}} · {{.Updated.Format "2006-01-02 15:04"}}</span>
     {{range .Tags}}<a class="tag" href="/tags/{{.}}">{{.}}</a> {{end}}
   </li>
 {{end}}
