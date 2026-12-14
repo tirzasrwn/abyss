@@ -60,6 +60,7 @@ func TestStyleHasViewerTokens(t *testing.T) {
 		".mermaid",
 		".mermaid-error",
 		"max-height: 75vh",
+		"padding-top: 50vh",
 		"calc(50vh + 1rem)",
 		".overlay",
 		"mark",

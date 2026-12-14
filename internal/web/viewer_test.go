@@ -238,6 +238,8 @@ func TestViewerJSPinsContract(t *testing.T) {
 		`scrollIntoView({ block: "center", behavior: "smooth" })`,
 		"history.replaceState",
 		"updateActiveToc",
+		"startPastTopGap",
+		"contentStart",
 		"window.abyssViewer",
 	} {
 		if !strings.Contains(src, want) {

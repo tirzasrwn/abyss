@@ -536,29 +536,77 @@
     overlay(el, !el.classList.contains("open"));
   }
 
+  // The note pages pad half a viewport above and below the text so its first
+  // and last lines can sit in the middle; progress measures the text, not the
+  // padding.
+  // Distance from the content box's top to the first heading, set when the
+  // note opens; progress counts text, not the gap above it.
+  var contentStart = 0;
+
+  function contentPadding() {
+    var main = document.querySelector("main");
+    if (!main) return { top: 0, bottom: 0 };
+    var style = getComputedStyle(main);
+    return {
+      top: parseFloat(style.paddingTop) || 0,
+      bottom: parseFloat(style.paddingBottom) || 0
+    };
+  }
+
   function updateProgress() {
     var bar = document.getElementById("progress");
     if (!bar) return;
     show(bar);
-    var max = document.documentElement.scrollHeight - window.innerHeight;
-    var ratio = max > 0 ? window.scrollY / max : 0;
+    var pad = contentPadding();
+    var start = pad.top + contentStart;
+    var max = document.documentElement.scrollHeight - window.innerHeight - start - pad.bottom;
+    var pos = window.scrollY - start;
+    var ratio = max > 0 ? pos / max : 0;
     ratio = Math.min(1, Math.max(0, ratio));
     bar.style.width = (ratio * 100).toFixed(2) + "%";
+  }
+
+  // A note page opens past the top gap, so the title starts at the top edge as
+  // before; scrolling up from there reveals the gap and centres the title.
+  // The gap is measured from the first heading: a fixed half viewport would
+  // leave a note with a tag row and a long title off centre.
+  function startPastTopGap() {
+    if (location.hash) return;
+    var main = document.querySelector("main");
+    if (!main) return;
+    var pad = contentPadding().top;
+    if (pad <= 0 || window.scrollY > 1) return;
+    var first = main.querySelector(".note-body h1, .note-body h2, article header h1");
+    if (!first) {
+      setScrollTop(pad);
+      return;
+    }
+    var rect = first.getBoundingClientRect();
+    var offset = rect.top + window.scrollY - pad;
+    var wanted = Math.max(0, Math.round(window.innerHeight / 2 - rect.height / 2 - offset));
+    if (wanted !== pad) {
+      main.style.paddingTop = wanted + "px";
+      pad = wanted;
+    }
+    contentStart = offset;
+    setScrollTop(pad + offset);
   }
 
   function scrollStep() {
     return Math.max(120, Math.round(window.innerHeight * 0.2));
   }
 
-  // d/u scroll a half page per press and keep scrolling while the key is held.
-  // A plain smooth scrollBy restarts its animation on every key repeat, so a
+  // d/u and j/k scroll per press and keep scrolling while the key is held. A
+  // plain smooth scrollBy restarts its animation on every key repeat, so a
   // held key crawls; gliding toward an accumulated target and switching to a
   // fixed-speed hold on the first repeat keeps both presses and holds smooth.
   var GLIDE_EASE = 0.25;
-  var HOLD_SPEED = 1.6; // px per millisecond
+  var HOLD_SPEED = 1.6; // px per millisecond for d/u
+  var LINE_HOLD_SPEED = 0.7; // px per millisecond for j/k
   var glideTarget = null;
   var glideFrame = 0;
   var holdDir = 0;
+  var holdSpeed = HOLD_SPEED;
   var holdFrame = 0;
   var holdLast = 0;
 
@@ -602,13 +650,14 @@
     if (!holdLast) holdLast = now;
     var dt = Math.min(now - holdLast, 64);
     holdLast = now;
-    setScrollTop(window.scrollY + holdDir * HOLD_SPEED * dt);
+    setScrollTop(window.scrollY + holdDir * holdSpeed * dt);
     holdFrame = window.requestAnimationFrame(holdStep);
   }
 
-  function startHold(dir) {
+  function startHold(dir, speed) {
     if (holdDir) return;
     holdDir = dir;
+    holdSpeed = speed || HOLD_SPEED;
     glideTarget = null;
     holdLast = 0;
     holdFrame = window.requestAnimationFrame(holdStep);
@@ -620,6 +669,10 @@
 
   function halfPage(down) {
     glideBy((down ? 1 : -1) * Math.round(window.innerHeight / 2));
+  }
+
+  function lineScroll(down) {
+    glideBy((down ? 1 : -1) * scrollStep());
   }
 
   // yy: the note's absolute path on disk, shown and copied, like jr's ctrl+g.
@@ -764,11 +817,13 @@
 
     switch (event.key) {
       case "j":
-        window.scrollBy({ top: scrollStep(), behavior: "smooth" });
+        if (event.repeat) startHold(1, LINE_HOLD_SPEED);
+        else lineScroll(true);
         event.preventDefault();
         break;
       case "k":
-        window.scrollBy({ top: -scrollStep(), behavior: "smooth" });
+        if (event.repeat) startHold(-1, LINE_HOLD_SPEED);
+        else lineScroll(false);
         event.preventDefault();
         break;
       case "d":
@@ -966,7 +1021,7 @@
     });
     document.addEventListener("keydown", onKey);
     document.addEventListener("keyup", function (event) {
-      if (event.key === "d" || event.key === "u") stopHold();
+      if (event.key === "d" || event.key === "u" || event.key === "j" || event.key === "k") stopHold();
     });
     window.addEventListener("blur", stopHold);
     bindZoom();
@@ -1005,7 +1060,10 @@
     highlightCode(root);
     setupMermaid(root);
     highlightQuery(root);
-    if (root === document) updateProgress();
+    if (root === document) {
+      startPastTopGap();
+      updateProgress();
+    }
   }
 
   window.abyssViewer = { enhance: enhance, retheme: rerenderMermaid, unmark: unmark, find: find, findStep: findStep };

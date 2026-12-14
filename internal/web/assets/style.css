@@ -159,10 +159,15 @@ main {
   body:has(nav.toc:not([hidden])) main { padding-right: 17rem; }
 }
 
-/* A TOC jump centres its heading, and jiaoren lets the last section reach the
- * middle of the window too; without scrollable room below, the browser clamps
- * the jump against the bottom edge. */
-body.note-page main { padding-bottom: calc(50vh + 1rem); }
+/* A TOC jump centres its heading, and jiaoren lets the first and last
+ * sections reach the middle of the window too: half a viewport of blank space
+ * on each side gives the browser room to centre them instead of clamping
+ * against the edges. The reader starts scrolled past the top gap so a note
+ * still opens with its title at the top. */
+body.note-page main {
+  padding-top: 50vh;
+  padding-bottom: calc(50vh + 1rem);
+}
 
 h1, h2, h3, h4, h5, h6 {
   line-height: 1.25;
