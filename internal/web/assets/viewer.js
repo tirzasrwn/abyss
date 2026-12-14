@@ -171,6 +171,7 @@
         event.preventDefault();
         document.body.classList.remove("toc-open");
         heading.scrollIntoView({ block: "center", behavior: "smooth" });
+        updateActiveToc();
         if (window.history && window.history.replaceState) {
           window.history.replaceState(null, "", "#" + heading.id);
         } else {
@@ -186,19 +187,29 @@
     toc.appendChild(list);
     links[0].classList.add("active");
 
-    if (!("IntersectionObserver" in window)) return;
-    var byHeading = new Map();
-    headings.forEach(function (heading, i) { byHeading.set(heading, links[i]); });
-    var observer = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (!entry.isIntersecting) return;
-        links.forEach(function (link) { link.classList.remove("active"); });
-        var link = byHeading.get(entry.target);
-        if (link) link.classList.add("active");
-      });
-    }, { rootMargin: "0px 0px -70% 0px", threshold: 0 });
-    headings.forEach(function (heading) { observer.observe(heading); });
-    trackObserver(scope, observer);
+    tocHeadings = headings;
+    tocLinks = links;
+    updateActiveToc();
+  }
+
+  var tocHeadings = [];
+  var tocLinks = [];
+
+  // The active entry is the last heading at or above the middle of the window,
+  // which is where a TOC jump parks its target: an IntersectionObserver band
+  // near the top would keep the previous section lit after such a jump.
+  function updateActiveToc() {
+    if (!tocLinks.length) return;
+    var mid = window.innerHeight / 2;
+    var index = 0;
+    for (var i = 0; i < tocHeadings.length; i++) {
+      if (!tocHeadings[i].isConnected) continue;
+      if (tocHeadings[i].getBoundingClientRect().top > mid) break;
+      index = i;
+    }
+    tocLinks.forEach(function (link, i) {
+      link.classList.toggle("active", i === index);
+    });
   }
 
   function highlightCode(scope) {
@@ -539,8 +550,76 @@
     return Math.max(120, Math.round(window.innerHeight * 0.2));
   }
 
+  // d/u scroll a half page per press and keep scrolling while the key is held.
+  // A plain smooth scrollBy restarts its animation on every key repeat, so a
+  // held key crawls; gliding toward an accumulated target and switching to a
+  // fixed-speed hold on the first repeat keeps both presses and holds smooth.
+  var GLIDE_EASE = 0.25;
+  var HOLD_SPEED = 1.6; // px per millisecond
+  var glideTarget = null;
+  var glideFrame = 0;
+  var holdDir = 0;
+  var holdFrame = 0;
+  var holdLast = 0;
+
+  function maxScroll() {
+    return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  }
+
+  // html{scroll-behavior:smooth} would animate every programmatic scroll, so a
+  // per-frame glide call would restart that animation each frame and crawl.
+  // "instant" keeps the rAF loop in charge of the motion.
+  function setScrollTop(y) {
+    window.scrollTo({ top: y, left: 0, behavior: "instant" });
+  }
+
+  function glideStep() {
+    if (glideTarget == null) {
+      glideFrame = 0;
+      return;
+    }
+    var diff = glideTarget - window.scrollY;
+    if (Math.abs(diff) <= 1) {
+      glideTarget = null;
+      glideFrame = 0;
+      return;
+    }
+    setScrollTop(window.scrollY + diff * GLIDE_EASE);
+    glideFrame = window.requestAnimationFrame(glideStep);
+  }
+
+  function glideBy(delta) {
+    var base = glideTarget == null ? window.scrollY : glideTarget;
+    glideTarget = Math.min(maxScroll(), Math.max(0, base + delta));
+    if (!glideFrame) glideFrame = window.requestAnimationFrame(glideStep);
+  }
+
+  function holdStep(now) {
+    if (!holdDir) {
+      holdFrame = 0;
+      return;
+    }
+    if (!holdLast) holdLast = now;
+    var dt = Math.min(now - holdLast, 64);
+    holdLast = now;
+    setScrollTop(window.scrollY + holdDir * HOLD_SPEED * dt);
+    holdFrame = window.requestAnimationFrame(holdStep);
+  }
+
+  function startHold(dir) {
+    if (holdDir) return;
+    holdDir = dir;
+    glideTarget = null;
+    holdLast = 0;
+    holdFrame = window.requestAnimationFrame(holdStep);
+  }
+
+  function stopHold() {
+    holdDir = 0;
+  }
+
   function halfPage(down) {
-    window.scrollBy({ top: (down ? 1 : -1) * Math.round(window.innerHeight / 2), behavior: "smooth" });
+    glideBy((down ? 1 : -1) * Math.round(window.innerHeight / 2));
   }
 
   // yy: the note's absolute path on disk, shown and copied, like jr's ctrl+g.
@@ -666,7 +745,8 @@
       // vim's half-page scroll: ctrl+d down, ctrl+u up.
       if (event.ctrlKey && !event.metaKey && !event.altKey && !zoomOpen() &&
           (event.key === "d" || event.key === "u")) {
-        halfPage(event.key === "d");
+        if (event.repeat) startHold(event.key === "d" ? 1 : -1);
+        else halfPage(event.key === "d");
         event.preventDefault();
       }
       return;
@@ -692,11 +772,13 @@
         event.preventDefault();
         break;
       case "d":
-        halfPage(true);
+        if (event.repeat) startHold(1);
+        else halfPage(true);
         event.preventDefault();
         break;
       case "u":
-        halfPage(false);
+        if (event.repeat) startHold(-1);
+        else halfPage(false);
         event.preventDefault();
         break;
       case "g":
@@ -873,12 +955,20 @@
       window.requestAnimationFrame(function () {
         ticking = false;
         updateProgress();
+        updateActiveToc();
       });
     }
 
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", updateProgress);
+    window.addEventListener("resize", function () {
+      updateProgress();
+      updateActiveToc();
+    });
     document.addEventListener("keydown", onKey);
+    document.addEventListener("keyup", function (event) {
+      if (event.key === "d" || event.key === "u") stopHold();
+    });
+    window.addEventListener("blur", stopHold);
     bindZoom();
     bindTocToggle();
     var help = document.getElementById("help");
