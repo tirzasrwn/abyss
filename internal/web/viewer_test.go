@@ -239,6 +239,7 @@ func TestViewerJSPinsContract(t *testing.T) {
 		"history.replaceState",
 		"updateActiveToc",
 		"startPastTopGap",
+		"data-zoom-bound",
 		"contentStart",
 		"window.abyssViewer",
 	} {

@@ -538,6 +538,8 @@ article.hit h2 a:hover { color: var(--blue); }
   height: auto;
 }
 
+.note-body pre.mermaid.mermaid-rendered { cursor: zoom-in; }
+
 .mermaid-error {
   margin: 0.5rem 0 0;
   padding-top: 0.5rem;

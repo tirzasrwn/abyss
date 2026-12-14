@@ -288,6 +288,18 @@
       block.setAttribute("data-mermaid-state", "done");
       block.classList.add("mermaid-rendered");
       block.setAttribute("aria-label", "diagram");
+      // Bind the popup on the block itself: a delegated document listener can
+      // miss clicks whose target renders inside the SVG (foreignObject labels,
+      // tspans), and every rendered block gets exactly one binding here.
+      if (!block.getAttribute("data-zoom-bound")) {
+        block.setAttribute("data-zoom-bound", "1");
+        block.addEventListener("click", function (event) {
+          var inner = block.querySelector("svg");
+          if (!inner) return;
+          event.preventDefault();
+          openZoom(inner);
+        });
+      }
     }).catch(function (err) {
       mermaidFailed(block, err, id);
     });
@@ -513,14 +525,6 @@
   }
 
   function bindZoom() {
-    document.addEventListener("click", function (event) {
-      var diagram = event.target.closest ? event.target.closest(".note-body pre.mermaid.mermaid-rendered") : null;
-      if (!diagram) return;
-      var svg = diagram.querySelector("svg");
-      if (!svg) return;
-      event.preventDefault();
-      openZoom(svg);
-    });
     var el = zoomEl();
     if (el) {
       el.addEventListener("click", function (event) {
