@@ -224,6 +224,27 @@
     block.appendChild(line);
   }
 
+  // Mermaid v10 sizes a pie's viewBox from the chart plus legend but centres
+  // the title on the chart alone, so a long title runs off the left edge and
+  // is clipped. Grow the viewBox to the real content box instead of clipping.
+  function widenMermaidViewBox(svg) {
+    if (!svg || !svg.viewBox || !svg.viewBox.baseVal) return;
+    var box;
+    try {
+      box = svg.getBBox();
+    } catch (err) {
+      return;
+    }
+    if (!box || !(box.width > 0) || !(box.height > 0)) return;
+    var vb = svg.viewBox.baseVal;
+    var x = Math.min(vb.x, box.x);
+    var y = Math.min(vb.y, box.y);
+    var right = Math.max(vb.x + vb.width, box.x + box.width);
+    var bottom = Math.max(vb.y + vb.height, box.y + box.height);
+    if (x === vb.x && y === vb.y && right === vb.x + vb.width && bottom === vb.y + vb.height) return;
+    svg.setAttribute("viewBox", x + " " + y + " " + (right - x) + " " + (bottom - y));
+  }
+
   function renderMermaid(block) {
     if (block.getAttribute("data-mermaid-state")) return;
     if (!window.mermaid) return;
@@ -242,6 +263,7 @@
       var svg = out && out.svg ? out.svg : String(out || "");
       if (!svg) throw new Error("empty diagram");
       block.innerHTML = svg;
+      widenMermaidViewBox(block.querySelector("svg"));
       block.setAttribute("data-mermaid-state", "done");
       block.classList.add("mermaid-rendered");
       block.setAttribute("aria-label", "diagram");
@@ -507,6 +529,10 @@
     return Math.max(120, Math.round(window.innerHeight * 0.2));
   }
 
+  function halfPage(down) {
+    window.scrollBy({ top: (down ? 1 : -1) * Math.round(window.innerHeight / 2), behavior: "smooth" });
+  }
+
   function ignoredTarget(target) {
     if (!target || target.nodeType !== 1) return false;
     if (target.isContentEditable) return true;
@@ -551,7 +577,15 @@
   }
 
   function onKey(event) {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      // vim's half-page scroll: ctrl+d down, ctrl+u up.
+      if (event.ctrlKey && !event.metaKey && !event.altKey && !zoomOpen() &&
+          (event.key === "d" || event.key === "u")) {
+        halfPage(event.key === "d");
+        event.preventDefault();
+      }
+      return;
+    }
     if (ignoredTarget(event.target)) return;
     if (zoomOpen() && zoomKey(zoomEl(), event)) {
       event.preventDefault();
@@ -565,6 +599,14 @@
         break;
       case "k":
         window.scrollBy({ top: -scrollStep(), behavior: "smooth" });
+        event.preventDefault();
+        break;
+      case "d":
+        halfPage(true);
+        event.preventDefault();
+        break;
+      case "u":
+        halfPage(false);
         event.preventDefault();
         break;
       case "g":

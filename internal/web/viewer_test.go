@@ -212,6 +212,8 @@ func TestViewerJSPinsContract(t *testing.T) {
 		"ZOOM_STEP",
 		"zoomKey",
 		"pointermove",
+		"widenMermaidViewBox",
+		"halfPage",
 		"window.abyssViewer",
 	} {
 		if !strings.Contains(src, want) {
