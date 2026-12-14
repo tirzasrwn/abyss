@@ -209,6 +209,9 @@ func TestViewerJSPinsContract(t *testing.T) {
 		"IntersectionObserver",
 		"data-abyss-enhanced",
 		"mermaid-error",
+		"ZOOM_STEP",
+		"zoomKey",
+		"pointermove",
 		"window.abyssViewer",
 	} {
 		if !strings.Contains(src, want) {

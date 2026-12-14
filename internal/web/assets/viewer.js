@@ -297,16 +297,124 @@
     return document.getElementById("diagram-zoom");
   }
 
+  // The diagram popup zooms like jiaoren's: 1x fits the whole diagram in the
+  // window, the wheel/+/− step 25% up to 3x, 0 drops the scale, a fits it back,
+  // h/l/j/k and a drag pan. Zoom is a CSS transform, so the layout does not
+  // move and panning never adds scrollbars.
+  var ZOOM_MIN = 1;
+  var ZOOM_MAX = 3;
+  var ZOOM_STEP = 0.25;
+  var zoomState = { zoom: 1, x: 0, y: 0, drag: null };
+
+  function paintZoom(el) {
+    var svg = el.firstElementChild;
+    if (!svg) return;
+    svg.style.transform = "translate(" + zoomState.x + "px, " + zoomState.y + "px) scale(" + zoomState.zoom + ")";
+    el.setAttribute("data-zoom", Math.round(zoomState.zoom * 100) + "%");
+  }
+
+  function setZoom(el, zoom, keepPan) {
+    zoomState.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
+    if (!keepPan) {
+      zoomState.x = 0;
+      zoomState.y = 0;
+    }
+    paintZoom(el);
+  }
+
+  function stepZoom(el, steps) {
+    setZoom(el, zoomState.zoom + steps * ZOOM_STEP, true);
+  }
+
+  function panZoom(el, dx, dy) {
+    zoomState.x += dx;
+    zoomState.y += dy;
+    paintZoom(el);
+  }
+
+  function zoomOpen() {
+    var el = zoomEl();
+    return !!(el && el.classList.contains("open"));
+  }
+
+  // Returns true when the key belonged to the open popup, so the reader keys
+  // (j/k/g/G/t, find) do not fire behind the overlay.
+  function zoomKey(el, event) {
+    var panStep = 40;
+    switch (event.key) {
+      case "+":
+      case "=":
+        stepZoom(el, 1);
+        return true;
+      case "-":
+      case "_":
+        stepZoom(el, -1);
+        return true;
+      case "0":
+        setZoom(el, 1, true);
+        return true;
+      case "a":
+        setZoom(el, 1, false);
+        return true;
+      case "h":
+        panZoom(el, -panStep, 0);
+        return true;
+      case "l":
+        panZoom(el, panStep, 0);
+        return true;
+      case "k":
+        panZoom(el, 0, -panStep);
+        return true;
+      case "j":
+        panZoom(el, 0, panStep);
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  function bindZoomPan(el) {
+    el.addEventListener("wheel", function (event) {
+      event.preventDefault();
+      stepZoom(el, event.deltaY < 0 ? 1 : -1);
+    }, { passive: false });
+
+    // Drag pans; the listeners live on the window so the pointer can leave the
+    // overlay mid-drag. No pointer capture: it would retarget the click to the
+    // overlay and a plain click on the diagram would close the popup.
+    el.addEventListener("pointerdown", function (event) {
+      if (event.target === el || event.button !== 0) return;
+      zoomState.drag = { x: event.clientX, y: event.clientY, left: zoomState.x, top: zoomState.y };
+      el.classList.add("dragging");
+      event.preventDefault();
+    });
+
+    window.addEventListener("pointermove", function (event) {
+      var drag = zoomState.drag;
+      if (!drag) return;
+      zoomState.x = drag.left + event.clientX - drag.x;
+      zoomState.y = drag.top + event.clientY - drag.y;
+      paintZoom(el);
+    });
+
+    function endDrag() {
+      zoomState.drag = null;
+      el.classList.remove("dragging");
+    }
+
+    window.addEventListener("pointerup", endDrag);
+    window.addEventListener("pointercancel", endDrag);
+  }
+
   function openZoom(svg) {
     var el = zoomEl();
     if (!el || !svg) return;
     el.textContent = "";
-    el.scrollTop = 0;
-    el.scrollLeft = 0;
     var clone = svg.cloneNode(true);
     clone.removeAttribute("width");
     clone.removeAttribute("height");
     el.appendChild(clone);
+    setZoom(el, 1, false);
     overlay(el, true);
   }
 
@@ -343,7 +451,10 @@
     });
     var el = zoomEl();
     if (el) {
-      el.addEventListener("click", function () { overlay(el, false); });
+      el.addEventListener("click", function (event) {
+        if (event.target === el) overlay(el, false);
+      });
+      bindZoomPan(el);
     }
   }
 
@@ -413,6 +524,10 @@
   function onKey(event) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (ignoredTarget(event.target)) return;
+    if (zoomOpen() && zoomKey(zoomEl(), event)) {
+      event.preventDefault();
+      return;
+    }
 
     switch (event.key) {
       case "j":

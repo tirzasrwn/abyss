@@ -57,6 +57,7 @@ func TestStyleHasViewerTokens(t *testing.T) {
 		".toc-h3",
 		".mermaid",
 		".mermaid-error",
+		"max-height: 75vh",
 		".overlay",
 		"mark",
 		`pre code[class*="language-"]`,

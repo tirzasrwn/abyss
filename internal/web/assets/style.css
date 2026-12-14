@@ -523,6 +523,8 @@ article.hit h2 a:hover { color: var(--blue); }
 
 .note-body pre.mermaid svg {
   max-width: 100%;
+  max-height: 75vh;
+  width: auto;
   height: auto;
 }
 
@@ -548,14 +550,14 @@ article.hit h2 a:hover { color: var(--blue); }
 .note-body blockquote > :first-child { margin-top: 0; }
 .note-body blockquote > :last-child { margin-bottom: 0; }
 
-/* Tables scroll inside their box; alignment comes from goldmark's inline style. */
+/* Tables fill the reading column like jiaoren's; a cell that cannot fit
+ * wraps instead of pushing the table past the window. Alignment comes from
+ * goldmark's inline style. */
 .note-body table {
-  display: block;
-  width: max-content;
-  max-width: 100%;
+  display: table;
+  width: 100%;
   margin: 1.2em 0;
   border-collapse: collapse;
-  overflow-x: auto;
   font-size: 0.92rem;
 }
 
@@ -726,13 +728,16 @@ nav.toc .toc-title {
   background: var(--mantle);
 }
 
-#diagram-zoom { cursor: zoom-out; }
+#diagram-zoom { cursor: grab; overflow: hidden; }
+#diagram-zoom.dragging { cursor: grabbing; }
 
 #diagram-zoom img,
 #diagram-zoom svg {
   max-width: 95vw;
   max-height: 92vh;
-  cursor: zoom-out;
+  cursor: grab;
+  transform-origin: center center;
+  user-select: none;
 }
 
 /* Editor: CodeMirror keeps its own theme; the textarea and preview use ours.
