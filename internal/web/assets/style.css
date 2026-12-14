@@ -572,6 +572,9 @@ article.hit h2 a:hover { color: var(--blue); }
   background: var(--mantle);
   color: var(--text);
   font-weight: 700;
+  /* The browser centres <th>; keep headers on the same edge as the cells.
+     A markdown alignment (:--:) still wins through goldmark's inline style. */
+  text-align: left;
 }
 
 .note-body tbody tr:hover { background: var(--mantle); }

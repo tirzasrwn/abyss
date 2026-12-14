@@ -322,8 +322,37 @@
     paintZoom(el);
   }
 
-  function stepZoom(el, steps) {
-    setZoom(el, zoomState.zoom + steps * ZOOM_STEP, true);
+  // The untransformed centre of the diagram: the transform scales about it,
+  // so the rendered centre is this point plus the current pan.
+  function zoomCenter(el) {
+    var svg = el.firstElementChild;
+    if (!svg) return null;
+    var rect = svg.getBoundingClientRect();
+    return {
+      x: rect.left + rect.width / 2 - zoomState.x,
+      y: rect.top + rect.height / 2 - zoomState.y
+    };
+  }
+
+  // Zoom with the point under (px, py) fixed, like the graph canvas: a wheel
+  // notch or a key step must not slide the diagram out from under the cursor.
+  function setZoomAt(el, zoom, px, py) {
+    var next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
+    if (next === zoomState.zoom) return;
+    var centre = zoomCenter(el);
+    if (centre) {
+      var k = next / zoomState.zoom;
+      zoomState.x = px - centre.x - k * (px - centre.x - zoomState.x);
+      zoomState.y = py - centre.y - k * (py - centre.y - zoomState.y);
+    }
+    zoomState.zoom = next;
+    paintZoom(el);
+  }
+
+  function stepZoom(el, steps, px, py) {
+    var x = px == null ? window.innerWidth / 2 : px;
+    var y = py == null ? window.innerHeight / 2 : py;
+    setZoomAt(el, zoomState.zoom + steps * ZOOM_STEP, x, y);
   }
 
   function panZoom(el, dx, dy) {
@@ -376,7 +405,7 @@
   function bindZoomPan(el) {
     el.addEventListener("wheel", function (event) {
       event.preventDefault();
-      stepZoom(el, event.deltaY < 0 ? 1 : -1);
+      stepZoom(el, event.deltaY < 0 ? 1 : -1, event.clientX, event.clientY);
     }, { passive: false });
 
     // Drag pans; the listeners live on the window so the pointer can leave the
