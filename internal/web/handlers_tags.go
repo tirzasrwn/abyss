@@ -17,7 +17,9 @@ func (s *Server) handleTags(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.renderPage(w, r, s.tags, pageData{
-		Title: "tags", TagCounts: store.CountTags(notes), AuthorFilter: raw, Nav: "tags", NewNote: true,
+		Title: "tags", TagCounts: store.CountTags(notes),
+		PinnedTags: s.readPins(), PinLimit: MaxHomeTags,
+		AuthorFilter: raw, Nav: "tags", NewNote: true,
 	})
 }
 

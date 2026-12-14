@@ -51,8 +51,8 @@ func TestIndexShowsFifteenTags(t *testing.T) {
 	if strings.Contains(body, `class="tag-more"`) || strings.Contains(body, `>all tags`) {
 		t.Error("index still shows the all-tags link")
 	}
-	if !strings.Contains(body, `class="pin-btn"`) {
-		t.Error("index tag chips have no pin button")
+	if strings.Contains(body, `class="pin-btn"`) {
+		t.Error("home strip must not carry pin buttons; pins live on the tags page")
 	}
 	stripStart := strings.Index(body, `class="tag-strip"`)
 	stripEnd := strings.Index(body[stripStart:], "</nav>")

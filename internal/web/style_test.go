@@ -52,7 +52,7 @@ func TestStyleHasViewerTokens(t *testing.T) {
 		"prefers-color-scheme: light",
 		"prefers-color-scheme: dark",
 		"#progress",
-		".tag-chip",
+		".tag-strip .tag.pinned",
 		".pin-btn",
 		"nav.toc",
 		".toc a.active",

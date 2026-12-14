@@ -134,6 +134,37 @@ func TestPinRedirectStaysLocal(t *testing.T) {
 	}
 }
 
+// TestTagsPageCarriesPinButtons pins where the buttons live: the tags page,
+// with the pinned row marked and its button toggled to unpin.
+func TestTagsPageCarriesPinButtons(t *testing.T) {
+	s, path := pinnedServer(t,
+		testNote("human/2026/12/a.md", "alpha", "A", "x"),
+		testNote("human/2026/12/b.md", "beta", "B", "x"),
+	)
+	if err := os.WriteFile(path, []byte(`{"tags":["beta"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h := s.Handler()
+	rec := do(t, h, http.MethodGet, "/tags", "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		`data-tag="beta" class="pinned"`,
+		`name="action" value="unpin"`,
+		`aria-pressed="true"`,
+		`name="next" value="/tags"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("tags page missing %q", want)
+		}
+	}
+	if !strings.Contains(body, `name="action" value="pin"`) {
+		t.Error("unpinned tag has no pin form")
+	}
+}
+
 func TestPinUnavailableWithoutPinsPath(t *testing.T) {
 	h := newTestServer(testNote("human/2026/12/a.md", "alpha", "A", "x")).Handler()
 	rec := postForm(t, h, "/pin", pinForm("alpha", "pin", "/"))

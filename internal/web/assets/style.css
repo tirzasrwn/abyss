@@ -1121,23 +1121,20 @@ body.editor-page #source-pane {
 .tag-strip .tag { white-space: nowrap; }
 .tag-strip .count { opacity: 0.55; }
 
-/* Home chips are a link plus a pin toggle, so the pin can sit beside the link
- * instead of inside the anchor. Pinned chips lead the strip and show the pin
- * filled; the button is disabled once the strip is full. */
-.tag-chip {
-  display: inline-flex;
-  align-items: stretch;
-  flex: 0 0 auto;
-}
-
-.tag-chip > .tag {
-  border-radius: 999px 0 0 999px;
-  padding-right: 0.45rem;
-}
-
-.tag-chip.pinned > .tag {
+/* Pinning lives on the tags page; the home strip only colours a pinned tag so
+ * it reads different from the rest at a glance. */
+.tag-strip .tag.pinned {
   background: var(--surface1);
-  color: var(--text);
+  color: var(--lavender);
+}
+
+.tag-list-end {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  /* The note-list rules order a row's children; the count/pin group follows
+   * the tag link. */
+  order: 2;
 }
 
 .pin-form { display: inline-flex; margin: 0; }
@@ -1145,12 +1142,11 @@ body.editor-page #source-pane {
 .pin-btn {
   display: inline-flex;
   align-items: center;
-  padding: 0 0.45rem;
+  padding: 0 0.2rem;
   border: 0;
-  border-radius: 0 999px 999px 0;
-  background: var(--surface0);
-  color: var(--subtext0);
-  opacity: 0.6;
+  background: none;
+  color: var(--overlay1);
+  opacity: 0.65;
   cursor: pointer;
 }
 
@@ -1162,12 +1158,11 @@ body.editor-page #source-pane {
 
 .pin-btn:hover,
 .pin-btn:focus-visible {
-  background: var(--surface1);
   color: var(--text);
   opacity: 1;
 }
 
-.tag-chip.pinned .pin-btn {
+.pin-btn[aria-pressed="true"] {
   color: var(--lavender);
   opacity: 1;
 }
@@ -1263,7 +1258,10 @@ ul.notes li a:first-child { font-size: 0.95rem; }
   font: inherit;
   font-size: 0.85rem;
 }
-.tag-list li { display: flex; align-items: baseline; justify-content: space-between; }
+.tag-list li { display: flex; align-items: center; justify-content: space-between; }
+/* The note-list rule stretches a first-child link to fill the row; tag rows
+ * keep the name at its natural width and push the count/pin group right. */
+.tag-list li > a:first-child { flex: 0 0 auto; }
 .tag-list li .meta { color: var(--subtext0); font-size: 0.78rem; }
 
 .tag-list li[hidden] { display: none !important; }
