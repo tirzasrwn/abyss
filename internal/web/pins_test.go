@@ -39,14 +39,18 @@ func TestHomeTagsPutsPinsFirstThenTopCounts(t *testing.T) {
 	}
 }
 
-func TestHomePinOrderFollowsPinTime(t *testing.T) {
+// TestPinnedTagsSortByCount: pins sit in front, but among themselves the
+// busiest tag leads, not the one pinned last.
+func TestPinnedTagsSortByCount(t *testing.T) {
 	s, _ := pinnedServer(t,
 		testNote("human/2026/12/a.md", "alpha", "A", "x"),
 		testNote("human/2026/12/b.md", "beta", "B", "x"),
+		testNote("human/2026/12/c.md", "beta", "C", "x"),
 	)
 	h := s.Handler()
 
-	for _, tag := range []string{"beta", "alpha"} {
+	// Pin alpha first, then the busier beta.
+	for _, tag := range []string{"alpha", "beta"} {
 		rec := postForm(t, h, "/pin", pinForm(tag, "pin", "/"))
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("pin %s: status %d", tag, rec.Code)
@@ -58,10 +62,10 @@ func TestHomePinOrderFollowsPinTime(t *testing.T) {
 	beta := strings.Index(body, `>beta `)
 	alpha := strings.Index(body, `>alpha `)
 	if beta < 0 || alpha < 0 || beta > alpha {
-		t.Fatalf("pinned order wrong (beta=%d alpha=%d)", beta, alpha)
+		t.Fatalf("pinned order wrong, want beta before alpha (beta=%d alpha=%d)", beta, alpha)
 	}
 
-	// Unpin the first pin and it leaves the file.
+	// Unpin beta and it leaves the file; the storage order stays pin time.
 	rec = postForm(t, h, "/pin", pinForm("beta", "unpin", "/"))
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("unpin: status %d", rec.Code)

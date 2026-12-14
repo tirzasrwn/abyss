@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"abyss/internal/store"
@@ -90,8 +91,9 @@ func cleanPins(in []string) []string {
 	return out
 }
 
-// homeTags orders the strip: pinned tags in pin order, then the top tags by
-// count, at most MaxHomeTags. A pin whose tag no longer exists is skipped.
+// homeTags orders the strip: pinned tags first, sorted by count like the
+// rest, then the top tags by count, at most MaxHomeTags. A pin whose tag no
+// longer exists is skipped.
 func homeTags(counts []store.TagCount, pins []string, limit int) []store.TagCount {
 	byTag := make(map[string]store.TagCount, len(counts))
 	for _, c := range counts {
@@ -100,14 +102,18 @@ func homeTags(counts []store.TagCount, pins []string, limit int) []store.TagCoun
 	out := make([]store.TagCount, 0, limit)
 	seen := make(map[string]bool, limit)
 	for _, pin := range pins {
-		if len(out) == limit {
-			return out
-		}
 		if c, ok := byTag[pin]; ok && !seen[pin] {
 			out = append(out, c)
 			seen[pin] = true
 		}
 	}
+	// Count order, not pin time, so the busiest pinned tag leads.
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		return out[i].Tag < out[j].Tag
+	})
 	for _, c := range counts {
 		if len(out) == limit {
 			break
@@ -117,6 +123,9 @@ func homeTags(counts []store.TagCount, pins []string, limit int) []store.TagCoun
 		}
 		out = append(out, c)
 		seen[c.Tag] = true
+	}
+	if len(out) > limit {
+		out = out[:limit]
 	}
 	return out
 }
