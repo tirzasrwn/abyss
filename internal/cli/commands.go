@@ -532,7 +532,9 @@ func cmdServe(args []string, stdout, stderr io.Writer) int {
 		cfg.Addr = addr
 	}
 	syncFn := func(ctx context.Context) error { return e.repo.Sync(ctx, cfg.GitEnv()) }
-	if err := web.New(cfg, e.st, e.repo, syncFn).Run(context.Background()); err != nil {
+	srv := web.New(cfg, e.st, e.repo, syncFn)
+	srv.PinsPath = web.DefaultPinsPath()
+	if err := srv.Run(context.Background()); err != nil {
 		return fail(stderr, err)
 	}
 	return 0

@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -44,6 +45,11 @@ type Server struct {
 	SyncFn   func(context.Context) error
 	Interval time.Duration
 
+	// PinsPath is the JSON file holding the home strip's pinned tags, in pin
+	// order. Empty disables pinning (tests that do not care about it).
+	PinsPath string
+	pinsMu   sync.Mutex
+
 	index          *template.Template
 	view           *template.Template
 	tag            *template.Template
@@ -68,6 +74,12 @@ type Server struct {
 	// searchFn is a seam over internal/search.Query: that package is built by a
 	// separate task, so tests inject an in-memory implementation.
 	searchFn func([]store.Note, string, int) []search.Hit
+}
+
+// DefaultPinsPath keeps the home strip's pins in the config dir: app state
+// belongs next to the config file, not in the notes repo.
+func DefaultPinsPath() string {
+	return filepath.Join(filepath.Dir(config.Path()), "pins.json")
 }
 
 func New(cfg config.Config, notes Notes, repo *gitx.Repo, syncFn func(context.Context) error) *Server {
@@ -144,6 +156,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /new", s.handleCreate)
 	mux.HandleFunc("POST /preview", s.handlePreview)
 	mux.HandleFunc("POST /sync", s.handleSync)
+	mux.HandleFunc("POST /pin", s.handlePin)
 	mux.HandleFunc("GET /n/{path...}", s.handleNote)
 	mux.HandleFunc("POST /n/{path...}", s.handleNotePost)
 	mux.HandleFunc("GET /files/{path...}", s.handleFiles)

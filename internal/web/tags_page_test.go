@@ -32,9 +32,11 @@ func TestTagsPageListsEveryTag(t *testing.T) {
 	}
 }
 
-func TestIndexShowsTopTwelveTagsAndLink(t *testing.T) {
-	all := make([]store.Note, 0, 15)
-	for i := 0; i < 15; i++ {
+// TestIndexShowsFifteenTags pins the home strip: at most 15 tags, each with a
+// pin toggle, and no "all tags" link (that lives in the sidebar now).
+func TestIndexShowsFifteenTags(t *testing.T) {
+	all := make([]store.Note, 0, 20)
+	for i := 0; i < 20; i++ {
 		all = append(all, testNote(
 			fmt.Sprintf("human/2026/12/n%02d.md", i),
 			fmt.Sprintf("tag%02d", i), "N", "x",
@@ -46,8 +48,11 @@ func TestIndexShowsTopTwelveTagsAndLink(t *testing.T) {
 		t.Fatalf("status %d", rec.Code)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, `href="/tags"`) {
-		t.Error("index missing all-tags link")
+	if strings.Contains(body, `class="tag-more"`) || strings.Contains(body, `>all tags`) {
+		t.Error("index still shows the all-tags link")
+	}
+	if !strings.Contains(body, `class="pin-btn"`) {
+		t.Error("index tag chips have no pin button")
 	}
 	stripStart := strings.Index(body, `class="tag-strip"`)
 	stripEnd := strings.Index(body[stripStart:], "</nav>")
@@ -56,12 +61,12 @@ func TestIndexShowsTopTwelveTagsAndLink(t *testing.T) {
 	}
 	strip := body[stripStart : stripStart+stripEnd]
 	shown := 0
-	for i := 0; i < 15; i++ {
+	for i := 0; i < 20; i++ {
 		if strings.Contains(strip, fmt.Sprintf("/tags/tag%02d", i)) {
 			shown++
 		}
 	}
-	if shown != 12 {
-		t.Errorf("index shows %d tags, want 12", shown)
+	if shown != 15 {
+		t.Errorf("index shows %d tags, want 15", shown)
 	}
 }

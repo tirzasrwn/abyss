@@ -161,23 +161,26 @@ func highlight(q, snippet string) template.HTML {
 }
 
 type pageData struct {
-	Title     string
-	Query     string
-	Notes     []store.Note
-	TagCounts []store.TagCount
-	TagMore   bool
-	Page      int
-	Per       int
-	Total     int
-	PageCount int
-	PrevPage  int
-	NextPage  int
-	Pages     []pageItem
-	Tag       string
-	Note      *store.Note
-	Body      template.HTML
-	HasH1     bool
-	Hits      []search.Hit
+	Title string
+	Query string
+	Notes []store.Note
+	// Home strip pins, in pin order; TagCounts is already ordered
+	// pinned-first and capped to MaxHomeTags.
+	PinnedTags []string
+	PinLimit   int
+	TagCounts  []store.TagCount
+	Page       int
+	Per        int
+	Total      int
+	PageCount  int
+	PrevPage   int
+	NextPage   int
+	Pages      []pageItem
+	Tag        string
+	Note       *store.Note
+	Body       template.HTML
+	HasH1      bool
+	Hits       []search.Hit
 
 	// Editor and form state.
 	Editor    bool
@@ -205,6 +208,17 @@ type pageData struct {
 	Nav string
 	// NewNote shows the top-bar create button on list pages only.
 	NewNote bool
+}
+
+// HasPin reports whether tag is currently pinned, for the home strip's pin
+// buttons and their filled state.
+func (p pageData) HasPin(tag string) bool {
+	for _, t := range p.PinnedTags {
+		if t == tag {
+			return true
+		}
+	}
+	return false
 }
 
 func safeRef(rel string) bool {
