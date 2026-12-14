@@ -51,7 +51,7 @@ func TestStyleHasViewerTokens(t *testing.T) {
 		"max-height: 80vh",
 		"prefers-color-scheme: light",
 		"prefers-color-scheme: dark",
-		"#progress",
+		".progress-bar",
 		".tag-strip .tag.pinned",
 		".pin-btn",
 		".note-tools",

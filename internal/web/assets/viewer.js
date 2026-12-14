@@ -117,7 +117,13 @@
   }
 
   function assignHeadingIds(bodies) {
+    // Reserve every id already on the page: a heading like "Diagram zoom"
+    // would otherwise collide with the viewer's own diagram overlay and
+    // the popup would open inside the note body.
     var used = {};
+    Array.prototype.forEach.call(document.querySelectorAll("[id]"), function (el) {
+      used[el.id] = true;
+    });
     bodies.forEach(function (body) {
       Array.prototype.forEach.call(body.querySelectorAll("h1, h2, h3, h4, h5, h6"), function (heading) {
         var id = heading.getAttribute("id");
@@ -135,7 +141,7 @@
 
   function buildToc(scope) {
     if (scope !== document) return; // the preview pane suppresses its own TOC
-    var toc = document.getElementById("toc");
+    var toc = document.querySelector("nav.toc");
     if (!toc) return;
 
     var headings = [];
@@ -349,7 +355,7 @@
   }
 
   function zoomEl() {
-    return document.getElementById("diagram-zoom");
+    return document.querySelector(".overlay.diagram");
   }
 
   // The diagram popup zooms like jiaoren's: 1x fits the whole diagram in the
@@ -511,7 +517,7 @@
   }
 
   function closeAll() {
-    overlay(document.getElementById("help"), false);
+    overlay(document.querySelector(".overlay.help"), false);
     overlay(zoomEl(), false);
     document.body.classList.remove("toc-open");
   }
@@ -535,7 +541,7 @@
   }
 
   function toggleHelp() {
-    var el = document.getElementById("help");
+    var el = document.querySelector(".overlay.help");
     if (!el) return;
     overlay(el, !el.classList.contains("open"));
   }
@@ -558,7 +564,7 @@
   }
 
   function updateProgress() {
-    var bar = document.getElementById("progress");
+    var bar = document.querySelector(".progress-bar");
     if (!bar) return;
     show(bar);
     var pad = contentPadding();
@@ -693,7 +699,7 @@
   }
 
   function toast(text) {
-    var el = document.getElementById("status");
+    var el = document.querySelector(".status-toast");
     if (!el) return;
     el.textContent = text;
     show(el);
@@ -849,7 +855,7 @@
         event.preventDefault();
         break;
       case "t": {
-        var toc = document.getElementById("toc");
+        var toc = document.querySelector("nav.toc");
         if (toc && !toc.hidden) {
           toggleToc();
           event.preventDefault();
@@ -1030,7 +1036,7 @@
     window.addEventListener("blur", stopHold);
     bindZoom();
     bindTocToggle();
-    var help = document.getElementById("help");
+    var help = document.querySelector(".overlay.help");
     overlay(help, false);
     if (help) {
       help.addEventListener("click", function (event) {

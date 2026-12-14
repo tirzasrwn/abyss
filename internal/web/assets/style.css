@@ -633,7 +633,7 @@ mark {
 }
 
 /* Reading progress: 3px lavender bar at the top edge. */
-#progress {
+.progress-bar {
   position: fixed;
   inset: 0 auto auto 0;
   z-index: 100;
@@ -734,7 +734,7 @@ nav.toc .toc-title {
   border: 0;
 }
 
-#help .panel,
+.overlay.help .panel,
 .overlay.help > div {
   max-width: 40rem;
   padding: 1.5rem;
@@ -743,7 +743,7 @@ nav.toc .toc-title {
   background: var(--mantle);
 }
 
-#diagram-zoom { cursor: grab; overflow: hidden; }
+.overlay.diagram { cursor: grab; overflow: hidden; }
 
 /* Path/status line from yy: bottom-left, like jiaoren's ctrl+g path line. */
 .status-toast {
@@ -760,10 +760,12 @@ nav.toc .toc-title {
   font-size: 0.85rem;
   overflow-wrap: anywhere;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-}#diagram-zoom.dragging { cursor: grabbing; }
+}
 
-#diagram-zoom img,
-#diagram-zoom svg {
+.overlay.diagram.dragging { cursor: grabbing; }
+
+.overlay.diagram img,
+.overlay.diagram svg {
   max-width: 95vw;
   max-height: 92vh;
   cursor: grab;
@@ -1046,7 +1048,7 @@ header.site { padding: 0.55rem 1rem; gap: 0.6rem; }
 .meta { font-size: 0.82rem; }
 .tag { font-size: 0.78rem; }
 nav.toc { font-size: 0.78rem; opacity: 0.88; }
-#progress { height: 2px; }
+.progress-bar { height: 2px; }
 .page-title {
   margin: 0.2rem 0 0.6rem;
   font-size: 1.05rem;

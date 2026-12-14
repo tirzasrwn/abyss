@@ -45,7 +45,7 @@ func TestLayoutLoadsViewer(t *testing.T) {
 	}
 	body := rec.Body.String()
 	assertAssetOrder(t, body)
-	for _, want := range []string{`data-q="`, `data-rel="`, `data-root="`, `id="status"`} {
+	for _, want := range []string{`data-q="`, `data-rel="`, `data-root="`, `id="viewer-status"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body missing %q", want)
 		}
@@ -63,11 +63,11 @@ func TestViewHasViewerHooks(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		`id="progress"`,
-		`<nav id="toc" class="toc"`,
-		`id="help"`,
+		`class="progress-bar"`,
+		`<nav id="viewer-toc" class="toc"`,
+		`id="viewer-help"`,
 		`class="overlay help"`,
-		`id="diagram-zoom"`,
+		`id="viewer-diagram-zoom"`,
 		`class="overlay diagram"`,
 		`class="note-body"`,
 	} {

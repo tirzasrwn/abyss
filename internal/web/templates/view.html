@@ -12,8 +12,8 @@
   <button type="button" id="find-all" class="find-all" title="search all notes">all notes</button>
   <button type="button" id="find-close" class="icon-btn" aria-label="close find" title="close find">✕</button>
 </div>
-<div id="progress" aria-hidden="true" hidden style="display:none"></div>
-<nav id="toc" class="toc" aria-label="table of contents" hidden style="display:none"></nav>
+<div id="viewer-progress" class="progress-bar" aria-hidden="true" hidden style="display:none"></div>
+<nav id="viewer-toc" class="toc" aria-label="table of contents" hidden style="display:none"></nav>
 <article class="note">
   <header>
     {{if not .HasH1}}<h1>{{.Note.Title}}</h1>{{end}}
