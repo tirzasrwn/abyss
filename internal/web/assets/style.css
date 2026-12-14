@@ -1121,11 +1121,12 @@ body.editor-page #source-pane {
 .tag-strip .tag { white-space: nowrap; }
 .tag-strip .count { opacity: 0.55; }
 
-/* Pinning lives on the tags page; the home strip only colours a pinned tag so
- * it reads different from the rest at a glance. */
+/* Pinning lives on the tags page; the home strip only tints a pinned tag so
+ * it reads different at a glance, in both themes. */
 .tag-strip .tag.pinned {
-  background: var(--surface1);
-  color: var(--lavender);
+  background: color-mix(in srgb, var(--lavender) 30%, var(--surface0));
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lavender) 55%, transparent);
 }
 
 .tag-list-end {
@@ -1142,17 +1143,17 @@ body.editor-page #source-pane {
 .pin-btn {
   display: inline-flex;
   align-items: center;
-  padding: 0 0.2rem;
+  padding: 0.15rem 0.25rem;
   border: 0;
   background: none;
-  color: var(--overlay1);
-  opacity: 0.65;
+  color: var(--overlay2);
+  opacity: 0.9;
   cursor: pointer;
 }
 
 .pin-btn svg {
-  width: 0.85rem;
-  height: 0.85rem;
+  width: 1.15rem;
+  height: 1.15rem;
   fill: currentColor;
 }
 
