@@ -1491,7 +1491,25 @@ body.editor-page .main { min-height: 0; }
 .tag-known { display: none; }
 .tag-field:focus-within .tag-known:not([hidden]) { display: flex; }
 /* Contents toggle belongs to the note itself, not the global top bar. */
-.note-tools { display: flex; justify-content: flex-end; margin: 0.1rem 0 0.3rem; }
+.note-tools .icon-btn {
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 1px solid var(--surface1);
+  background: var(--mantle);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+/* The contents button floats at the bottom-right corner and stays there while
+ * the note scrolls; it sits above the TOC rail it toggles so the rail can
+ * always be dismissed with the same button. */
+.note-tools {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 75;
+  margin: 0;
+  padding: 0;
+}
 /* Footer never squeezes the sync button into two lines. */
 .side-foot .sync form { flex: 0 0 auto; }
 .side-foot .sync form button { white-space: nowrap; }

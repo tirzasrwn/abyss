@@ -54,6 +54,7 @@ func TestStyleHasViewerTokens(t *testing.T) {
 		"#progress",
 		".tag-strip .tag.pinned",
 		".pin-btn",
+		".note-tools",
 		"nav.toc",
 		".toc a.active",
 		".toc-h3",
