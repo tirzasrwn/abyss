@@ -45,7 +45,7 @@ func TestLayoutLoadsViewer(t *testing.T) {
 	}
 	body := rec.Body.String()
 	assertAssetOrder(t, body)
-	for _, want := range []string{`data-q="`, `data-rel="`} {
+	for _, want := range []string{`data-q="`, `data-rel="`, `data-root="`, `id="status"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body missing %q", want)
 		}
@@ -154,6 +154,25 @@ func TestViewPassesQuery(t *testing.T) {
 	}
 }
 
+// TestViewPassesRepoRoot lets viewer.js build the absolute path behind yy.
+func TestViewPassesRepoRoot(t *testing.T) {
+	note := testNote(
+		"human/2026/12/2026-12-12-cache.md", "web-ui", "Cache Note",
+		"# Cache\n\ncache flow details",
+	)
+	s := newTestServer(note)
+	s.Cfg.Clone = "/home/me/notes"
+	h := s.Handler()
+
+	rec := do(t, h, http.MethodGet, "/n/"+note.Rel, "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	if body := rec.Body.String(); !strings.Contains(body, `data-root="/home/me/notes"`) {
+		t.Errorf("repo root not passed to body data-root:\n%s", body)
+	}
+}
+
 func TestViewHasSingleH1(t *testing.T) {
 	withH1 := testNote("human/2026/12/2026-12-12-hi.md", "web-ui", "Hi Note", "# Hi\n\ntext")
 	withoutH1 := testNote("human/2026/12/2026-12-12-plain.md", "web-ui", "Plain Note", "just text")
@@ -214,6 +233,8 @@ func TestViewerJSPinsContract(t *testing.T) {
 		"pointermove",
 		"widenMermaidViewBox",
 		"halfPage",
+		"notePath",
+		"copyPath",
 		"window.abyssViewer",
 	} {
 		if !strings.Contains(src, want) {

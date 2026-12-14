@@ -50,7 +50,7 @@
 <link rel="stylesheet" href="{{asset "codemirror/catppuccin.css"}}">
 {{end}}
 </head>
-<body class="{{if .Editor}}editor-page{{end}}{{if .Note}} toc-closed{{end}}" data-q="{{.Query}}" data-rel="{{.Rel}}" data-author="{{.AuthorFilter}}">
+<body class="{{if .Editor}}editor-page{{end}}{{if .Note}} toc-closed{{end}}" data-q="{{.Query}}" data-rel="{{.Rel}}" data-root="{{.Root}}" data-author="{{.AuthorFilter}}">
 <div class="app">
 <aside class="side" id="sidebar">
   <div class="side-head">
@@ -155,12 +155,14 @@
       <li><kbd>n</kbd> / <kbd>N</kbd> next / previous match</li>
       <li><kbd>/</kbd> / <kbd>Ctrl+F</kbd> find in this note</li>
       <li><kbd>?</kbd> this help</li>
+      <li><kbd>yy</kbd> show and copy the note's full path</li>
       <li><kbd>Esc</kbd> close overlays</li>
       <li>diagram: <kbd>+</kbd>/<kbd>-</kbd> zoom, <kbd>0</kbd> 100%, <kbd>a</kbd> fit, wheel/drag/hjkl pan</li>
     </ul>
   </div>
 </div>
 <div id="diagram-zoom" class="overlay diagram" hidden style="display:none" aria-label="diagram zoom"></div>
+<div id="status" class="status-toast" hidden role="status" aria-live="polite"></div>
 {{if .Editor}}
 <script defer src="{{asset "codemirror/codemirror.min.js"}}"></script>
 <script defer src="{{asset "codemirror/markdown.min.js"}}"></script>

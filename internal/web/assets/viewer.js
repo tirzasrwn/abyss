@@ -533,6 +533,81 @@
     window.scrollBy({ top: (down ? 1 : -1) * Math.round(window.innerHeight / 2), behavior: "smooth" });
   }
 
+  // yy: the note's absolute path on disk, shown and copied, like jr's ctrl+g.
+  var yArmed = false;
+  var yTimer = null;
+  var statusTimer = null;
+
+  function notePath() {
+    if (!document.body) return "";
+    var root = document.body.getAttribute("data-root") || "";
+    var rel = document.body.getAttribute("data-rel") || "";
+    if (!root || !rel) return "";
+    return root.replace(/\/+$/, "") + "/" + rel.replace(/^\/+/, "");
+  }
+
+  function toast(text) {
+    var el = document.getElementById("status");
+    if (!el) return;
+    el.textContent = text;
+    show(el);
+    if (statusTimer) clearTimeout(statusTimer);
+    statusTimer = setTimeout(function () {
+      statusTimer = null;
+      hide(el);
+    }, 3000);
+  }
+
+  function legacyCopy(text) {
+    var area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.top = "-1000px";
+    document.body.appendChild(area);
+    area.select();
+    var ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch (err) {
+      ok = false;
+    }
+    area.remove();
+    if (!ok) throw new Error("copy failed");
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(function () { legacyCopy(text); });
+    }
+    return new Promise(function (resolve) { legacyCopy(text); resolve(); });
+  }
+
+  function copyPath() {
+    var full = notePath();
+    if (!full) return;
+    copyText(full).then(function () {
+      toast(full + "  — copied");
+    }).catch(function () {
+      toast(full + "  — copy failed");
+    });
+  }
+
+  function yankKey() {
+    if (yArmed) {
+      yArmed = false;
+      if (yTimer) clearTimeout(yTimer);
+      yTimer = null;
+      copyPath();
+      return;
+    }
+    yArmed = true;
+    yTimer = setTimeout(function () {
+      yArmed = false;
+      yTimer = null;
+    }, 700);
+  }
+
   function ignoredTarget(target) {
     if (!target || target.nodeType !== 1) return false;
     if (target.isContentEditable) return true;
@@ -588,6 +663,11 @@
     }
     if (ignoredTarget(event.target)) return;
     if (zoomOpen() && zoomKey(zoomEl(), event)) {
+      event.preventDefault();
+      return;
+    }
+    if (event.key === "y") {
+      yankKey();
       event.preventDefault();
       return;
     }

@@ -732,7 +732,23 @@ nav.toc .toc-title {
 }
 
 #diagram-zoom { cursor: grab; overflow: hidden; }
-#diagram-zoom.dragging { cursor: grabbing; }
+
+/* Path/status line from yy: bottom-left, like jiaoren's ctrl+g path line. */
+.status-toast {
+  position: fixed;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 95;
+  max-width: min(80vw, 60rem);
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--surface1);
+  border-radius: 6px;
+  background: var(--mantle);
+  color: var(--text);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}#diagram-zoom.dragging { cursor: grabbing; }
 
 #diagram-zoom img,
 #diagram-zoom svg {

@@ -197,6 +197,8 @@ type pageData struct {
 
 	// Author filter: "" is all, otherwise the raw valid value (agent|human).
 	AuthorFilter string
+	// Root is the notes repo path, so the viewer can show a note's full path.
+	Root string
 	// Self is the current request URI, used to rebuild filter links.
 	Self string
 	// Nav is the active sidebar section: notes, tags, graph or search.
@@ -331,6 +333,7 @@ func (s *Server) renderPage(w http.ResponseWriter, r *http.Request, tmpl *templa
 // link with a different author filter.
 func (s *Server) renderPageStatus(w http.ResponseWriter, r *http.Request, tmpl *template.Template, data pageData, status int) {
 	data.Self = r.URL.RequestURI()
+	data.Root = s.Cfg.Clone
 	at, state, errText := s.syncStatus()
 	if !at.IsZero() {
 		data.SyncAt = at.Format("2006-01-02 15:04")
