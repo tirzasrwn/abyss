@@ -104,14 +104,19 @@ func TestEditorScriptSplitContract(t *testing.T) {
 		"window.abyssViewer.enhance(preview)",
 		`cm.setSize("100%"`,
 		`window.addEventListener("resize"`,
+		"bindScrollSync()",
+		"applyPreviewRatio()",
+		"cursorActivity",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("editor.js missing %q", want)
 		}
 	}
 
-	if got := strings.Count(js, "setTimeout("); got != 1 {
-		t.Errorf("editor.js schedules preview with %d timers, want 1", got)
+	// One debounce timer for the preview, one to re-anchor the preview scroll
+	// after diagrams and images settle.
+	if got := strings.Count(js, "setTimeout("); got != 2 {
+		t.Errorf("editor.js has %d timers, want 2", got)
 	}
 }
 

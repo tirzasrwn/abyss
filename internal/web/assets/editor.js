@@ -139,6 +139,39 @@
     return;
   }
 
+  // Split-view scroll sync: the preview follows the source so the rendered
+  // result never needs a second scroll. A cursor move maps by line number and
+  // a scroll maps by the source pane's own ratio, because the two panes wrap
+  // at different widths and their heights do not correspond one to one.
+  var previewPane = document.getElementById("preview-pane");
+  var previewRatio = 0;
+
+  function applyPreviewRatio() {
+    if (!previewPane) return;
+    var max = previewPane.scrollHeight - previewPane.clientHeight;
+    previewPane.scrollTop = max > 0 ? Math.round(previewRatio * max) : 0;
+  }
+
+  function setPreviewRatio(ratio) {
+    if (!isFinite(ratio)) return;
+    previewRatio = Math.min(1, Math.max(0, ratio));
+    applyPreviewRatio();
+  }
+
+  function bindScrollSync() {
+    if (!previewPane) return;
+    var scroller = cm ? cm.getScrollerElement() : textarea;
+    scroller.addEventListener("scroll", function () {
+      var max = scroller.scrollHeight - scroller.clientHeight;
+      setPreviewRatio(max > 0 ? scroller.scrollTop / max : 0);
+    }, { passive: true });
+    if (cm) {
+      cm.on("cursorActivity", function () {
+        setPreviewRatio(cm.getCursor().line / Math.max(1, cm.lineCount() - 1));
+      });
+    }
+  }
+
   var timer = null;
   var inflight = null;
 
@@ -169,6 +202,10 @@
       if (window.abyssViewer && window.abyssViewer.enhance) {
         window.abyssViewer.enhance(preview);
       }
+      // Diagrams and images settle after enhance, so re-anchor the preview
+      // once their heights are known.
+      applyPreviewRatio();
+      setTimeout(applyPreviewRatio, 400);
     }).catch(function (error) {
       if (error && error.name === "AbortError") return;
       /* preview is best-effort; a failed round-trip keeps the last render */
@@ -183,6 +220,7 @@
   if (cm) cm.on("change", schedulePreview);
   else textarea.addEventListener("input", schedulePreview);
 
+  bindScrollSync();
   sizeEditor();
   schedulePreview();
 })();
