@@ -50,7 +50,7 @@
 <link rel="stylesheet" href="{{asset "codemirror/catppuccin.css"}}">
 {{end}}
 </head>
-<body class="{{if .Editor}}editor-page{{end}}{{if .Note}} toc-closed{{end}}" data-q="{{.Query}}" data-rel="{{.Rel}}" data-root="{{.Root}}" data-author="{{.AuthorFilter}}">
+<body class="{{if .Editor}}editor-page{{end}}{{if .Note}} toc-closed{{end}}{{if and .Note (not .Editor)}} note-page{{end}}" data-q="{{.Query}}" data-rel="{{.Rel}}" data-root="{{.Root}}" data-author="{{.AuthorFilter}}">
 <div class="app">
 <aside class="side" id="sidebar">
   <div class="side-head">

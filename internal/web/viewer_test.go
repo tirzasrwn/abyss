@@ -235,6 +235,8 @@ func TestViewerJSPinsContract(t *testing.T) {
 		"halfPage",
 		"notePath",
 		"copyPath",
+		`scrollIntoView({ block: "center", behavior: "smooth" })`,
+		"history.replaceState",
 		"window.abyssViewer",
 	} {
 		if !strings.Contains(src, want) {

@@ -164,8 +164,18 @@
       var link = document.createElement("a");
       link.href = "#" + heading.id;
       link.textContent = heading.textContent.trim();
-      link.addEventListener("click", function () {
+      link.addEventListener("click", function (event) {
+        // Centre the heading instead of letting the browser pin it to the top:
+        // the last sections then land in the middle of the window too, not
+        // against the bottom edge.
+        event.preventDefault();
         document.body.classList.remove("toc-open");
+        heading.scrollIntoView({ block: "center", behavior: "smooth" });
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, "", "#" + heading.id);
+        } else {
+          location.hash = heading.id;
+        }
       });
       item.appendChild(link);
       list.appendChild(item);

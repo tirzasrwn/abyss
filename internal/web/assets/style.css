@@ -159,6 +159,11 @@ main {
   body:has(nav.toc:not([hidden])) main { padding-right: 17rem; }
 }
 
+/* A TOC jump centres its heading, and jiaoren lets the last section reach the
+ * middle of the window too; without scrollable room below, the browser clamps
+ * the jump against the bottom edge. */
+body.note-page main { padding-bottom: calc(50vh + 1rem); }
+
 h1, h2, h3, h4, h5, h6 {
   line-height: 1.25;
   font-weight: 700;
