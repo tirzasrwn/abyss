@@ -1,6 +1,8 @@
 package gitx
 
 import (
+	"fmt"
+	"sort"
 	"strings"
 	"time"
 )
@@ -20,56 +22,88 @@ func (r *Repo) Changes(since time.Time) ([]Change, error) {
 	if _, err := r.run("rev-parse", "--verify", "--quiet", "HEAD"); err != nil {
 		return nil, nil
 	}
+	// Walk every reachable commit and filter dates in Go: git log --since can
+	// prune traversal at an out-of-order parent and skip qualifying commits.
+	// NUL-delimited (-z) output keeps unusual paths and control characters
+	// in commit subjects intact.
 	out, err := r.run(
 		"log",
-		"--since="+since.UTC().Format(time.RFC3339),
 		"--abbrev=7",
 		"--no-renames",
 		"--name-status",
-		"--format=%x1e%h%x1f%cI%x1f%s",
+		"-z",
+		"--format=%h%x1f%cI%x1f%s",
 		"HEAD",
 	)
 	if err != nil {
 		return nil, err
 	}
-	var changes []Change
-	for _, rec := range strings.Split(out, "\x1e") {
-		rec = strings.Trim(rec, "\r\n")
-		if rec == "" {
+	return parseChanges(out, since)
+}
+
+type logCommit struct {
+	hash    string
+	date    time.Time
+	subject string
+	changes []Change
+}
+
+func parseChanges(out string, since time.Time) ([]Change, error) {
+	tokens := strings.Split(out, "\x00")
+	var commits []logCommit
+	for i := 0; i < len(tokens); {
+		if tokens[i] == "" {
+			i++
 			continue
 		}
-		lines := strings.Split(rec, "\n")
-		head := strings.SplitN(lines[0], "\x1f", 3)
+		head := strings.SplitN(tokens[i], "\x1f", 3)
 		if len(head) != 3 {
-			continue
+			return nil, fmt.Errorf("gitx: malformed git log record %q", tokens[i])
 		}
-		date, _ := time.Parse(time.RFC3339, head[1])
-		// git's --since date parser overflows far-future years, so recheck
-		// the parsed committer date against the exact cutoff.
-		if date.Before(since) {
-			continue
+		date, err := time.Parse(time.RFC3339, head[1])
+		if err != nil {
+			return nil, fmt.Errorf("gitx: parse commit date %q: %w", head[1], err)
 		}
-		for _, line := range lines[1:] {
-			line = strings.TrimRight(line, "\r")
-			if line == "" {
+		i++
+		c := logCommit{hash: head[0], date: date, subject: head[2]}
+		for i < len(tokens) {
+			tok := tokens[i]
+			if tok == "" {
+				i++
 				continue
 			}
-			parts := strings.SplitN(line, "\t", 2)
-			if len(parts) != 2 || parts[0] == "" {
-				continue
+			// Commit headers contain field separators; status tokens never do.
+			if strings.Contains(tok, "\x1f") {
+				break
 			}
-			rel := parts[1]
+			status := strings.TrimLeft(tok, "\r\n")
+			i++
+			if status == "" || i >= len(tokens) {
+				return nil, fmt.Errorf("gitx: malformed git name-status record")
+			}
+			rel := tokens[i]
+			i++
 			if !isNotePath(rel) {
 				continue
 			}
-			changes = append(changes, Change{
-				Status:  parts[0][:1],
+			c.changes = append(c.changes, Change{
+				Status:  status[:1],
 				Rel:     rel,
-				Commit:  head[0],
-				Date:    date,
-				Subject: head[2],
+				Commit:  c.hash,
+				Date:    c.date,
+				Subject: c.subject,
 			})
 		}
+		if len(c.changes) > 0 && !c.date.Before(since) {
+			commits = append(commits, c)
+		}
+	}
+	sort.SliceStable(commits, func(a, b int) bool {
+		return commits[a].date.After(commits[b].date)
+	})
+	var changes []Change
+	for _, c := range commits {
+		changes = append(changes, c.changes...)
 	}
 	return changes, nil
 }
