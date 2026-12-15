@@ -7,7 +7,7 @@
   var AAD_PREFIX = "abyss-private-v1:";
   var enc = new TextEncoder();
   var dec = new TextDecoder();
-  var state = { key: null, meta: null, notes: [], current: null, previewTimer: 0, moveRel: "" };
+  var state = { key: null, meta: null, notes: [], current: null, viewing: null, previewTimer: 0, moveRel: "" };
 
   function $(id) { return document.getElementById(id); }
 
@@ -120,8 +120,10 @@
     state.key = null;
     state.notes = [];
     state.current = null;
+    state.viewing = null;
     if ($("vault-list")) $("vault-list").textContent = "";
-    if ($("vault-reader")) { $("vault-reader").innerHTML = ""; $("vault-reader").hidden = true; }
+    if ($("vault-reader")) $("vault-reader").innerHTML = "";
+    if ($("vault-reader-wrap")) $("vault-reader-wrap").hidden = true;
     if ($("vault-editor")) $("vault-editor").hidden = true;
     ["vault-title", "vault-tags", "vault-body"].forEach(function (id) {
       var el = $(id);
@@ -187,8 +189,10 @@
         }
       }
       var li = document.createElement("li");
+      li.className = "vault-row";
       var a = document.createElement("a");
       a.href = "#";
+      a.className = "vault-row-title";
       a.textContent = note.title;
       a.addEventListener("click", function (ev) {
         ev.preventDefault();
@@ -199,20 +203,39 @@
         openNote(note);
       });
       li.appendChild(a);
+
+      var metaWrap = document.createElement("span");
+      metaWrap.className = "vault-row-meta";
+      var meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = note.broken
+        ? note.id + " · " + (note.size || 0) + " bytes · unreadable"
+        : (note.updated || "").slice(0, 16).replace("T", " ");
+      metaWrap.appendChild(meta);
+      note.tags.forEach(function (tag) {
+        var chip = document.createElement("span");
+        chip.className = "tag";
+        chip.textContent = tag;
+        metaWrap.appendChild(chip);
+      });
+      li.appendChild(metaWrap);
+
+      var actions = document.createElement("span");
+      actions.className = "vault-row-actions";
       if (!note.broken) {
         var edit = document.createElement("button");
         edit.type = "button";
-        edit.className = "icon-btn";
+        edit.className = "vault-btn";
         edit.textContent = "edit";
         edit.addEventListener("click", function (ev) {
           ev.preventDefault();
           openEditor(note);
         });
-        li.appendChild(edit);
+        actions.appendChild(edit);
       } else if (note.prev) {
         var del = document.createElement("button");
         del.type = "button";
-        del.className = "icon-btn";
+        del.className = "vault-btn danger";
         del.textContent = "delete";
         del.addEventListener("click", function () {
           if (!confirm("delete unreadable vault note " + note.id + "?")) return;
@@ -220,30 +243,21 @@
             showError(err.message);
           });
         });
-        li.appendChild(del);
+        actions.appendChild(del);
       }
-      var meta = document.createElement("span");
-      meta.className = "meta";
-      meta.textContent = note.broken
-        ? note.id + " · " + (note.size || 0) + " bytes · unreadable"
-        : (note.updated || "").slice(0, 16).replace("T", " ");
-      li.appendChild(meta);
-      note.tags.forEach(function (tag) {
-        var chip = document.createElement("span");
-        chip.className = "tag";
-        chip.textContent = tag;
-        li.appendChild(chip);
-      });
+      li.appendChild(actions);
       list.appendChild(li);
     });
   }
 
   function openNote(note) {
     var reader = $("vault-reader");
+    var wrap = $("vault-reader-wrap");
     if (!reader) return;
     return api("POST", "/vault/render", { body: note.body }).then(function (data) {
+      state.viewing = note;
       reader.innerHTML = data.html || "";
-      reader.hidden = false;
+      if (wrap) wrap.hidden = false;
       if (window.abyssViewer && window.abyssViewer.enhance) window.abyssViewer.enhance(reader);
     }).catch(function (err) {
       showError(err.message);
@@ -435,8 +449,8 @@
     $("vault-title").value = state.current.title;
     $("vault-tags").value = state.current.tags.join(", ");
     $("vault-body").value = state.current.body;
-    $("vault-preview").textContent = "";
-    $("vault-reader").hidden = true;
+    $("vault-preview").innerHTML = "";
+    if ($("vault-reader-wrap")) $("vault-reader-wrap").hidden = true;
     $("vault-editor").hidden = false;
     schedulePreview();
     if (isNew) $("vault-title").focus();
@@ -502,7 +516,8 @@
     if (!confirm("delete this private note?")) return;
     api("POST", "/vault/notes/" + cur.id + "/delete", { prev: cur.prev }).then(function () {
       closeEditor();
-      $("vault-reader").hidden = true;
+      if ($("vault-reader-wrap")) $("vault-reader-wrap").hidden = true;
+      state.viewing = null;
       return loadNotes();
     }).catch(function (err) {
       showError(err.message);
@@ -522,7 +537,10 @@
     $("vault-delete").addEventListener("click", deleteNote);
     $("vault-cancel").addEventListener("click", function () {
       closeEditor();
-      if ($("vault-reader") && $("vault-reader").innerHTML) $("vault-reader").hidden = false;
+      if ($("vault-reader") && $("vault-reader").innerHTML && $("vault-reader-wrap")) $("vault-reader-wrap").hidden = false;
+    });
+    $("vault-edit-reader").addEventListener("click", function () {
+      if (state.viewing) openEditor(state.viewing);
     });
     $("vault-publish").addEventListener("click", publishNote);
     $("vault-body").addEventListener("input", schedulePreview);

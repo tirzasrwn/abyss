@@ -1,47 +1,84 @@
 {{define "content"}}
 <div id="vault-app" class="vault-page">
-  <h1 class="page-title">private vault</h1>
-  <p id="vault-error" class="vault-error" hidden role="alert"></p>
+  <header class="vault-head">
+    <div>
+      <h1 class="page-title">private vault</h1>
+      <p class="meta">encrypted in your browser · passphrase never leaves this tab</p>
+    </div>
+  </header>
+  <p id="vault-error" class="vault-error error" hidden role="alert"></p>
 
-  <form id="vault-setup" class="vault-form" hidden>
-    <p class="meta">No vault yet. Choose a passphrase of at least 12 characters. It is never stored anywhere and cannot be recovered.</p>
-    <label>passphrase <input id="setup-pass" type="password" autocomplete="new-password" minlength="12" required></label>
-    <label>confirm <input id="setup-confirm" type="password" autocomplete="new-password" minlength="12" required></label>
-    <button type="submit" class="icon-btn">create vault</button>
+  <form id="vault-setup" class="vault-card vault-auth" hidden>
+    <h2>create vault</h2>
+    <p class="meta">Choose a passphrase of at least 12 characters. It is never stored anywhere and cannot be recovered if forgotten.</p>
+    <label class="vault-field">passphrase
+      <input id="setup-pass" type="password" autocomplete="new-password" minlength="12" required>
+    </label>
+    <label class="vault-field">confirm
+      <input id="setup-confirm" type="password" autocomplete="new-password" minlength="12" required>
+    </label>
+    <button type="submit" class="vault-btn primary">create vault</button>
   </form>
 
-  <form id="vault-unlock" class="vault-form" hidden>
-    <label>passphrase <input id="unlock-pass" type="password" autocomplete="current-password" required></label>
-    <button type="submit" class="icon-btn">unlock</button>
+  <form id="vault-unlock" class="vault-card vault-auth" hidden>
+    <h2>unlock vault</h2>
+    <p class="meta">The key lives only in this tab. Reloading, closing it, or locking clears it.</p>
+    <label class="vault-field">passphrase
+      <input id="unlock-pass" type="password" autocomplete="current-password" required>
+    </label>
+    <button type="submit" class="vault-btn primary">unlock</button>
   </form>
 
   <section id="vault-main" hidden>
     <div class="vault-toolbar">
-      <input id="vault-search" type="search" placeholder="search private notes" aria-label="search private notes" autocomplete="off">
-      <button id="vault-new" type="button" class="icon-btn" hidden>new private note</button>
-      <button id="vault-lock" type="button" class="icon-btn">lock</button>
+      <div class="vault-search-wrap">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>
+        <input id="vault-search" type="search" placeholder="search private notes" aria-label="search private notes" autocomplete="off">
+      </div>
+      <span class="vault-spacer"></span>
+      <button id="vault-new" type="button" class="vault-btn primary" hidden>new note</button>
+      <button id="vault-lock" type="button" class="vault-btn">lock</button>
     </div>
-    <ul id="vault-list" class="notes"></ul>
-    <article id="vault-reader" class="note-body vault-reader" hidden></article>
-    <form id="vault-editor" class="vault-editor" hidden>
-      <label>title <input id="vault-title" type="text" autocomplete="off"></label>
-      <label>tags <input id="vault-tags" type="text" autocomplete="off" placeholder="comma separated, optional"></label>
+
+    <ul id="vault-list" class="vault-list"></ul>
+
+    <div id="vault-reader-wrap" class="vault-card vault-reader-card" hidden>
+      <div class="vault-card-bar">
+        <button id="vault-edit-reader" type="button" class="vault-btn">edit</button>
+      </div>
+      <article id="vault-reader" class="note-body vault-reader"></article>
+    </div>
+
+    <form id="vault-editor" class="vault-card vault-editor" hidden>
+      <div class="vault-editor-bar">
+        <input id="vault-title" class="vault-editor-title" type="text" autocomplete="off" placeholder="title" aria-label="title">
+        <input id="vault-tags" class="vault-tags-input" type="text" autocomplete="off" placeholder="tags, comma separated (optional)" aria-label="tags">
+      </div>
       <div class="vault-editor-split">
-        <textarea id="vault-body" spellcheck="false" aria-label="note body"></textarea>
-        <div id="vault-preview" class="note-body vault-preview" aria-label="preview"></div>
+        <section class="vault-pane vault-source-pane" aria-label="markdown source">
+          <div class="vault-pane-head">markdown</div>
+          <textarea id="vault-body" spellcheck="false" aria-label="note body"></textarea>
+        </section>
+        <section class="vault-pane vault-preview-pane" aria-label="preview">
+          <div class="vault-pane-head">preview</div>
+          <div id="vault-preview" class="note-body vault-preview"></div>
+        </section>
       </div>
       <div class="vault-actions">
-        <button id="vault-save" type="submit" class="icon-btn">save</button>
-        <button id="vault-delete" type="button" class="icon-btn">delete</button>
-        <button id="vault-cancel" type="button" class="icon-btn">cancel</button>
-        <select id="vault-author" aria-label="publish author">
-          <option value="human">human</option>
-          <option value="agent">agent</option>
-        </select>
-        <button id="vault-publish" type="button" class="icon-btn">publish</button>
+        <button id="vault-save" type="submit" class="vault-btn primary">save</button>
+        <button id="vault-cancel" type="button" class="vault-btn">cancel</button>
+        <button id="vault-delete" type="button" class="vault-btn danger">delete</button>
+        <span class="vault-spacer"></span>
+        <label class="vault-publish-label">publish to
+          <select id="vault-author" aria-label="publish author">
+            <option value="human">human</option>
+            <option value="agent">agent</option>
+          </select>
+        </label>
+        <button id="vault-publish" type="button" class="vault-btn">publish</button>
       </div>
     </form>
-    <p id="vault-notice" class="meta" hidden></p>
+    <p id="vault-notice" class="vault-notice meta" hidden></p>
   </section>
 </div>
 <script defer src="{{asset "vault.js"}}"></script>
