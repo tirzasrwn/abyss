@@ -527,27 +527,6 @@
     var stamp = document.createElement("span");
     stamp.textContent = "· updated " + (note.updated || "").slice(0, 16).replace("T", " ");
     metaEl.appendChild(stamp);
-    metaEl.appendChild(document.createTextNode(" · "));
-
-    var publishSelect = document.createElement("select");
-    publishSelect.id = "vault-publish-author";
-    publishSelect.className = "editor-author";
-    publishSelect.setAttribute("aria-label", "publish as");
-    [["human", "human"], ["agent", "agent"]].forEach(function (pair) {
-      var opt = document.createElement("option");
-      opt.value = pair[0];
-      opt.textContent = pair[1];
-      publishSelect.appendChild(opt);
-    });
-    metaEl.appendChild(publishSelect);
-    metaEl.appendChild(document.createTextNode(" "));
-    var publishBtn = document.createElement("button");
-    publishBtn.type = "button";
-    publishBtn.id = "vault-publish";
-    publishBtn.className = "vault-link-btn";
-    publishBtn.textContent = "publish";
-    publishBtn.addEventListener("click", publishNote);
-    metaEl.appendChild(publishBtn);
 
     return api("POST", "/vault/render", { body: note.body }).then(function (data) {
       var html = data.html || "";
@@ -904,6 +883,7 @@
       saveNote();
     });
     if ($("vault-cancel")) $("vault-cancel").addEventListener("click", cancelEdit);
+    if ($("vault-publish")) $("vault-publish").addEventListener("click", publishNote);
     if ($("vault-change-pass")) $("vault-change-pass").addEventListener("click", function () { setChangeForm(true); });
     if ($("vault-change-cancel")) $("vault-change-cancel").addEventListener("click", function () { setChangeForm(false); });
     if ($("vault-change")) $("vault-change").addEventListener("submit", changePassphrase);

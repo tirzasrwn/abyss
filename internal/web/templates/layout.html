@@ -117,6 +117,11 @@
     </button>
   </span>
   <div id="vault-note-actions" class="note-actions"{{if ne .VaultView "note"}} hidden{{end}}>
+    <select id="vault-publish-author" class="editor-author vault-publish-author" aria-label="publish as">
+      <option value="human">human</option>
+      <option value="agent">agent</option>
+    </select>
+    <button type="button" id="vault-publish" class="vault-header-btn">publish</button>
     <button type="button" id="vault-note-edit" class="icon-btn icon-edit" aria-label="edit note" title="edit note">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 5l4 4"/></svg>
     </button>

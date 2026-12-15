@@ -1880,7 +1880,7 @@ body:has(#graph-canvas) #page-browse { display: flex; flex-direction: column; fl
 .vault-header-btn { display: inline-flex; align-items: center; height: 32px; padding: 0 .75rem; border: 1px solid var(--surface1); border-radius: 8px; background: var(--base); color: var(--text); font-size: .85rem; cursor: pointer; white-space: nowrap; }
 .vault-header-btn:hover { background: var(--mantle); }
 .vault-link-btn:hover { text-decoration: underline; }
-#vault-note-meta .editor-author { height: 24px; width: auto; font-size: .78rem; padding: .05rem .3rem; margin-left: .25rem; }
+.vault-publish-author { height: 32px; width: auto; font-size: .85rem; }
 .status-toast a { color: var(--blue); }
 body.editor-page #vault-app,
 body.editor-page #vault-main,
