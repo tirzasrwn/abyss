@@ -23,7 +23,7 @@
 
   var noticeTimer = 0;
 
-  function notice(text, links) {
+  function notice(text, links, duration) {
     var el = document.querySelector(".status-toast");
     if (!el) return;
     el.textContent = "";
@@ -38,11 +38,12 @@
     el.hidden = false;
     el.style.display = "";
     if (noticeTimer) clearTimeout(noticeTimer);
+    var ms = duration || (links && links.length ? 6000 : 3000);
     noticeTimer = setTimeout(function () {
       noticeTimer = 0;
       el.hidden = true;
       el.style.display = "none";
-    }, links && links.length ? 6000 : 3000);
+    }, ms);
   }
 
   function clearNotice() {
@@ -197,7 +198,6 @@
   }
 
   function showView(name, chromeView) {
-    clearNotice();
     hideAllViews();
     var el = $("vault-" + name + "-view");
     if (el) el.hidden = false;
@@ -596,7 +596,7 @@
     state.moveRel = "";
     if (window.history.replaceState) window.history.replaceState(null, "", "/vault");
     var warning = "Moving into the vault keeps old plaintext in git history and on the remote.";
-    notice(warning);
+    notice(warning, null, 8000);
 
     var id = randomID();
     var data;
