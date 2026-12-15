@@ -723,7 +723,9 @@
       var body = $("vault-note-body");
       body.innerHTML = html;
       if (window.abyssViewer && window.abyssViewer.enhance) window.abyssViewer.enhance(body);
-      window.scrollTo(0, 0);
+      var mainEl = document.querySelector("main");
+      if (mainEl) mainEl.style.paddingTop = "";
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
       if (window.abyssViewer && window.abyssViewer.refreshNotePage) window.abyssViewer.refreshNotePage();
     });
   }
