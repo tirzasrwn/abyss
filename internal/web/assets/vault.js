@@ -727,6 +727,13 @@
       if (mainEl) mainEl.style.paddingTop = "";
       window.scrollTo({ top: 0, left: 0, behavior: "instant" });
       if (window.abyssViewer && window.abyssViewer.refreshNotePage) window.abyssViewer.refreshNotePage();
+      var article = document.querySelector("#vault-note-view article.note");
+      var siteHeader = document.querySelector("header.site");
+      if (article) {
+        var headerH = siteHeader ? siteHeader.offsetHeight : 0;
+        var targetY = article.getBoundingClientRect().top + window.scrollY - headerH - 12;
+        window.scrollTo({ top: Math.max(0, targetY), left: 0, behavior: "instant" });
+      }
     });
   }
 
