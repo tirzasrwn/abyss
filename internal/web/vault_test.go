@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"abyss/internal/config"
 	"abyss/internal/gitx"
@@ -255,5 +256,114 @@ func TestVaultEditorPageHasFields(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q", want)
 		}
+	}
+}
+
+func seedPublicNote(t *testing.T, s *Server, actor store.Actor, title, tag, body string) store.Note {
+	t.Helper()
+	n, err := s.Store.Create(store.CreateOpts{
+		Tags: []string{tag}, Title: title, Body: []byte(body), Actor: actor, Now: s.Now(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := s.Store.ReadActor(store.Human, n.Rel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return reloaded
+}
+
+func TestVaultSourceReturnsPublicNote(t *testing.T) {
+	s, _ := newVaultServer(t)
+	n := seedPublicNote(t, s, store.Human, "Source Note", "topic", "# Source\n\nbody")
+	rec := do(t, s.Handler(), http.MethodGet, "/vault/source/"+n.Rel, "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	var got struct {
+		Rel    string   `json:"rel"`
+		Title  string   `json:"title"`
+		Tags   []string `json:"tags"`
+		Body   string   `json:"body"`
+		Author string   `json:"author"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Rel != n.Rel || got.Title != "Source Note" || len(got.Tags) != 1 || got.Tags[0] != "topic" || got.Author != "human" || !strings.Contains(got.Body, "body") {
+		t.Fatalf("source = %+v", got)
+	}
+}
+
+func TestVaultSourceRejectsUnsafeRef(t *testing.T) {
+	s, _ := newVaultServer(t)
+	for _, target := range []string{"/vault/source/private/x.md", "/vault/source/human/does-not-exist.md"} {
+		rec := do(t, s.Handler(), http.MethodGet, target, "", nil, nil)
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("%s status = %d, want 404", target, rec.Code)
+		}
+	}
+}
+
+func TestVaultSourceDeleteStaleGuard(t *testing.T) {
+	s, _ := newVaultServer(t)
+	n := seedPublicNote(t, s, store.Human, "Delete Me", "topic", "# D\n")
+	resp := postJSON(t, s, "/vault/source/delete", map[string]any{"rel": n.Rel, "updated": n.Updated.Add(time.Hour)})
+	if resp.Code != http.StatusConflict {
+		t.Fatalf("stale delete status = %d, want 409", resp.Code)
+	}
+	if _, err := s.Store.ReadActor(store.Human, n.Rel); err != nil {
+		t.Fatalf("stale delete removed the note: %v", err)
+	}
+	resp = postJSON(t, s, "/vault/source/delete", map[string]any{"rel": n.Rel, "updated": n.Updated})
+	if resp.Code != http.StatusOK {
+		t.Fatalf("delete status = %d: %s", resp.Code, resp.Body.String())
+	}
+}
+
+func TestVaultPublishCreatesNote(t *testing.T) {
+	s, _ := newVaultServer(t)
+	resp := postJSON(t, s, "/vault/publish", map[string]any{
+		"author": "agent", "title": "Published", "tags": []string{}, "body": "# Published\n",
+	})
+	if resp.Code != http.StatusOK {
+		t.Fatalf("publish status = %d: %s", resp.Code, resp.Body.String())
+	}
+	var got struct {
+		Rel string `json:"rel"`
+	}
+	if err := json.Unmarshal(resp.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(got.Rel, "agent/") {
+		t.Fatalf("rel = %q", got.Rel)
+	}
+	n, err := s.Store.ReadActor(store.Human, got.Rel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(n.Tags) != 1 || n.Tags[0] != "untagged" || string(n.Body) != "# Published\n" || n.Author != store.Agent {
+		t.Fatalf("published note = %+v", n)
+	}
+}
+
+func TestVaultPublishRejectsBadAuthor(t *testing.T) {
+	s, _ := newVaultServer(t)
+	resp := postJSON(t, s, "/vault/publish", map[string]any{"author": "root", "title": "X", "tags": []string{"a"}, "body": "x"})
+	if resp.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", resp.Code)
+	}
+}
+
+func TestNotePageHasMakePrivateLink(t *testing.T) {
+	s, _ := newVaultServer(t)
+	n := seedPublicNote(t, s, store.Human, "Move Me", "topic", "# Move\n")
+	rec := do(t, s.Handler(), http.MethodGet, "/n/"+n.Rel, "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), `href="/vault?move=`+strings.ReplaceAll(n.Rel, "/", "%2f")+`"`) {
+		t.Fatalf("missing make-private link in %s", rec.Body.String())
 	}
 }

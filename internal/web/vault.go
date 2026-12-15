@@ -6,7 +6,9 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"time"
 
+	"abyss/internal/store"
 	"abyss/internal/vault"
 )
 
@@ -36,6 +38,10 @@ func vaultError(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "changed since it was read"})
 	case errors.Is(err, vault.ErrInvalid):
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid vault input"})
+	case errors.Is(err, store.ErrStale):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "note changed since it was read"})
+	case errors.Is(err, store.ErrTagsRequired):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "a note needs at least one tag"})
 	case errors.Is(err, os.ErrNotExist):
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	default:
@@ -162,6 +168,98 @@ func (s *Server) handleVaultDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	s.Touch()
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleVaultSource(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	if s.Vault == nil {
+		http.NotFound(w, r)
+		return
+	}
+	rel := r.PathValue("path")
+	if !safeRef(rel) {
+		http.NotFound(w, r)
+		return
+	}
+	note, err := s.Store.ReadActor(store.Human, rel)
+	if errors.Is(err, os.ErrNotExist) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	tags := note.Tags
+	if tags == nil {
+		tags = []string{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"rel": note.Rel, "title": note.Title, "tags": tags, "body": string(note.Body),
+		"created": note.Created, "updated": note.Updated, "author": note.Author,
+	})
+}
+
+func (s *Server) handleVaultSourceDelete(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	if s.Vault == nil {
+		http.NotFound(w, r)
+		return
+	}
+	var body struct {
+		Rel     string    `json:"rel"`
+		Updated time.Time `json:"updated"`
+	}
+	if err := readJSON(r, &body, 1<<20); err != nil || !safeRef(body.Rel) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid note"})
+		return
+	}
+	if err := s.Store.Delete(store.WriteOpts{Actor: store.Human, IfUpdated: body.Updated}, body.Rel); err != nil {
+		vaultError(w, err)
+		return
+	}
+	s.Touch()
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleVaultPublish(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	if s.Vault == nil {
+		http.NotFound(w, r)
+		return
+	}
+	var body struct {
+		Author string   `json:"author"`
+		Title  string   `json:"title"`
+		Tags   []string `json:"tags"`
+		Body   string   `json:"body"`
+	}
+	if err := readJSON(r, &body, 2<<20); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid note"})
+		return
+	}
+	actor := store.Human
+	switch body.Author {
+	case "", "human":
+	case "agent":
+		actor = store.Agent
+	default:
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "author must be human or agent"})
+		return
+	}
+	tags := body.Tags
+	if len(tags) == 0 {
+		tags = []string{"untagged"}
+	}
+	note, err := s.Store.Create(store.CreateOpts{
+		Tags: tags, Title: body.Title, Body: []byte(body.Body), Actor: actor, Now: s.Now(),
+	})
+	if err != nil {
+		vaultError(w, err)
+		return
+	}
+	s.Touch()
+	writeJSON(w, http.StatusOK, map[string]string{"rel": note.Rel})
 }
 
 func (s *Server) handleVaultRender(w http.ResponseWriter, r *http.Request) {

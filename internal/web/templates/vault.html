@@ -34,8 +34,14 @@
         <button id="vault-save" type="submit" class="icon-btn">save</button>
         <button id="vault-delete" type="button" class="icon-btn">delete</button>
         <button id="vault-cancel" type="button" class="icon-btn">cancel</button>
+        <select id="vault-author" aria-label="publish author">
+          <option value="human">human</option>
+          <option value="agent">agent</option>
+        </select>
+        <button id="vault-publish" type="button" class="icon-btn">publish</button>
       </div>
     </form>
+    <p id="vault-notice" class="meta" hidden></p>
   </section>
 </div>
 <script defer src="{{asset "vault.js"}}"></script>
