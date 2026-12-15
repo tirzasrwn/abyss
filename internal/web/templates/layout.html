@@ -109,10 +109,11 @@
   </form>
   {{if .Vault}}
   <span class="vault-header-actions">
-    <button id="vault-change-pass" type="button" class="vault-header-btn"{{if ne .VaultView "list"}} hidden{{end}}>change passphrase</button>
-    <button id="vault-new" type="button" class="new-note-btn" title="new private note"{{if ne .VaultView "list"}} hidden{{end}}>
+    <button id="vault-change-pass" type="button" class="icon-btn vault-change-pass-btn" aria-label="change passphrase" title="change passphrase"{{if ne .VaultView "list"}} hidden{{end}}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/></svg>
+    </button>
+    <button id="vault-new" type="button" class="new-note-btn icon-only" aria-label="new private note" title="new private note"{{if ne .VaultView "list"}} hidden{{end}}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-      <span>new note</span>
     </button>
   </span>
   <div id="vault-note-actions" class="note-actions"{{if ne .VaultView "note"}} hidden{{end}}>
@@ -140,9 +141,8 @@
   </span>
   {{else}}
   {{if .NewNote}}
-  <a id="new-note" class="new-note-btn" href="/new" title="new note">
+  <a id="new-note" class="new-note-btn icon-only" href="/new" aria-label="new note" title="new note">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-    <span>new note</span>
   </a>
   {{end}}
   {{if and .Note (not .Editor)}}
