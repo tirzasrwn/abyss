@@ -810,6 +810,12 @@
     if ($("vault-change-pass")) $("vault-change-pass").addEventListener("click", function () { setChangeForm(true); });
     if ($("vault-change-cancel")) $("vault-change-cancel").addEventListener("click", function () { setChangeForm(false); });
     if ($("vault-change")) $("vault-change").addEventListener("submit", changePassphrase);
+    var vaultNav = document.querySelector('.side-nav a[href="/vault"]');
+    if (vaultNav) vaultNav.addEventListener("click", function (ev) {
+      if (!state.key) return;
+      ev.preventDefault();
+      go("/vault");
+    });
     var headerForm = document.querySelector("header.site form.search");
     var headerInput = headerForm && headerForm.querySelector("input[name='q']");
     if (headerForm) {
