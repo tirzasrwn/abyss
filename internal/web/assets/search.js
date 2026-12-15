@@ -380,7 +380,12 @@ function abyssSearchArticle(note, q, tokens, urlFor) {
   'use strict';
 
   var bar = document.getElementById('find-bar');
-  if (!bar || document.body.classList.contains('editor-page')) return;
+  if (!bar) return;
+  function active() {
+    if (document.body.classList.contains('editor-page')) return false;
+    var parent = bar.parentElement;
+    return !(parent && parent.closest('[hidden]'));
+  }
   var input = document.getElementById('find-input');
   var count = document.getElementById('find-count');
   var prev = document.getElementById('find-prev');
@@ -470,6 +475,7 @@ function abyssSearchArticle(note, q, tokens, urlFor) {
   });
 
   document.addEventListener('keydown', function (event) {
+    if (!active()) return;
     if (event.ctrlKey || event.metaKey) {
       if (event.key === 'f' || event.key === 'F') {
         event.preventDefault();

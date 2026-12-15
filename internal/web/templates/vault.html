@@ -74,6 +74,14 @@
     </div>
 
     <div id="vault-note-view" class="vault-view" hidden>
+      <div id="find-bar" hidden role="search" aria-label="find in note">
+        <input id="find-input" type="search" placeholder="find in note" aria-label="find in note" autocomplete="off">
+        <span id="find-count" class="meta">0/0</span>
+        <button type="button" id="find-prev" class="icon-btn" aria-label="previous match" title="previous match">‹</button>
+        <button type="button" id="find-next" class="icon-btn" aria-label="next match" title="next match">›</button>
+        <button type="button" id="find-all" class="find-all" title="search all notes">all notes</button>
+        <button type="button" id="find-close" class="icon-btn" aria-label="close find" title="close find">✕</button>
+      </div>
       <article class="note">
         <header>
           <h1 id="vault-note-title"></h1>
