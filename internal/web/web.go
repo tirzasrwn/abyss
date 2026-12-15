@@ -20,6 +20,7 @@ import (
 	"abyss/internal/gitx"
 	"abyss/internal/search"
 	"abyss/internal/store"
+	"abyss/internal/vault"
 )
 
 //go:embed templates/*.html
@@ -41,6 +42,7 @@ type Server struct {
 	Cfg      config.Config
 	Store    Notes
 	Repo     *gitx.Repo
+	Vault    *vault.Vault
 	Now      func() time.Time
 	SyncFn   func(context.Context) error
 	Interval time.Duration
@@ -160,6 +162,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /n/{path...}", s.handleNote)
 	mux.HandleFunc("POST /n/{path...}", s.handleNotePost)
 	mux.HandleFunc("GET /files/{path...}", s.handleFiles)
+	mux.HandleFunc("GET /vault/meta", s.handleVaultMeta)
+	mux.HandleFunc("POST /vault/setup", s.handleVaultSetup)
+	mux.HandleFunc("GET /vault/notes", s.handleVaultNotes)
+	mux.HandleFunc("GET /vault/notes/{id}", s.handleVaultBlob)
+	mux.HandleFunc("PUT /vault/notes/{id}", s.handleVaultPut)
+	mux.HandleFunc("POST /vault/notes/{id}/delete", s.handleVaultDelete)
+	mux.HandleFunc("POST /vault/render", s.handleVaultRender)
 
 	static, err := fs.Sub(assetsFS, "assets")
 	if err != nil {

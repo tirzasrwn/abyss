@@ -17,6 +17,7 @@ import (
 	"abyss/internal/gitx"
 	"abyss/internal/search"
 	"abyss/internal/store"
+	"abyss/internal/vault"
 	"abyss/internal/web"
 )
 
@@ -533,6 +534,7 @@ func cmdServe(args []string, stdout, stderr io.Writer) int {
 	}
 	syncFn := func(ctx context.Context) error { return e.repo.Sync(ctx, cfg.GitEnv()) }
 	srv := web.New(cfg, e.st, e.repo, syncFn)
+	srv.Vault = vault.Open(e.cfg.Clone, e.repo)
 	srv.PinsPath = web.DefaultPinsPath()
 	if err := srv.Run(context.Background()); err != nil {
 		return fail(stderr, err)
