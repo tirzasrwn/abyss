@@ -592,7 +592,7 @@
       if (headings[i].getClientRects().length) { first = headings[i]; break; }
     }
     if (!first) {
-      setScrollTop(pad);
+      setScrollTop(Math.max(0, pad - 24));
       return;
     }
     var rect = first.getBoundingClientRect();
@@ -603,7 +603,11 @@
       pad = wanted;
     }
     contentStart = offset;
-    setScrollTop(pad + offset);
+    var header = document.querySelector("header.site");
+    var headerH = header ? header.offsetHeight : 0;
+    var anchor = main.querySelector("article.note") || first;
+    var target = anchor.getBoundingClientRect().top + window.scrollY - headerH - 24;
+    setScrollTop(Math.max(0, Math.round(target)));
   }
 
   function scrollStep() {
