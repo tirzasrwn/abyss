@@ -209,3 +209,44 @@ func TestNotesListsOnlyNoteFiles(t *testing.T) {
 		t.Fatalf("mtime = %v", blobs[0].Mtime)
 	}
 }
+
+func TestSetupSerializesConcurrent(t *testing.T) {
+	v, _ := newVault(t)
+	started := make(chan struct{}, 2)
+	release := make(chan struct{})
+	sync := func(context.Context) error {
+		started <- struct{}{}
+		<-release
+		return nil
+	}
+	errc := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		go func() { errc <- v.Setup(validMeta(), sync) }()
+	}
+	<-started
+	<-started
+	close(release)
+	err1, err2 := <-errc, <-errc
+	ok, exists := 0, 0
+	for _, err := range []error{err1, err2} {
+		if err == nil {
+			ok++
+		} else if errors.Is(err, ErrExists) {
+			exists++
+		} else {
+			t.Fatalf("unexpected err: %v", err)
+		}
+	}
+	if ok != 1 || exists != 1 {
+		t.Fatalf("ok=%d exists=%d (%v, %v)", ok, exists, err1, err2)
+	}
+}
+
+func TestSetupWrapsSyncError(t *testing.T) {
+	v, _ := newVault(t)
+	want := errors.New("offline")
+	err := v.Setup(validMeta(), func(context.Context) error { return want })
+	if !errors.Is(err, ErrSync) || !errors.Is(err, want) {
+		t.Fatalf("err = %v, want ErrSync wrapping %v", err, want)
+	}
+}

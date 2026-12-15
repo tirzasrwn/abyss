@@ -29,6 +29,7 @@ var (
 	ErrExists   = errors.New("vault: already exists")
 	ErrConflict = errors.New("vault: changed since it was read")
 	ErrInvalid  = errors.New("vault: invalid input")
+	ErrSync     = errors.New("vault: sync failed")
 )
 
 type Check struct {
@@ -54,6 +55,7 @@ type Blob struct {
 	ID    string    `json:"id"`
 	Size  int64     `json:"size"`
 	Mtime time.Time `json:"mtime"`
+	Prev  string    `json:"prev"`
 }
 
 type Vault struct {
@@ -102,15 +104,20 @@ func (v *Vault) Setup(m Meta, sync func(context.Context) error) error {
 	}
 	if sync != nil {
 		if err := sync(context.Background()); err != nil {
-			return fmt.Errorf("vault: sync before setup: %w", err)
+			return fmt.Errorf("%w: %w", ErrSync, err)
 		}
-		exists, err = fileExists(v.metaPath())
-		if err != nil {
-			return err
-		}
-		if exists {
-			return ErrExists
-		}
+	}
+	unlock, err := v.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	exists, err = fileExists(v.metaPath())
+	if err != nil {
+		return err
+	}
+	if exists {
+		return ErrExists
 	}
 	data, err := json.Marshal(m)
 	if err != nil {
@@ -147,7 +154,11 @@ func (v *Vault) Notes() ([]Blob, error) {
 		if err != nil {
 			return nil, err
 		}
-		blobs = append(blobs, Blob{ID: id, Size: info.Size(), Mtime: info.ModTime()})
+		data, err := os.ReadFile(filepath.Join(v.repo, Dir, name))
+		if err != nil {
+			return nil, err
+		}
+		blobs = append(blobs, Blob{ID: id, Size: info.Size(), Mtime: info.ModTime(), Prev: hash(data)})
 	}
 	sort.Slice(blobs, func(i, j int) bool { return blobs[i].ID < blobs[j].ID })
 	return blobs, nil

@@ -109,13 +109,27 @@
     if (view === "main" && $("vault-new")) $("vault-new").hidden = false;
   }
 
+  function clearPasswords() {
+    ["setup-pass", "setup-confirm", "unlock-pass"].forEach(function (id) {
+      var el = $(id);
+      if (el) el.value = "";
+    });
+  }
+
   function lock() {
     state.key = null;
     state.notes = [];
     state.current = null;
     if ($("vault-list")) $("vault-list").textContent = "";
-    if ($("vault-reader")) $("vault-reader").hidden = true;
+    if ($("vault-reader")) { $("vault-reader").innerHTML = ""; $("vault-reader").hidden = true; }
     if ($("vault-editor")) $("vault-editor").hidden = true;
+    ["vault-title", "vault-tags", "vault-body"].forEach(function (id) {
+      var el = $(id);
+      if (el) el.value = "";
+    });
+    if ($("vault-preview")) $("vault-preview").innerHTML = "";
+    if ($("vault-notice")) { $("vault-notice").textContent = ""; $("vault-notice").hidden = true; }
+    clearPasswords();
     showError("");
     setView(state.meta ? "unlock" : "setup");
   }
@@ -138,16 +152,16 @@
         return api("GET", "/vault/notes/" + blob.id).then(function (data) {
           return decryptEnvelope(state.key, data.envelope, blob.id).then(function (payload) {
             return {
-              id: blob.id, prev: data.prev,
+              id: blob.id, prev: data.prev, size: blob.size,
               title: payload.title || "", tags: payload.tags || [],
               body: payload.body || "", created: payload.created || "",
               updated: payload.updated || "", broken: false
             };
           }).catch(function () {
-            return { id: blob.id, prev: data.prev, broken: true, title: "(unreadable)", tags: [], body: "", updated: "" };
+            return { id: blob.id, prev: data.prev, size: blob.size, broken: true, title: "(unreadable)", tags: [], body: "", updated: "" };
           });
         }).catch(function () {
-          return { id: blob.id, prev: "", broken: true, title: "(unreadable)", tags: [], body: "", updated: "" };
+          return { id: blob.id, prev: blob.prev || "", size: blob.size, broken: true, title: "(unreadable)", tags: [], body: "", updated: "" };
         });
       }));
     }).then(function (notes) {
@@ -195,10 +209,24 @@
           openEditor(note);
         });
         li.appendChild(edit);
+      } else if (note.prev) {
+        var del = document.createElement("button");
+        del.type = "button";
+        del.className = "icon-btn";
+        del.textContent = "delete";
+        del.addEventListener("click", function () {
+          if (!confirm("delete unreadable vault note " + note.id + "?")) return;
+          api("POST", "/vault/notes/" + note.id + "/delete", { prev: note.prev }).then(loadNotes).catch(function (err) {
+            showError(err.message);
+          });
+        });
+        li.appendChild(del);
       }
       var meta = document.createElement("span");
       meta.className = "meta";
-      meta.textContent = note.broken ? note.id : (note.updated || "").slice(0, 16).replace("T", " ");
+      meta.textContent = note.broken
+        ? note.id + " · " + (note.size || 0) + " bytes · unreadable"
+        : (note.updated || "").slice(0, 16).replace("T", " ");
       li.appendChild(meta);
       note.tags.forEach(function (tag) {
         var chip = document.createElement("span");
@@ -230,6 +258,7 @@
         unb64(meta.check.ct)
       ).then(function (plain) {
         if (dec.decode(plain) !== CHECK) throw new Error("wrong passphrase");
+        clearPasswords();
         state.key = key;
         setView("main");
         return loadNotes().then(runPendingMove);
@@ -254,6 +283,7 @@
           return api("POST", "/vault/setup", meta);
         })
         .then(function () {
+          clearPasswords();
           state.meta = meta;
           state.key = key;
           setView("main");
@@ -287,18 +317,19 @@
     return out.sort();
   }
 
-  function notice(text, linkRel) {
+  function notice(text, links) {
     var el = $("vault-notice");
     if (!el) return;
     el.textContent = "";
     el.hidden = false;
     el.appendChild(document.createTextNode(text + " "));
-    if (linkRel) {
+    (links || []).forEach(function (link) {
       var a = document.createElement("a");
-      a.href = "/n/" + linkRel;
-      a.textContent = linkRel;
+      a.href = link.href;
+      a.textContent = link.label;
       el.appendChild(a);
-    }
+      el.appendChild(document.createTextNode(" "));
+    });
   }
 
   function runPendingMove() {
@@ -308,32 +339,59 @@
     if (history.replaceState) history.replaceState(null, "", "/vault");
     var warning = "Moving a public note into the vault does not erase plaintext already in git history or on the remote. The old versions stay agent-readable. Continue?";
     if (!confirm(warning)) return Promise.resolve();
-    var source;
-    return api("GET", "/vault/source/" + rel).then(function (data) {
-      source = data;
-      var id = randomID();
+
+    var id = randomID();
+    var data;
+    function moved() {
+      notice("moved " + rel + " into the vault");
+      return loadNotes().then(function () {
+        var found = state.notes.filter(function (n) { return n.id === id; })[0];
+        if (found) openNote(found);
+      });
+    }
+    function rollbackVault(cause) {
+      return api("POST", "/vault/notes/" + id + "/delete", { prev: vaultPrev }).then(function () {
+        if (cause.status === 409) showError("source note changed; nothing was moved");
+        else showError("source delete failed; vault copy rolled back: " + cause.message);
+      }).catch(function (rollbackErr) {
+        notice("move incomplete: source stays at " + rel + " and vault copy stays at private/" + id + ".note (rollback failed: " + rollbackErr.message + ")");
+        return loadNotes();
+      });
+    }
+    function afterSourceDeleteFailure(err) {
+      // The delete response may be lost after the server committed it: check the
+      // source before deciding to roll the vault copy back.
+      return api("GET", "/vault/source/" + rel).then(function () {
+        return rollbackVault(err);
+      }).catch(function (checkErr) {
+        if (checkErr.status === 404) return moved();
+        notice("move result unclear: source " + rel + " and vault copy private/" + id + ".note may both exist (" + checkErr.message + ")");
+        return loadNotes();
+      });
+    }
+
+    var vaultPrev = "";
+    return api("GET", "/vault/source/" + rel).then(function (src) {
+      data = src;
       var payload = {
-        title: data.title || "", tags: data.tags || [], body: data.body || "",
-        created: data.created || "", updated: data.updated || ""
+        title: src.title || "", tags: src.tags || [], body: src.body || "",
+        created: src.created || "", updated: src.updated || ""
       };
       return encryptObject(state.key, payload, id).then(function (envelope) {
         return api("PUT", "/vault/notes/" + id, { prev: "", envelope: envelope });
-      }).then(function () {
-        return api("GET", "/vault/notes/" + id);
-      }).then(function (blob) {
-        return api("POST", "/vault/source/delete", { rel: rel, updated: data.updated }).then(function () {
-          notice("moved " + rel + " into the vault");
-          return loadNotes().then(function () {
-            var found = state.notes.filter(function (n) { return n.id === id; })[0];
-            if (found) openNote(found);
-          });
-        }).catch(function (err) {
-          return api("POST", "/vault/notes/" + id + "/delete", { prev: blob.prev }).catch(function () {}).then(function () {
-            if (err.status === 409) showError("source note changed; nothing was moved");
-            else showError(err.message);
-          });
-        });
       });
+    }).then(function () {
+      return api("GET", "/vault/notes/" + id).then(function (blob) {
+        vaultPrev = blob.prev;
+      }).catch(function (err) {
+        notice("vault copy saved at private/" + id + ".note; source " + rel + " was not deleted (" + err.message + ")");
+        return loadNotes();
+      });
+    }).then(function (result) {
+      if (!vaultPrev) return result;
+      return api("POST", "/vault/source/delete", { rel: rel, updated: data.updated })
+        .then(moved)
+        .catch(afterSourceDeleteFailure);
     }).catch(function (err) {
       showError(err.message);
     });
@@ -351,12 +409,14 @@
     if (!payload.title) { showError("a note needs a title to publish"); return; }
     var cur = state.current;
     api("POST", "/vault/publish", payload).then(function (data) {
+      var publicLink = [{ href: "/n/" + data.rel, label: data.rel }];
       return api("POST", "/vault/notes/" + cur.id + "/delete", { prev: cur.prev }).then(function () {
         closeEditor();
-        notice("published as", data.rel);
+        notice("published as", publicLink);
         return loadNotes();
       }).catch(function (err) {
-        notice("published as " + data.rel + "; the private copy is still here (" + err.message + ")", data.rel);
+        notice("published as public note, but private copy private/" + cur.id + ".note is still here (" + err.message + "):", publicLink);
+        return loadNotes();
       });
     }).catch(function (err) {
       showError(err.message);
@@ -425,6 +485,11 @@
         else if (saved) openNote(saved);
       });
     }).catch(function (err) {
+      if (err.status === 409 && state.current && !state.current.prev) {
+        state.current.id = randomID();
+        saveNote();
+        return;
+      }
       if (err.status === 409) showError("note changed in another tab; copy your text and reload");
       else showError(err.message);
     });

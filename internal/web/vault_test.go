@@ -1,8 +1,10 @@
 package web
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -65,14 +67,6 @@ func postJSON(t *testing.T, s *Server, target string, body any) *httptest.Respon
 	rec := httptest.NewRecorder()
 	s.Handler().ServeHTTP(rec, req)
 	return rec
-}
-
-func TestVaultRoutesDisabledWithoutVault(t *testing.T) {
-	s := newTestServer()
-	rec := do(t, s.Handler(), http.MethodGet, "/vault/meta", "", nil, nil)
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status = %d, want 404", rec.Code)
-	}
 }
 
 func TestVaultMetaEmpty(t *testing.T) {
@@ -365,5 +359,126 @@ func TestNotePageHasMakePrivateLink(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), `href="/vault?move=`+strings.ReplaceAll(n.Rel, "/", "%2f")+`"`) {
 		t.Fatalf("missing make-private link in %s", rec.Body.String())
+	}
+}
+
+func TestVaultSetupSyncFailureMessages(t *testing.T) {
+	s, repo := newVaultServer(t)
+	s.SyncFn = func(context.Context) error { return errors.New("remote unreachable") }
+	resp := postJSON(t, s, "/vault/setup", testMeta())
+	if resp.Code != http.StatusServiceUnavailable || !strings.Contains(resp.Body.String(), "remote unreachable") {
+		t.Fatalf("offline status=%d body=%q", resp.Code, resp.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(repo, vault.Dir, vault.MetaName)); !os.IsNotExist(err) {
+		t.Fatal("vault written despite failed sync")
+	}
+	s.SyncFn = func(context.Context) error {
+		return &gitx.ConflictError{Files: []string{"private/vault.json"}}
+	}
+	resp = postJSON(t, s, "/vault/setup", testMeta())
+	if resp.Code != http.StatusConflict || !strings.Contains(resp.Body.String(), "private/vault.json") {
+		t.Fatalf("conflict status=%d body=%q", resp.Code, resp.Body.String())
+	}
+}
+
+func TestVaultRoutesDisabledWithoutVault(t *testing.T) {
+	s := newTestServer()
+	h := s.Handler()
+	cases := []struct {
+		method, target, body string
+	}{
+		{http.MethodGet, "/vault", ""},
+		{http.MethodGet, "/vault/meta", ""},
+		{http.MethodPost, "/vault/setup", "{}"},
+		{http.MethodGet, "/vault/notes", ""},
+		{http.MethodGet, "/vault/notes/" + strings.Repeat("a", 32), ""},
+		{http.MethodPut, "/vault/notes/" + strings.Repeat("a", 32), "{}"},
+		{http.MethodPost, "/vault/notes/" + strings.Repeat("a", 32) + "/delete", "{}"},
+		{http.MethodGet, "/vault/source/human/x.md", ""},
+		{http.MethodPost, "/vault/source/delete", "{}"},
+		{http.MethodPost, "/vault/publish", "{}"},
+		{http.MethodPost, "/vault/render", `{"body":"# x"}`},
+	}
+	for _, tc := range cases {
+		rec := do(t, h, tc.method, tc.target, "127.0.0.1:7777", strings.NewReader(tc.body), map[string]string{"Origin": "http://127.0.0.1:7777"})
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("%s %s status = %d, want 404", tc.method, tc.target, rec.Code)
+		}
+	}
+}
+
+func TestVaultSourceDeleteRequiresUpdated(t *testing.T) {
+	s, _ := newVaultServer(t)
+	n := seedPublicNote(t, s, store.Human, "Keep Me", "topic", "# K\n")
+	resp := postJSON(t, s, "/vault/source/delete", map[string]any{"rel": n.Rel})
+	if resp.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", resp.Code)
+	}
+	if _, err := s.Store.ReadActor(store.Human, n.Rel); err != nil {
+		t.Fatalf("note deleted without updated guard: %v", err)
+	}
+}
+
+func TestVaultNotesExposesPrevForBroken(t *testing.T) {
+	s, repo := newVaultServer(t)
+	if err := os.MkdirAll(filepath.Join(repo, vault.Dir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	id := strings.Repeat("c", 32)
+	if err := s.Vault.Put(id, testEnvelope(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, vault.Dir, id+vault.NoteExt), []byte("not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rec := do(t, s.Handler(), http.MethodGet, "/vault/notes", "", nil, nil)
+	var blobs []vault.Blob
+	if err := json.Unmarshal(rec.Body.Bytes(), &blobs); err != nil {
+		t.Fatal(err)
+	}
+	if len(blobs) != 1 || blobs[0].ID != id || len(blobs[0].Prev) != 64 {
+		t.Fatalf("blobs = %+v", blobs)
+	}
+	if got := do(t, s.Handler(), http.MethodGet, "/vault/notes/"+id, "", nil, nil); got.Code != http.StatusBadRequest {
+		t.Fatalf("broken blob status = %d", got.Code)
+	}
+	resp := postJSON(t, s, "/vault/notes/"+id+"/delete", map[string]string{"prev": blobs[0].Prev})
+	if resp.Code != http.StatusOK {
+		t.Fatalf("delete broken status = %d: %s", resp.Code, resp.Body.String())
+	}
+}
+
+func TestVaultPublishValidation(t *testing.T) {
+	s, _ := newVaultServer(t)
+	resp := postJSON(t, s, "/vault/publish", map[string]any{"author": "human", "title": "T", "tags": []string{"", "  "}, "body": "x"})
+	if resp.Code != http.StatusOK {
+		t.Fatalf("blank tags status = %d: %s", resp.Code, resp.Body.String())
+	}
+	var got struct {
+		Rel string `json:"rel"`
+	}
+	if err := json.Unmarshal(resp.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	n, err := s.Store.ReadActor(store.Human, got.Rel)
+	if err != nil || len(n.Tags) != 1 || n.Tags[0] != "untagged" {
+		t.Fatalf("tags = %v err=%v", n.Tags, err)
+	}
+	resp = postJSON(t, s, "/vault/publish", map[string]any{"author": "human", "title": "   ", "tags": []string{"a"}, "body": "x"})
+	if resp.Code != http.StatusBadRequest {
+		t.Fatalf("blank title status = %d, want 400", resp.Code)
+	}
+}
+
+func TestVaultSetupRejectsTrailingJSON(t *testing.T) {
+	s, repo := newVaultServer(t)
+	meta, _ := json.Marshal(testMeta())
+	body := string(meta) + `{"passphrase":"smuggled"}`
+	rec := do(t, s.Handler(), http.MethodPost, "/vault/setup", "127.0.0.1:7777", strings.NewReader(body), map[string]string{"Origin": "http://127.0.0.1:7777"})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("trailing JSON status = %d, want 400", rec.Code)
+	}
+	if _, err := os.Stat(filepath.Join(repo, vault.Dir, vault.MetaName)); !os.IsNotExist(err) {
+		t.Fatal("vault written despite trailing JSON")
 	}
 }
