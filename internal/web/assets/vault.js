@@ -544,7 +544,7 @@
     showError("");
     var pass = $("setup-pass").value;
     var confirmPass = $("setup-confirm").value;
-    if (pass.length < 12) { showError("passphrase must be at least 12 characters"); return; }
+    if (pass.length < 8) { showError("passphrase must be at least 8 characters"); return; }
     if (pass !== confirmPass) { showError("passphrases do not match"); return; }
     var salt = randomBytes(16);
     var meta = { version: 1, kdf: "pbkdf2-sha256", iter: 600000, salt: b64(salt) };
@@ -721,7 +721,7 @@
     var oldPass = $("change-old").value;
     var newPass = $("change-new").value;
     var confirmPass = $("change-confirm").value;
-    if (newPass.length < 12) { showError("new passphrase must be at least 12 characters"); return; }
+    if (newPass.length < 8) { showError("new passphrase must be at least 8 characters"); return; }
     if (newPass !== confirmPass) { showError("new passphrases do not match"); return; }
     if (newPass === oldPass) { showError("new passphrase must differ from the current one"); return; }
     if (!state.meta) return;

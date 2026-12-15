@@ -6,9 +6,9 @@
   <div id="vault-auth">
     <h1 id="vault-auth-title" class="page-title">private vault</h1>
     <form id="vault-setup" class="vault-auth" hidden>
-      <p class="meta">Choose a passphrase of at least 12 characters. It is never stored anywhere and cannot be recovered if forgotten.</p>
-      <div class="field"><label for="setup-pass">passphrase</label><input id="setup-pass" type="password" autocomplete="new-password" minlength="12" required></div>
-      <div class="field"><label for="setup-confirm">confirm</label><input id="setup-confirm" type="password" autocomplete="new-password" minlength="12" required></div>
+      <p class="meta">Choose a passphrase of at least 8 characters. It is never stored anywhere and cannot be recovered if forgotten.</p>
+      <div class="field"><label for="setup-pass">passphrase</label><input id="setup-pass" type="password" autocomplete="new-password" minlength="8" required></div>
+      <div class="field"><label for="setup-confirm">confirm</label><input id="setup-confirm" type="password" autocomplete="new-password" minlength="8" required></div>
       <div class="actions"><button type="submit">create vault</button></div>
     </form>
     <form id="vault-unlock" class="vault-auth" hidden>
@@ -29,8 +29,8 @@
       <form id="vault-change" class="vault-auth" hidden>
         <p class="meta">Changing the passphrase re-encrypts every private note. The old passphrase stops working afterwards.</p>
         <div class="field"><label for="change-old">current</label><input id="change-old" type="password" autocomplete="current-password" required></div>
-        <div class="field"><label for="change-new">new</label><input id="change-new" type="password" autocomplete="new-password" minlength="12" required></div>
-        <div class="field"><label for="change-confirm">confirm</label><input id="change-confirm" type="password" autocomplete="new-password" minlength="12" required></div>
+        <div class="field"><label for="change-new">new</label><input id="change-new" type="password" autocomplete="new-password" minlength="8" required></div>
+        <div class="field"><label for="change-confirm">confirm</label><input id="change-confirm" type="password" autocomplete="new-password" minlength="8" required></div>
         <div class="actions"><button type="submit">change passphrase</button><button type="button" id="vault-change-cancel">cancel</button></div>
       </form>
     </div>
