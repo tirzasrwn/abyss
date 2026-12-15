@@ -1089,6 +1089,13 @@
       });
     });
     window.abyssVaultLock = lock;
+    var notesNav = document.querySelector('.side-nav a[title="notes"]');
+    if (notesNav) notesNav.addEventListener("click", function (ev) {
+      if (!state.key) return;
+      ev.preventDefault();
+      lock();
+      window.location.href = "/";
+    });
     if ($("vault-new")) $("vault-new").addEventListener("click", function () { go("/vault/new"); });
     $("note-form").addEventListener("submit", saveNote);
     if ($("vault-note-edit")) $("vault-note-edit").addEventListener("click", function () {

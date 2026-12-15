@@ -60,7 +60,7 @@
     </button>
   </div>
   <nav class="side-nav" aria-label="sections">
-    <a{{if or (eq .Nav "notes") (and .Vault (eq .VaultView ""))}} class="active"{{end}} href="{{if .Vault}}/vault{{else}}{{authorURL "/" .AuthorFilter}}{{end}}" title="notes">
+    <a{{if or (eq .Nav "notes") (and .Vault (eq .VaultView ""))}} class="active"{{end}} href="{{if .Vault}}/{{else}}{{authorURL "/" .AuthorFilter}}{{end}}" title="notes">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>
       <span class="nav-label">notes</span>
     </a>
