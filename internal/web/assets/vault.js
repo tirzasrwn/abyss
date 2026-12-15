@@ -21,24 +21,34 @@
     el.hidden = !message;
   }
 
+  var noticeTimer = 0;
+
   function notice(text, links) {
-    var el = $("vault-notice");
+    var el = document.querySelector(".status-toast");
     if (!el) return;
     el.textContent = "";
-    el.hidden = false;
-    el.appendChild(document.createTextNode(text + " "));
+    el.appendChild(document.createTextNode(text));
     (links || []).forEach(function (link) {
       var a = document.createElement("a");
       a.href = link.href;
       a.textContent = link.label;
-      el.appendChild(a);
       el.appendChild(document.createTextNode(" "));
+      el.appendChild(a);
     });
+    el.hidden = false;
+    el.style.display = "";
+    if (noticeTimer) clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(function () {
+      noticeTimer = 0;
+      el.hidden = true;
+      el.style.display = "none";
+    }, links && links.length ? 6000 : 3000);
   }
 
   function clearNotice() {
-    var el = $("vault-notice");
-    if (el) { el.textContent = ""; el.hidden = true; }
+    if (noticeTimer) { clearTimeout(noticeTimer); noticeTimer = 0; }
+    var el = document.querySelector(".status-toast");
+    if (el) { el.textContent = ""; el.hidden = true; el.style.display = "none"; }
   }
 
   function b64(buf) {
