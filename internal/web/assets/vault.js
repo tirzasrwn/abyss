@@ -189,7 +189,6 @@
     }
     if ($("vault-note-actions")) $("vault-note-actions").hidden = view !== "note";
     if ($("vault-edit-actions")) $("vault-edit-actions").hidden = !editing;
-    if ($("vault-lock")) $("vault-lock").hidden = false;
     Array.prototype.forEach.call(document.querySelectorAll(".side-nav a"), function (a) {
       if (a.getAttribute("href") && a.getAttribute("href").indexOf("/vault") !== 0) return;
       a.classList.remove("active");
@@ -210,7 +209,7 @@
     document.body.classList.remove("editor-page", "note-page", "toc-closed");
     var mainEl = document.querySelector("main");
     if (mainEl) mainEl.style.paddingTop = "";
-    ["vault-new", "vault-change-pass", "vault-note-actions", "vault-edit-actions", "vault-lock"].forEach(function (id) {
+    ["vault-new", "vault-change-pass", "vault-note-actions", "vault-edit-actions"].forEach(function (id) {
       if ($(id)) $(id).hidden = true;
     });
     var input = $(mode === "setup" ? "setup-pass" : "unlock-pass");
@@ -1089,7 +1088,7 @@
         input.focus();
       });
     });
-    if ($("vault-lock")) $("vault-lock").addEventListener("click", lock);
+    window.abyssVaultLock = lock;
     if ($("vault-new")) $("vault-new").addEventListener("click", function () { go("/vault/new"); });
     $("note-form").addEventListener("submit", saveNote);
     if ($("vault-note-edit")) $("vault-note-edit").addEventListener("click", function () {

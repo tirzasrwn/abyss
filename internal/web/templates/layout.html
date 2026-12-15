@@ -87,11 +87,9 @@
   </div>
   <div class="side-foot">
     <div class="side-actions">
-      {{if .Vault}}
-      <button type="button" id="vault-lock" class="icon-btn" aria-label="lock vault" title="lock vault">
+      <button type="button" id="vault-lock" class="icon-btn" aria-label="{{if .Vault}}switch to public notes{{else}}open private vault{{end}}" title="{{if .Vault}}switch to public notes{{else}}open private vault{{end}}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
       </button>
-      {{end}}
       <form method="post" action="/sync"><input type="hidden" name="next" value="{{.Self}}"><button type="submit" class="icon-btn icon-sync" aria-label="sync notes with remote" title="sync now">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
       </button></form>
