@@ -214,27 +214,60 @@ func cmdNew(args []string, stdout, stderr io.Writer) int {
 }
 
 func cmdRead(args []string, stdout, stderr io.Writer) int {
-	p, err := parseArgs(args, nil, nil)
+	p, err := parseArgs(args, []string{"lines", "section"}, nil)
 	if err != nil {
 		return usage(stderr, err.Error())
 	}
 	if len(p.pos) != 1 {
 		return usage(stderr, "read needs exactly one ref")
 	}
+	hasLines := len(p.lists["lines"]) > 0
+	hasSection := len(p.lists["section"]) > 0
+	if hasLines && hasSection {
+		return usage(stderr, "read: --lines and --section cannot be combined")
+	}
+	var lr lineRange
+	if hasLines {
+		lr, err = parseLineRange(p.values["lines"])
+		if err != nil {
+			return usage(stderr, err.Error())
+		}
+	}
 	e, err := openEnv()
 	if err != nil {
 		return fail(stderr, err)
 	}
-	rel, err := store.Resolve(e.repo.Dir, p.pos[0])
+	if !hasLines && !hasSection {
+		rel, err := store.Resolve(e.repo.Dir, p.pos[0])
+		if err != nil {
+			return fail(stderr, err)
+		}
+		data, err := os.ReadFile(filepath.Join(e.repo.Dir, filepath.FromSlash(rel)))
+		if err != nil {
+			return fail(stderr, err)
+		}
+		if _, err := stdout.Write(data); err != nil {
+			return fail(stderr, err)
+		}
+		return 0
+	}
+	note, err := e.st.ReadActor(store.Agent, p.pos[0])
 	if err != nil {
 		return fail(stderr, err)
 	}
-	data, err := os.ReadFile(filepath.Join(e.repo.Dir, filepath.FromSlash(rel)))
-	if err != nil {
-		return fail(stderr, err)
+	var data []byte
+	if hasLines {
+		data = sliceBodyLines(note.Body, lr)
+	} else {
+		data, err = readSection(note.Body, p.values["section"])
+		if err != nil {
+			return fail(stderr, err)
+		}
 	}
-	if _, err := stdout.Write(data); err != nil {
-		return fail(stderr, err)
+	if len(data) > 0 {
+		if _, err := stdout.Write(data); err != nil {
+			return fail(stderr, err)
+		}
 	}
 	return 0
 }
