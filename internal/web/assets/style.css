@@ -1543,7 +1543,7 @@ body.editor-page .main { min-height: 0; }
 .list-foot .per-page { margin: 0; }
 /* The list footer owns the page bottom on the index, so it never floats above
  * a leftover content padding. */
-body:has(.list-foot:not([hidden])) main { padding-bottom: 0; }
+body:not(:has(#vault-app)):has(.list-foot) main { padding-bottom: 0; }
 .list-foot { padding-bottom: 0.8rem; }
 /* The top bar stays put while the list or a note scrolls under it. */
 .main > header.site { position: sticky; top: 0; }
@@ -1663,17 +1663,17 @@ form.search input:focus {
 }
 /* Short pages (last page of the list) still end with the footer at the viewport
  * bottom: the content column stretches and the footer takes the slack. */
-body:has(.list-foot:not([hidden])) .main > main {
+body:not(:has(#vault-app)):has(.list-foot) .main > main {
   display: flex;
   flex-direction: column;
   min-height: calc(100dvh - 3.6rem);
 }
-body:has(.list-foot:not([hidden])) #page-browse {
+body:not(:has(#vault-app)):has(.list-foot) #page-browse {
   display: flex;
   flex-direction: column;
   flex: 1;
 }
-body:has(.list-foot:not([hidden])) .list-foot { margin-top: auto; }
+body:not(:has(#vault-app)):has(.list-foot) .list-foot { margin-top: auto; }
 /* In-note search: every hit is tinted, the current hit (n / N) is solid, the
  * way vim separates the current match from the rest. */
 .note-body mark {
@@ -1933,3 +1933,6 @@ body:has(#vault-tag-view:not([hidden])) #vault-tag-foot { margin-top: auto; }
 .vault-change-cancel:hover { background: var(--mantle); }
 .new-note-btn.icon-only { width: 32px; height: 32px; padding: 0; justify-content: center; }
 .vault-change-pass-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+body:has(#vault-list-view:not([hidden])) main,
+body:has(#vault-tag-view:not([hidden])) main { padding-bottom: 0; }
