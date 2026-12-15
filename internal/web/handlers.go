@@ -210,6 +210,11 @@ type pageData struct {
 	Nav string
 	// NewNote shows the top-bar create button on list pages only.
 	NewNote bool
+
+	// Note history and diff views.
+	Commits []historyCommitView
+	Diff    []diffLine
+	Rev     string
 }
 
 // HasPin reports whether tag is currently pinned, for the home strip's pin

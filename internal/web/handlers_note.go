@@ -24,6 +24,25 @@ func (s *Server) handleNote(w http.ResponseWriter, r *http.Request) {
 		s.handleEdit(w, r, trimmed)
 		return
 	}
+	if trimmed, ok := strings.CutSuffix(rel, "/history"); ok {
+		if !safeRef(trimmed) {
+			http.NotFound(w, r)
+			return
+		}
+		s.handleHistoryList(w, r, trimmed)
+		return
+	}
+	if idx := strings.LastIndex(rel, "/history/"); idx > 0 {
+		noteRel, rev := rel[:idx], rel[idx+len("/history/"):]
+		if rev != "" && !strings.Contains(rev, "/") {
+			if !safeRef(noteRel) {
+				http.NotFound(w, r)
+				return
+			}
+			s.handleHistoryDiff(w, r, noteRel, rev)
+			return
+		}
+	}
 	if !safeRef(rel) {
 		http.NotFound(w, r)
 		return
@@ -92,6 +111,14 @@ func (s *Server) handleNotePost(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.handleDelete(w, r, trimmed)
+		return
+	}
+	if trimmed, ok := strings.CutSuffix(rel, "/restore"); ok {
+		if !safeRef(trimmed) {
+			http.NotFound(w, r)
+			return
+		}
+		s.handleRestore(w, r, trimmed)
 		return
 	}
 	if !safeRef(rel) {

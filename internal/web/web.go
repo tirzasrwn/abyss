@@ -63,6 +63,8 @@ type Server struct {
 	newNote        *template.Template
 	conflict       *template.Template
 	deleteConflict *template.Template
+	history        *template.Template
+	diff           *template.Template
 
 	// syncMu guards the auto-sync state read by the header on every render.
 	syncMu    sync.Mutex
@@ -104,6 +106,8 @@ func New(cfg config.Config, notes Notes, repo *gitx.Repo, syncFn func(context.Co
 		newNote:        mustPage("new.html"),
 		conflict:       mustPage("conflict.html"),
 		deleteConflict: mustPage("delete_conflict.html"),
+		history:        mustPage("history.html"),
+		diff:           mustPage("diff.html"),
 		resetCh:        make(chan struct{}, 1),
 		syncState:      "idle",
 		searchFn:       search.Query,
