@@ -1907,3 +1907,4 @@ body.editor-page #vault-edit-view { flex: 1; min-height: 0; display: flex; flex-
 .vault-auth-submit:hover { filter: brightness(1.04); }
 .vault-auth-info { margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--surface0); color: var(--subtext0); font-size: .8rem; line-height: 1.45; display: flex; gap: .6rem; align-items: flex-start; }
 .vault-auth-info svg { flex: 0 0 auto; width: 18px; height: 18px; margin-top: .1rem; }
+.vault-auth-error { margin: .25rem 0 .5rem; padding: .45rem .65rem; border-left: 3px solid var(--red); border-radius: 4px; background: var(--mantle); color: var(--text); font-size: .82rem; }

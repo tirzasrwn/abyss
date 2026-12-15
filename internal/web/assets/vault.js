@@ -15,10 +15,13 @@
   function $(id) { return document.getElementById(id); }
 
   function showError(message) {
-    var el = $("vault-error");
-    if (!el) return;
-    el.textContent = message || "";
-    el.hidden = !message;
+    var authErr = $("vault-auth-error");
+    var locked = $("vault-auth") && !$("vault-auth").hidden;
+    if (authErr) {
+      authErr.textContent = locked ? (message || "") : "";
+      authErr.hidden = !(locked && message);
+    }
+    if (!locked && message) notice(message, null, 5000);
   }
 
   var noticeTimer = 0;

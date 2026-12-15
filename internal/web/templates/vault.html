@@ -1,6 +1,5 @@
 {{define "content"}}
 <div id="vault-app" class="vault-page">
-  <p id="vault-error" class="error" hidden role="alert"></p>
 
   <div id="vault-auth" class="vault-auth-card">
     <div class="vault-auth-head">
@@ -9,6 +8,7 @@
       </span>
       <h1 class="vault-auth-title">Private vault</h1>
     </div>
+    <p id="vault-auth-error" class="vault-auth-error" hidden role="alert"></p>
 
     <form id="vault-setup" class="vault-auth-form" hidden>
       <p class="vault-auth-sub">Choose a passphrase of at least 8 characters to create your vault.</p>
