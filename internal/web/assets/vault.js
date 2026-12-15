@@ -412,7 +412,7 @@
         li.appendChild(del);
       }
     } else {
-      meta.textContent = "private · updated " + (note.updated || "").slice(0, 16).replace("T", " ");
+      meta.textContent = "private · " + (note.updated || "").slice(0, 16).replace("T", " ");
       li.appendChild(meta);
     }
     return li;
