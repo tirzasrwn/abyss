@@ -45,20 +45,25 @@ log line. A config readable by others is refused.
 abyss new --tag T [--tag T2] [--tags a,b] [--title T] [--author agent|human] [--file -] [--allow-human-write]
 abyss read <ref>
 abyss edit <ref> [--file -] [--tag ...] [--if-updated RFC3339] [--allow-human-write] [--force]
+abyss append <ref> [--file -] [--if-updated RFC3339] [--force] [--allow-human-write]
 abyss tag <ref> [--set a,b] [--add x] [--rm y] [--json]
 abyss rm <ref> [--allow-human-write]
 abyss ls [--tag T] [--author agent|human] [--json]
 abyss tags [--json]
 abyss search <query...> [--tag T] [--limit N] [--json]
 abyss context <tag> [--limit N] [--json]
+abyss brief [--tag T] [--limit N] [--json] [query...]
+abyss changes --since <RFC3339|YYYY-MM-DD|duration> [--json]
 abyss sync
 abyss serve [--addr 127.0.0.1:7777]
 abyss skill [--install PATH]
 ```
 
 `<ref>` is a path or a unique suffix. Body input: `--file PATH`, `--file -`, or
-stdin when it is not a TTY. `projects` and `--project` still work as deprecated
-aliases for `tags` and `--tag`.
+stdin when it is not a TTY. `append` adds a section without rewriting the body;
+`brief` prints a compact note index for agents; `changes` lists note commits
+since a cutoff. `projects` and `--project` still work as deprecated aliases for
+`tags` and `--tag`.
 
 ## Permissions
 

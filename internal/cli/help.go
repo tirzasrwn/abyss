@@ -16,6 +16,7 @@ Commands:
   new          create a note (prints its repo path)
   read         print a note as stored (frontmatter included)
   edit         replace a note body
+  append       add text to the end of a note body
   tag          change a note's tags, or merge tags (tag merge)
   rm           delete a note (git-tracked only)
   ls           list notes
@@ -23,6 +24,8 @@ Commands:
   lint         audit notes for hygiene problems
   search       fuzzy search over every note
   context      full notes for one tag
+  brief        compact index: tags, summary, headings per note
+  changes      notes changed since a timestamp or duration
   related      notes related by shared tags or terms
   sync         pull --rebase, then push
   serve        run the local web UI
@@ -36,9 +39,12 @@ Examples:
   abyss new --tag abyss --title "Cache notes" --file -
   abyss new --tag laporan --title "Laporan X" --template laporan
   abyss edit agent/2026/12/x.md --file body.md
+  abyss append agent/2026/12/x.md --file - < section.md
   abyss tag agent/2026/12/x.md --add infra --rm draft
   abyss tag merge draft published --dry-run
   abyss search cache --json
+  abyss brief --tag abyss --limit 10
+  abyss changes --since 24h --json
   abyss context abyss
   abyss related agent/2026/12/x.md --limit 5
   abyss serve
@@ -62,6 +68,10 @@ Prints the raw file. <ref> is a repo path or any unique suffix.`,
 
 Replaces the body. Without --if-updated only the read/write window inside the
 command is guarded; pass the updated value the agent read to catch real staleness.`,
+	"append": `abyss append <ref> [--file -] [--if-updated RFC3339] [--force] [--author agent|human] [--allow-human-write]
+
+Appends text to the existing body without rewriting it, inserting a blank line
+separator when needed. Rejects an empty addition; --force only bypasses stale checks.`,
 	"tag": `abyss tag <ref> [--set a,b] [--add x]... [--rm y]... [--json]
        abyss tag merge <old> <new> [--dry-run] [--json] [--author agent|human] [--allow-human-write]
 
@@ -87,6 +97,18 @@ Tab rows: rel<TAB>score<TAB>snippet. --json returns
 	"context": `abyss context <tag> [--limit N] [--json]
 
 Markdown sections ("## rel" + body), newest first; --json adds the metadata.`,
+	"brief": `abyss brief [--tag T] [--limit N] [--json] [query...]
+
+Compact index for agents: one TSV row per note with rel, title, tags, updated,
+first blockquote summary, and headings. Default limit 20; --limit 0 returns all.
+With query words, ranks with fuzzy search; --json returns an array of
+{"rel","title","tags","updated","summary","headings"}.`,
+	"changes": `abyss changes --since <RFC3339|YYYY-MM-DD|duration> [--json]
+
+Lists note changes since the cutoff, newest commit first. Durations accept Go
+units plus d (24h) and w (7d), relative to now. TSV rows:
+status<TAB>rel<TAB>commit<TAB>date<TAB>subject; --json is an array of
+{"status","rel","commit","date","subject"}.`,
 	"related": `abyss related <ref> [--limit N] [--json]
 
 Finds notes sharing tags or title/body terms with <ref>. Default limit is 5;
