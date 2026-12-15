@@ -27,4 +27,24 @@
 {{.Body}}
   </div>
 </article>
+{{if or .Backlinks .Related}}
+<section class="note-related" aria-label="related notes">
+  {{if .Backlinks}}
+  <div class="related-group">
+    <h2>Backlinks</h2>
+    <ul class="related-list">
+      {{range .Backlinks}}<li><a href="{{authorURL (printf "/n/%s" .Rel) $.AuthorFilter}}">{{if .Title}}{{.Title}}{{else}}{{.Rel}}{{end}}</a></li>{{end}}
+    </ul>
+  </div>
+  {{end}}
+  {{if .Related}}
+  <div class="related-group">
+    <h2>Related</h2>
+    <ul class="related-list">
+      {{range .Related}}<li><a href="{{authorURL (printf "/n/%s" .Note.Rel) $.AuthorFilter}}">{{if .Note.Title}}{{.Note.Title}}{{else}}{{.Note.Rel}}{{end}}</a>{{if .SharedTags}} <span class="meta">{{range .SharedTags}}#{{.}} {{end}}</span>{{end}}</li>{{end}}
+    </ul>
+  </div>
+  {{end}}
+</section>
+{{end}}
 {{end}}
