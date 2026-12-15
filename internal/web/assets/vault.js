@@ -874,6 +874,17 @@
     state.moveRel = params.get("move") || "";
     $("vault-setup").addEventListener("submit", onSetup);
     $("vault-unlock").addEventListener("submit", onUnlock);
+    Array.prototype.forEach.call(document.querySelectorAll(".vault-eye"), function (btn) {
+      btn.addEventListener("click", function () {
+        var input = $(btn.getAttribute("data-target"));
+        if (!input) return;
+        var show = input.type === "password";
+        input.type = show ? "text" : "password";
+        btn.setAttribute("aria-label", show ? "hide passphrase" : "show passphrase");
+        btn.classList.toggle("showing", show);
+        input.focus();
+      });
+    });
     if ($("vault-lock")) $("vault-lock").addEventListener("click", lock);
     if ($("vault-new")) $("vault-new").addEventListener("click", function () { go("/vault/new"); });
     $("note-form").addEventListener("submit", saveNote);

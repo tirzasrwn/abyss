@@ -2,18 +2,55 @@
 <div id="vault-app" class="vault-page">
   <p id="vault-error" class="error" hidden role="alert"></p>
 
-  <div id="vault-auth">
-    <h1 id="vault-auth-title" class="page-title">private vault</h1>
-    <form id="vault-setup" class="vault-auth" hidden>
-      <p class="meta">Choose a passphrase of at least 8 characters. It is never stored anywhere and cannot be recovered if forgotten.</p>
-      <div class="field"><label for="setup-pass">passphrase</label><input id="setup-pass" type="password" autocomplete="new-password" minlength="8" required></div>
-      <div class="field"><label for="setup-confirm">confirm</label><input id="setup-confirm" type="password" autocomplete="new-password" minlength="8" required></div>
-      <div class="actions"><button type="submit">create vault</button></div>
+  <div id="vault-auth" class="vault-auth-card">
+    <div class="vault-auth-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+    </div>
+    <h1 class="vault-auth-title">Private vault</h1>
+
+    <form id="vault-setup" class="vault-auth-form" hidden>
+      <p class="vault-auth-sub">Choose a passphrase of at least 8 characters to create your vault.</p>
+      <label class="vault-auth-label" for="setup-pass">Passphrase</label>
+      <div class="vault-pass-wrap">
+        <input id="setup-pass" type="password" autocomplete="new-password" minlength="8" placeholder="Type your passphrase" required>
+        <button type="button" class="vault-eye" data-target="setup-pass" aria-label="show passphrase" title="show passphrase">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <label class="vault-auth-label" for="setup-confirm">Confirm passphrase</label>
+      <div class="vault-pass-wrap">
+        <input id="setup-confirm" type="password" autocomplete="new-password" minlength="8" placeholder="Type your passphrase again" required>
+        <button type="button" class="vault-eye" data-target="setup-confirm" aria-label="show passphrase" title="show passphrase">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <button type="submit" class="vault-auth-submit">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <span>Create vault</span>
+      </button>
+      <div class="vault-auth-info">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+        <span>Your key lives only in this tab. Reloading, closing it, or locking clears it. A forgotten passphrase cannot be recovered.</span>
+      </div>
     </form>
-    <form id="vault-unlock" class="vault-auth" hidden>
-      <p class="meta">The key lives only in this tab. Reloading, closing it, or locking clears it.</p>
-      <div class="field"><label for="unlock-pass">passphrase</label><input id="unlock-pass" type="password" autocomplete="current-password" required></div>
-      <div class="actions"><button type="submit">unlock</button></div>
+
+    <form id="vault-unlock" class="vault-auth-form" hidden>
+      <p class="vault-auth-sub">Enter your passphrase to unlock your notes for this session.</p>
+      <label class="vault-auth-label" for="unlock-pass">Passphrase</label>
+      <div class="vault-pass-wrap">
+        <input id="unlock-pass" type="password" autocomplete="current-password" placeholder="Type your passphrase" required>
+        <button type="button" class="vault-eye" data-target="unlock-pass" aria-label="show passphrase" title="show passphrase">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <button type="submit" class="vault-auth-submit">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <span>Unlock vault</span>
+      </button>
+      <div class="vault-auth-info">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+        <span>Your key lives only in this tab. Reloading, closing it, or locking clears it.</span>
+      </div>
     </form>
   </div>
 
