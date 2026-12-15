@@ -840,3 +840,26 @@ func TestAskpassEmptyValueExitsOne(t *testing.T) {
 		}
 	}
 }
+
+func TestCLIIgnoresPrivateVault(t *testing.T) {
+	f := newFixture(t)
+	dir := filepath.Join(f.repoDir, "private")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "0123456789abcdef0123456789abcdef.note"), []byte(`{"v":1}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, _ := runCLI(t, nil, "ls")
+	if code != 0 || strings.Contains(out, "private") {
+		t.Fatalf("ls=%q code=%d", out, code)
+	}
+	code, out, _ = runCLI(t, nil, "search", "anything")
+	if code != 0 || strings.Contains(out, "private") {
+		t.Fatalf("search=%q code=%d", out, code)
+	}
+	code, _, _ = runCLI(t, nil, "read", "private/0123456789abcdef0123456789abcdef.note")
+	if code == 0 {
+		t.Fatal("read private/ succeeded")
+	}
+}

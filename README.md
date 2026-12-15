@@ -98,6 +98,9 @@ make build  # ./bin/abyss
 
 Data is plain markdown; the repo is the only database.
 
+Private notes live under `private/` as ciphertext; the web UI unlocks them in
+the browser, and a forgotten passphrase cannot be recovered.
+
 ## License
 
 MIT — see `LICENSE`.

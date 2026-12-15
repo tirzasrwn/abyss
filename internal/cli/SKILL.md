@@ -252,6 +252,14 @@ grep -rn 'Note over .*;' agent/ --include='*.md'
 find ~/.cache/jiaoren -name '*.err' -newermt '-10 minutes'
 ```
 
+## Private vault
+
+`private/` is the human's encrypted vault. Its `*.note` files are AES-GCM
+ciphertext and `private/vault.json` holds only KDF parameters; the passphrase
+never touches this machine's CLI. Never read, decrypt, guess, edit or delete
+anything under `private/`, and never treat a vault file as a note. The CLI
+cannot resolve these paths; do not work around that with shell commands.
+
 ## Output
 
 - `ls` prints `rel<TAB>tags<TAB>title`.
