@@ -47,7 +47,8 @@ function abyssAppendMarked(parent, text, tokens) {
   }
 }
 
-function abyssSearchArticle(note, q, tokens) {
+function abyssSearchArticle(note, q, tokens, urlFor) {
+  var href = urlFor ? urlFor(note.rel, q) : abyssNoteURL(note.rel, q);
   var article = document.createElement('article');
   article.className = 'search-note';
 
@@ -55,7 +56,7 @@ function abyssSearchArticle(note, q, tokens) {
   head.className = 'search-note-head';
   var titleLink = document.createElement('a');
   titleLink.className = 'search-note-title';
-  titleLink.href = abyssNoteURL(note.rel, q);
+  titleLink.href = href;
   titleLink.textContent = note.title || note.rel;
   head.appendChild(titleLink);
   article.appendChild(head);
@@ -72,7 +73,7 @@ function abyssSearchArticle(note, q, tokens) {
   (note.matches || []).forEach(function (m) {
     var row = document.createElement('a');
     row.className = 'search-match';
-    row.href = abyssNoteURL(note.rel, q);
+    row.href = href;
 
     var line = document.createElement('span');
     line.className = 'search-line';

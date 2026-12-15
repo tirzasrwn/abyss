@@ -340,19 +340,10 @@
   function renderList() {
     var list = $("vault-list");
     if (!list) return;
-    var input = document.querySelector("header.site form.search input[name='q']");
-    var q = (input && input.value || "").toLowerCase().trim();
-    var tokens = q ? q.split(/\s+/) : [];
     list.textContent = "";
     var shown = 0;
     state.list.forEach(function (note) {
       if (state.filterTag && (!note.tags || note.tags.indexOf(state.filterTag) === -1)) return;
-      if (!note.broken) {
-        var hay = (note.title + " " + note.tags.join(" ") + " " + note.body).toLowerCase();
-        for (var i = 0; i < tokens.length; i++) {
-          if (hay.indexOf(tokens[i]) === -1) return;
-        }
-      }
       shown++;
       var li = document.createElement("li");
       var a = document.createElement("a");
@@ -405,13 +396,119 @@
     });
     if ($("vault-empty")) {
       $("vault-empty").hidden = shown !== 0;
-      $("vault-empty").textContent = q || state.filterTag ? "No matching private notes." : "No private notes yet.";
+      $("vault-empty").textContent = state.filterTag ? "No matching private notes." : "No private notes yet.";
     }
     if ($("vault-count")) {
       $("vault-count").textContent = shown
         ? (shown === state.list.length ? shown + " private notes" : shown + " of " + state.list.length + " private notes")
         : "";
     }
+  }
+
+  function snippetFor(line, tokens, limit) {
+    var lower = line.toLowerCase();
+    var pos = -1;
+    tokens.forEach(function (tok) {
+      var i = lower.indexOf(tok);
+      if (i >= 0 && (pos < 0 || i < pos)) pos = i;
+    });
+    if (pos < 0) pos = 0;
+    if (line.length <= limit) return line.trim();
+    var start = Math.max(0, pos - Math.floor(limit / 2));
+    if (start > line.length - limit) start = line.length - limit;
+    return line.slice(start, start + limit).trim();
+  }
+
+  function vaultNoteMatches(note, q) {
+    var tokens = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    if (!tokens.length) return [];
+    var title = note.title || "";
+    var body = note.body || "";
+    var haystack = (title + " " + body).toLowerCase();
+    if (!tokens.every(function (tok) { return haystack.indexOf(tok) >= 0; })) return [];
+    var lines = body.split("\n");
+    var matches = [];
+    var totalHits = 0;
+    var phrase = tokens.join(" ");
+    var anyTitle = tokens.some(function (tok) { return title.toLowerCase().indexOf(tok) >= 0; });
+    var score = (anyTitle ? 10 : 0) + (haystack.indexOf(phrase) >= 0 ? 5 : 0);
+    lines.forEach(function (line) {
+      var l = line.toLowerCase();
+      var hit = tokens.some(function (tok) { return l.indexOf(tok) >= 0; });
+      if (!hit) return;
+      tokens.forEach(function (tok) {
+        var idx = 0;
+        while ((idx = l.indexOf(tok, idx)) >= 0) { totalHits++; idx += tok.length; }
+      });
+      if (matches.length < 10) {
+        matches.push({ line: matches.length + 1, snippet: snippetFor(line, tokens, 200) });
+      }
+    });
+    // recompute real line numbers
+    matches = [];
+    for (var i = 0; i < lines.length && matches.length < 10; i++) {
+      var lineLower = lines[i].toLowerCase();
+      if (tokens.some(function (tok) { return lineLower.indexOf(tok) >= 0; })) {
+        matches.push({ line: i + 1, snippet: snippetFor(lines[i], tokens, 200) });
+      }
+    }
+    score += Math.min(totalHits * 2, 20);
+    return [{ note: note, score: score, matches: matches }];
+  }
+
+  function renderVaultSearch(q) {
+    var home = $("page-search");
+    var browse = $("page-browse");
+    var results = $("page-search-results");
+    var status = $("page-search-status");
+    if (!home || !browse || !results || !status) return;
+    if (!q.trim()) { restoreBrowse(); return; }
+    home.hidden = false;
+    browse.hidden = true;
+    var notes = state.list.filter(function (n) { return !n.broken; });
+    var hits = [];
+    notes.forEach(function (n) { hits = hits.concat(vaultNoteMatches(n, q)); });
+    hits.sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      return String(b.note.updated).localeCompare(String(a.note.updated));
+    });
+    results.textContent = "";
+    if (!hits.length) {
+      status.textContent = "No matches.";
+      return;
+    }
+    status.textContent = hits.length + ' note(s) for \u201c' + q + '\u201d';
+    var tokens = abyssTokens ? abyssTokens(q) : q.split(/\s+/).filter(Boolean);
+    var urlFor = function (id) { return "/vault/n/" + id; };
+    hits.forEach(function (hit) {
+      var vnote = {
+        rel: hit.note.id, title: hit.note.title, tags: hit.note.tags,
+        matches: hit.matches
+      };
+      results.appendChild(abyssSearchArticle(vnote, q, tokens, urlFor));
+    });
+  }
+
+  function restoreBrowse() {
+    var home = $("page-search");
+    var browse = $("page-browse");
+    var results = $("page-search-results");
+    var status = $("page-search-status");
+    if (home) home.hidden = true;
+    if (browse) browse.hidden = false;
+    if (results) results.textContent = "";
+    if (status) status.textContent = "";
+  }
+
+  function vaultSearchDebounced() {
+    if (!state.key) return;
+    var input = document.querySelector("header.site form.search input[name='q']");
+    var q = input ? input.value.trim() : "";
+    if (!q) { restoreBrowse(); return; }
+    loadList().then(function () {
+      if (input.value.trim() !== q) return;
+      renderVaultSearch(q);
+    }).catch(function (err) { showError(err.message); });
   }
 
   function renderNote(note) {
@@ -482,6 +579,7 @@
 
   function renderRoute() {
     var seq = ++state.routeSeq;
+    restoreBrowse();
     showError("");
     var route = parsePath();
     if (!state.key) {
@@ -818,18 +916,38 @@
     });
     var headerForm = document.querySelector("header.site form.search");
     var headerInput = headerForm && headerForm.querySelector("input[name='q']");
+    var searchTimer = 0;
     if (headerForm) {
       headerForm.setAttribute("action", "/vault");
       headerForm.addEventListener("submit", function (ev) {
         ev.preventDefault();
-        var route = parsePath();
-        if (route.view !== "list") go("/vault");
-        else renderList();
+        if (searchTimer) clearTimeout(searchTimer);
+        vaultSearchDebounced();
       }, true);
     }
-    if (headerInput) headerInput.addEventListener("input", function () {
-      if (parsePath().view === "list") renderList();
-      else if (headerInput.value.trim()) go("/vault");
+    if (headerInput) {
+      headerInput.addEventListener("input", function () {
+        if (!state.key) return;
+        if (searchTimer) clearTimeout(searchTimer);
+        searchTimer = setTimeout(vaultSearchDebounced, 160);
+      });
+      headerInput.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape") {
+          ev.preventDefault();
+          headerInput.value = "";
+          restoreBrowse();
+        }
+      });
+    }
+    var searchResults = $("page-search-results");
+    if (searchResults) searchResults.addEventListener("click", function (ev) {
+      var link = ev.target.closest && ev.target.closest("a");
+      if (!link) return;
+      var href = link.getAttribute("href") || "";
+      if (href.indexOf("/vault/n/") !== 0) return;
+      ev.preventDefault();
+      restoreBrowse();
+      go(href);
     });
     window.addEventListener("popstate", renderRoute);
     window.addEventListener("pagehide", function () { state.key = null; });
