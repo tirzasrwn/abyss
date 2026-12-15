@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -96,7 +97,7 @@ func TestAppendPreservesTagsAndTitleAndCommits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Append: %v", err)
 	}
-	if !errors.Is(err, nil) || got.Rel != n.Rel || got.Title != "Title" {
+	if got.Rel != n.Rel || got.Title != "Title" {
 		t.Fatalf("note = %+v", got)
 	}
 	if len(got.Tags) != 1 || got.Tags[0] != "demo" {
@@ -172,5 +173,91 @@ func TestAppendStaleAndPermissions(t *testing.T) {
 	}
 	if string(got.Body) != "human\n\nallowed" {
 		t.Fatalf("human body = %q", got.Body)
+	}
+}
+
+func TestAppendPermissionMatrix(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		actor      Actor
+		folder     Actor
+		allowHuman bool
+		wantErr    bool
+	}{
+		{"agent-agent", Agent, Agent, false, false},
+		{"agent-human-denied", Agent, Human, false, true},
+		{"agent-human-allowed", Agent, Human, true, false},
+		{"human-agent", Human, Agent, false, false},
+		{"human-human", Human, Human, false, false},
+		{"unknown-actor", Actor("robot"), Agent, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st, dir := newTestStore(t)
+			n := newAppendNote(t, st, tc.folder, "body\n")
+			before, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(n.Rel)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = st.Append(WriteOpts{Actor: tc.actor, AllowHuman: tc.allowHuman}, n.Rel, []byte("extra"))
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("append err = %v, wantErr %v", err, tc.wantErr)
+			}
+			if tc.wantErr && !errors.Is(err, ErrNotAllowed) {
+				t.Fatalf("append err = %v, want ErrNotAllowed", err)
+			}
+			after, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(n.Rel)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.wantErr {
+				if string(after) != string(before) {
+					t.Fatalf("refused append changed file: %q", after)
+				}
+				return
+			}
+			got, err := st.ReadActor(Agent, n.Rel)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got.Body) != "body\n\nextra" {
+				t.Fatalf("body = %q", got.Body)
+			}
+		})
+	}
+}
+
+func TestAppendRollsBackOnCommitFailure(t *testing.T) {
+	st, dir := newTestStore(t)
+	n := newAppendNote(t, st, Agent, "old body")
+	path := filepath.Join(dir, filepath.FromSlash(n.Rel))
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatalf("chmod: %v", err)
+	}
+	before := readFile(t, dir, n.Rel)
+	beforeHead := git(t, dir, "rev-parse", "HEAD")
+	beforeIndex := git(t, dir, "ls-files", "--stage", "--", n.Rel)
+	enablePreCommitFailure(t, dir)
+
+	if _, err := st.Append(WriteOpts{Actor: Agent}, n.Rel, []byte("new")); err == nil {
+		t.Fatal("Append succeeded with failing pre-commit hook, want error")
+	}
+	if got := readFile(t, dir, n.Rel); !reflect.DeepEqual(got, before) {
+		t.Fatalf("note not restored: %q", got)
+	}
+	fi, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("stat note: %v", err)
+	}
+	if fi.Mode().Perm() != 0o600 {
+		t.Fatalf("restored mode = %o, want 600", fi.Mode().Perm())
+	}
+	if got := git(t, dir, "ls-files", "--stage", "--", n.Rel); got != beforeIndex {
+		t.Fatalf("index not restored: %q, want %q", got, beforeIndex)
+	}
+	if got := git(t, dir, "rev-parse", "HEAD"); got != beforeHead {
+		t.Fatalf("HEAD moved: %s -> %s", beforeHead, got)
+	}
+	if status := git(t, dir, "status", "--porcelain"); status != "" {
+		t.Fatalf("worktree dirty after rollback: %q", status)
 	}
 }

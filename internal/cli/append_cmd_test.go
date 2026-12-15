@@ -168,3 +168,27 @@ func TestAppendHumanRefusedAndAllowed(t *testing.T) {
 		t.Fatalf("body = %q", parsed.Body)
 	}
 }
+
+func TestAppendHumanAuthorRequiresFlag(t *testing.T) {
+	f := newFixture(t)
+	n := f.create("demo", "human note", "old", store.Human, noteTime(2026, 12, 12))
+	before := f.read(n.Rel)
+	code, _, errs := runAppend(t, strings.NewReader("x"), n.Rel, "--file", "-", "--author", "human")
+	if code != 1 || !strings.Contains(errs, "--allow-human-write") {
+		t.Fatalf("code %d, stderr %q", code, errs)
+	}
+	if f.read(n.Rel) != before {
+		t.Fatalf("refused human-authored append changed note")
+	}
+	code, _, errs = runAppend(t, strings.NewReader("x"), n.Rel, "--file", "-", "--author", "human", "--allow-human-write")
+	if code != 0 {
+		t.Fatalf("allowed code %d, stderr %q", code, errs)
+	}
+	parsed, err := store.Parse(n.Rel, []byte(f.read(n.Rel)))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if string(parsed.Body) != "old\n\nx" {
+		t.Fatalf("body = %q", parsed.Body)
+	}
+}
