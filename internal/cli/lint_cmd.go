@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -27,7 +28,6 @@ type lintOut struct {
 }
 
 var (
-	lintLinkRe     = regexp.MustCompile(`!?\[[^\]]*\]\(([^)\n]*)\)`)
 	lintSchemeRe   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
 	lintClockRe    = regexp.MustCompile(`\b\d{1,2}:\d{2}\b`)
 	lintFileExts   = []string{".md", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".pdf", ".webp"}
@@ -267,8 +267,7 @@ func brokenLinkTargets(root, rel string, lines []mdLine) []string {
 			continue
 		}
 		text := stripInlineCode(line.text)
-		for _, match := range lintLinkRe.FindAllStringSubmatch(text, -1) {
-			raw := match[1]
+		for _, raw := range extractLinkTargets(text) {
 			if isLinkTemplate(raw) {
 				continue
 			}
@@ -282,7 +281,11 @@ func brokenLinkTargets(root, rel string, lines []mdLine) []string {
 			if target == "" || !looksLikeFilePath(target) {
 				continue
 			}
-			resolved := path.Clean(path.Join(noteDir, target))
+			decoded := target
+			if unescaped, err := url.PathUnescape(target); err == nil {
+				decoded = unescaped
+			}
+			resolved := path.Clean(path.Join(noteDir, decoded))
 			if resolved == ".." || strings.HasPrefix(resolved, "../") || path.IsAbs(resolved) {
 				if !seen[target] {
 					seen[target] = true
@@ -302,6 +305,90 @@ func brokenLinkTargets(root, rel string, lines []mdLine) []string {
 	return out
 }
 
+func extractLinkTargets(s string) []string {
+	var out []string
+	for i := 0; i < len(s); {
+		if s[i] == '\\' {
+			i += 2
+			continue
+		}
+		if s[i] != '[' {
+			i++
+			continue
+		}
+		if i > 0 && s[i-1] == '!' && isEscaped(s, i-1) {
+			i++
+			continue
+		}
+		end, ok := matchBracket(s, i)
+		if !ok {
+			i++
+			continue
+		}
+		if end+1 >= len(s) || s[end+1] != '(' {
+			i++
+			continue
+		}
+		destEnd, ok := matchParen(s, end+1)
+		if !ok {
+			i++
+			continue
+		}
+		out = append(out, extractLinkTargets(s[i+1:end])...)
+		out = append(out, s[end+2:destEnd])
+		i = destEnd + 1
+	}
+	return out
+}
+
+func isEscaped(s string, i int) bool {
+	slashes := 0
+	for j := i - 1; j >= 0 && s[j] == '\\'; j-- {
+		slashes++
+	}
+	return slashes%2 == 1
+}
+
+func matchBracket(s string, open int) (int, bool) {
+	depth := 0
+	for i := open; i < len(s); i++ {
+		if s[i] == '\\' {
+			i++
+			continue
+		}
+		switch s[i] {
+		case '[':
+			depth++
+		case ']':
+			depth--
+			if depth == 0 {
+				return i, true
+			}
+		}
+	}
+	return 0, false
+}
+
+func matchParen(s string, open int) (int, bool) {
+	depth := 0
+	for i := open; i < len(s); i++ {
+		if s[i] == '\\' {
+			i++
+			continue
+		}
+		switch s[i] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				return i, true
+			}
+		}
+	}
+	return 0, false
+}
+
 func isLinkTemplate(raw string) bool {
 	for _, marker := range []string{"{{", "}}", "${", "<%", "%>"} {
 		if strings.Contains(raw, marker) {
@@ -318,8 +405,15 @@ func parseLinkTarget(raw string) string {
 			return strings.TrimSpace(s[1 : 1+end])
 		}
 	}
-	if i := strings.IndexAny(s, " \t"); i >= 0 {
-		s = s[:i]
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' {
+			i++
+			continue
+		}
+		if s[i] == ' ' || s[i] == '\t' {
+			s = s[:i]
+			break
+		}
 	}
 	return strings.TrimSpace(s)
 }
@@ -367,11 +461,11 @@ func mermaidHazards(lines []mdLine) []string {
 		case "sequencediagram":
 			lower := strings.ToLower(trimmed)
 			if (strings.HasPrefix(lower, "note over ") || strings.HasPrefix(lower, "note over\t")) && strings.Contains(trimmed, ";") {
-				out = append(out, fmt.Sprintf("mermaid line %d: Note over contains ';'", line.num))
+				out = append(out, fmt.Sprintf("mermaid body line %d: Note over contains ';'", line.num))
 			}
 		case "timeline":
 			if lintClockRe.MatchString(trimmed) {
-				out = append(out, fmt.Sprintf("mermaid line %d: timeline event contains clock-like timestamp", line.num))
+				out = append(out, fmt.Sprintf("mermaid body line %d: timeline event contains clock-like timestamp", line.num))
 			}
 		}
 	}

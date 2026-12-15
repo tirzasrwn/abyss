@@ -354,14 +354,67 @@ Note over A: ignored;
 		}
 		joined += finding.Message + "\n"
 	}
-	for _, want := range []string{"line 5", "line 13", "line 14"} {
+	for _, want := range []string{"body line 5", "body line 13", "body line 14"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing %q in messages:\n%s", want, joined)
 		}
 	}
-	for _, notWant := range []string{"line 12", "line 19", "line 23"} {
+	for _, notWant := range []string{"body line 12", "body line 19", "body line 23"} {
 		if strings.Contains(joined, notWant) {
-			t.Errorf("reported safe line %q:\n%s", notWant, joined)
+			t.Errorf("reported safe body line %q:\n%s", notWant, joined)
+		}
+	}
+}
+
+func TestLintLinkParserRegressions(t *testing.T) {
+	f := newFixture(t)
+	rel := "agent/2026/12/links.md"
+	f.rawNote("assets/ok.png", "not really a png\n")
+	f.rawNote("assets/my note.md", "asset\n")
+	f.rawNote("assets/file(1).md", "asset\n")
+	f.rawNote("agent/2026/12/other.md", `---
+tags: [demo]
+title: Other
+---
+# Other
+`)
+	f.rawNote(rel, `---
+tags: [demo]
+title: Links
+---
+# Links
+
+\[not a link](escaped-missing.md)
+\![alt](escaped-image-missing.md)
+[![img](../../../assets/ok.png)](missing-outer.md)
+[doc](../../../assets/my%20note.md)
+[doc paren](../../../assets/file(1).md)
+[broken paren](../../../assets/gone(1).md)
+`)
+
+	code, out, errs := runCLI(t, nil, "lint")
+	if code != 1 || errs != "" {
+		t.Fatalf("lint: code=%d out=%q err=%q", code, out, errs)
+	}
+	findings := parseLintLines(t, out)
+	if len(findings) != 2 {
+		t.Fatalf("findings = %+v", findings)
+	}
+	joined := ""
+	for _, finding := range findings {
+		if finding.Rel != rel || finding.Rule != "broken-relative-link" {
+			t.Fatalf("unexpected finding %+v", finding)
+		}
+		joined += finding.Message + "\n"
+	}
+	for _, want := range []string{"missing-outer.md", "../../../assets/gone(1).md"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("missing broken target %q in:\n%s", want, joined)
+		}
+	}
+	for _, ignored := range []string{"escaped-missing.md", "escaped-image-missing.md", "ok.png", "my%20note.md", "file(1).md"} {
+		if strings.Contains(joined, ignored) {
+			t.Errorf("ignored target %q reported:\n%s", ignored, joined)
 		}
 	}
 }
