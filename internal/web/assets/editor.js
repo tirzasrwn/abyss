@@ -236,6 +236,7 @@
       dirty = false;
       schedulePreview();
     },
-    refresh: sizeEditor
+    refresh: sizeEditor,
+    markClean: function () { dirty = false; }
   };
 })();

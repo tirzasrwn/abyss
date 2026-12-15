@@ -215,6 +215,7 @@
     if ($("vault-note-body")) $("vault-note-body").innerHTML = "";
     if ($("title")) $("title").value = "";
     if (window.abyssEditor && window.abyssEditor.set) window.abyssEditor.set("");
+    if (window.abyssEditor && window.abyssEditor.markClean) window.abyssEditor.markClean();
     if (window.abyssTags && window.abyssTags.set) window.abyssTags.set([]);
     if ($("preview")) $("preview").innerHTML = "";
     clearNotice();
@@ -748,6 +749,7 @@
     encryptObject(state.key, payload, id).then(function (envelope) {
       return api("PUT", "/vault/notes/" + id, { prev: prev, envelope: envelope });
     }).then(function () {
+      if (window.abyssEditor && window.abyssEditor.markClean) window.abyssEditor.markClean();
       delete state.cache[id];
       go("/vault/n/" + id, true);
     }).catch(function (err) {
@@ -794,6 +796,7 @@
   }
 
   function cancelEdit() {
+    if (window.abyssEditor && window.abyssEditor.markClean) window.abyssEditor.markClean();
     if (state.current && state.current.prev) go("/vault/n/" + state.current.id, true);
     else go("/vault", true);
   }
