@@ -26,6 +26,9 @@ const (
 	searchMaxNotes       = 100
 )
 
+// nowFunc is swappable in tests so templated note dates stay deterministic.
+var nowFunc = time.Now
+
 func cmdInit(args []string, stdout, stderr io.Writer) int {
 	p, err := parseArgs(args, []string{"remote", "username", "email", "clone"}, nil)
 	if err != nil {
@@ -148,7 +151,7 @@ func remoteHasRefs(parent context.Context, remote string, env []string) (bool, e
 }
 
 func cmdNew(args []string, stdout, stderr io.Writer) int {
-	p, err := parseArgs(args, []string{"tag", "tags", "project", "title", "author", "file"}, []string{"allow-human-write"})
+	p, err := parseArgs(args, []string{"tag", "tags", "project", "title", "author", "file", "template"}, []string{"allow-human-write"})
 	if err != nil {
 		return usage(stderr, err.Error())
 	}
@@ -168,13 +171,32 @@ func cmdNew(args []string, stdout, stderr io.Writer) int {
 	if err := requireHumanFlag(actor, allow); err != nil {
 		return fail(stderr, err)
 	}
+	templateProvided := len(p.lists["template"]) > 0
+	var body []byte
+	var now time.Time
+	if templateProvided {
+		title := strings.TrimSpace(p.values["title"])
+		if title == "" {
+			return usage(stderr, "new: --template requires --title")
+		}
+		if p.values["file"] != "" || !isTerminal(stdin) {
+			return usage(stderr, "new: --template cannot be combined with --file or piped stdin")
+		}
+		now = nowFunc()
+		body, err = store.RenderTemplate(p.values["template"], title, now)
+		if err != nil {
+			return usage(stderr, err.Error())
+		}
+	}
 	e, err := openEnv()
 	if err != nil {
 		return fail(stderr, err)
 	}
-	body, err := readBody(p.values["file"], stdin)
-	if err != nil {
-		return fail(stderr, err)
+	if !templateProvided {
+		body, err = readBody(p.values["file"], stdin)
+		if err != nil {
+			return fail(stderr, err)
+		}
 	}
 	n, err := e.st.Create(store.CreateOpts{
 		Tags:       tags,
@@ -182,6 +204,7 @@ func cmdNew(args []string, stdout, stderr io.Writer) int {
 		Body:       body,
 		Actor:      actor,
 		AllowHuman: allow,
+		Now:        now,
 	})
 	if err != nil {
 		return fail(stderr, err)
