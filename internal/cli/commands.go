@@ -626,8 +626,19 @@ func firstNonEmpty(vals ...string) string {
 	return ""
 }
 
+type tagMergeOut struct {
+	From    string   `json:"from"`
+	To      string   `json:"to"`
+	DryRun  bool     `json:"dry_run"`
+	Notes   []string `json:"notes"`
+	Changed int      `json:"changed"`
+}
+
 // cmdTag edits only the tags of a note; the body is untouched.
 func cmdTag(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "merge" {
+		return cmdTagMerge(args[1:], stdout, stderr)
+	}
 	p, err := parseArgs(args, []string{"set", "add", "rm", "author", "if-updated"}, []string{"allow-human-write", "json"})
 	if err != nil {
 		return usage(stderr, err.Error())
@@ -709,5 +720,64 @@ func cmdTag(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	fmt.Fprintln(stdout, strings.Join(updated.Tags, ","))
+	return 0
+}
+
+func cmdTagMerge(args []string, stdout, stderr io.Writer) int {
+	p, err := parseArgs(args, []string{"author"}, []string{"allow-human-write", "dry-run", "json"})
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	if len(p.pos) != 2 {
+		return usage(stderr, "tag merge needs <old> and <new>")
+	}
+	actor, err := actorFlag(p)
+	if err != nil {
+		return usage(stderr, err.Error())
+	}
+	allow := p.bools["allow-human-write"]
+	if err := requireHumanFlag(actor, allow); err != nil {
+		return fail(stderr, err)
+	}
+	oldTag, err := store.CanonicalTag(p.pos[0])
+	if err != nil {
+		return usage(stderr, fmt.Sprintf("tag merge: invalid old tag %q", p.pos[0]))
+	}
+	newTag, err := store.CanonicalTag(p.pos[1])
+	if err != nil {
+		return usage(stderr, fmt.Sprintf("tag merge: invalid new tag %q", p.pos[1]))
+	}
+	if oldTag == newTag {
+		return usage(stderr, fmt.Sprintf("tag merge: %q and %q are the same tag", p.pos[0], p.pos[1]))
+	}
+	e, err := openEnv()
+	if err != nil {
+		return fail(stderr, err)
+	}
+	dryRun := p.bools["dry-run"]
+	notes, err := e.st.MergeTag(oldTag, newTag, store.WriteOpts{
+		Actor: actor, AllowHuman: allow, DryRun: dryRun,
+	})
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if notes == nil {
+		notes = []string{}
+	}
+	if p.bools["json"] {
+		out := tagMergeOut{From: oldTag, To: newTag, DryRun: dryRun, Notes: notes, Changed: len(notes)}
+		if err := writeJSON(stdout, out); err != nil {
+			return fail(stderr, err)
+		}
+		return 0
+	}
+	for _, rel := range notes {
+		fmt.Fprintln(stdout, rel)
+	}
+	if dryRun {
+		fmt.Fprintf(stdout, "would change %d note(s)\n", len(notes))
+	} else {
+		fmt.Fprintf(stdout, "merged %s -> %s: %d note(s)\n", oldTag, newTag, len(notes))
+	}
 	return 0
 }

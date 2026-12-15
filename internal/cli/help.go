@@ -16,7 +16,7 @@ Commands:
   new          create a note (prints its repo path)
   read         print a note as stored (frontmatter included)
   edit         replace a note body
-  tag          change only the tags of a note
+  tag          change a note's tags, or merge tags (tag merge)
   rm           delete a note (git-tracked only)
   ls           list notes
   tags         list tags with note counts (alias: projects)
@@ -34,6 +34,7 @@ Examples:
   abyss new --tag abyss --title "Cache notes" --file -
   abyss edit agent/2026/12/x.md --file body.md
   abyss tag agent/2026/12/x.md --add infra --rm draft
+  abyss tag merge draft old --dry-run
   abyss search cache --json
   abyss context abyss
   abyss serve
@@ -56,8 +57,10 @@ Prints the raw file. <ref> is a repo path or any unique suffix.`,
 Replaces the body. Without --if-updated only the read/write window inside the
 command is guarded; pass the updated value the agent read to catch real staleness.`,
 	"tag": `abyss tag <ref> [--set a,b] [--add x]... [--rm y]... [--json]
+       abyss tag merge <old> <new> [--dry-run] [--json] [--author agent|human] [--allow-human-write]
 
-Changes tags only; the body is untouched. At least one of --set/--add/--rm is required.`,
+Changes tags only; the body is untouched. At least one of --set/--add/--rm is required.
+tag merge replaces <old> with <new> across human/ and agent/ in one commit; --dry-run previews.`,
 	"rm": `abyss rm <ref> [--allow-human-write]
 
 Deletes a note only when git tracks it, so history keeps a copy.`,

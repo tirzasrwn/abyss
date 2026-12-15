@@ -101,6 +101,110 @@ func (s *Store) Update(w WriteOpts, ref string, body []byte) (Note, error) {
 	return n, nil
 }
 
+type mergePlan struct {
+	rel  string
+	note Note
+	orig []byte
+}
+
+// MergeTag replaces old with new on every note carrying old, in one commit.
+// Every affected note is checked before any file is written; a failed write or
+// commit restores the original files.
+func (s *Store) MergeTag(old, new string, w WriteOpts) ([]string, error) {
+	oldTag, err := CanonicalTag(old)
+	if err != nil {
+		return nil, err
+	}
+	newTag, err := CanonicalTag(new)
+	if err != nil {
+		return nil, err
+	}
+	if oldTag == newTag {
+		return nil, fmt.Errorf("store: merge tags: old and new are the same tag %q", oldTag)
+	}
+	if w.Actor != Agent && w.Actor != Human {
+		return nil, fmt.Errorf("%w: unknown actor %q", ErrNotAllowed, w.Actor)
+	}
+
+	unlock, err := s.git.Lock()
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+
+	notes, err := ListNotes(s.repo)
+	if err != nil {
+		return nil, err
+	}
+	var affected []Note
+	for _, n := range notes {
+		if !hasTag(n.Tags, oldTag) {
+			continue
+		}
+		if err := authorize(w.Actor, n.Rel, w.AllowHuman); err != nil {
+			return nil, err
+		}
+		affected = append(affected, n)
+	}
+	rels := make([]string, len(affected))
+	for i, n := range affected {
+		rels[i] = n.Rel
+	}
+	if w.DryRun || len(affected) == 0 {
+		return rels, nil
+	}
+
+	now := time.Now().UTC()
+	plans := make([]mergePlan, 0, len(affected))
+	for _, n := range affected {
+		orig, err := os.ReadFile(filepath.Join(s.repo, filepath.FromSlash(n.Rel)))
+		if err != nil {
+			return nil, err
+		}
+		tags := make([]string, 0, len(n.Tags))
+		for _, t := range n.Tags {
+			if t == oldTag {
+				t = newTag
+			}
+			tags = append(tags, t)
+		}
+		canon, err := CanonicalTags(tags)
+		if err != nil {
+			return nil, err
+		}
+		n.Tags = canon
+		n.Updated = now
+		plans = append(plans, mergePlan{rel: n.Rel, note: n, orig: orig})
+	}
+
+	for i := range plans {
+		if err := s.write(plans[i].note); err != nil {
+			if rerr := restoreMergeFiles(s.repo, plans[:i]); rerr != nil {
+				return nil, fmt.Errorf("%w (restore failed: %v)", err, rerr)
+			}
+			return nil, err
+		}
+	}
+	if err := s.git.Commit(rels, fmt.Sprintf("tag: merge %s into %s", oldTag, newTag)); err != nil {
+		if rerr := restoreMergeFiles(s.repo, plans); rerr != nil {
+			return nil, fmt.Errorf("%w (restore failed: %v)", err, rerr)
+		}
+		return nil, err
+	}
+	return rels, nil
+}
+
+func restoreMergeFiles(repo string, plans []mergePlan) error {
+	var first error
+	for _, p := range plans {
+		path := filepath.Join(repo, filepath.FromSlash(p.rel))
+		if err := os.WriteFile(path, p.orig, 0o644); err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
+}
+
 // Delete removes a note that git tracks, so history always keeps a copy.
 func (s *Store) Delete(w WriteOpts, ref string) error {
 	unlock, err := s.git.Lock()

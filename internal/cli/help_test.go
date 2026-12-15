@@ -10,7 +10,7 @@ func TestGlobalHelp(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("code %d", code)
 	}
-	for _, want := range []string{"Usage: abyss", "Commands:", "search", "tag"} {
+	for _, want := range []string{"Usage: abyss", "Commands:", "search", "tag", "tag merge"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("global help missing %q", want)
 		}
@@ -28,6 +28,10 @@ func TestCommandHelp(t *testing.T) {
 	code, out, _ = runCLI(t, nil, "help", "search")
 	if code != 0 || !strings.Contains(out, "--json") {
 		t.Fatalf("help search: %d %q", code, out)
+	}
+	code, out, _ = runCLI(t, nil, "help", "tag")
+	if code != 0 || !strings.Contains(out, "tag merge") || !strings.Contains(out, "--dry-run") {
+		t.Fatalf("help tag: %d %q", code, out)
 	}
 }
 

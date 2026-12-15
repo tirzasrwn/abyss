@@ -54,6 +54,8 @@ type WriteOpts struct {
 	AllowHuman bool
 	IfUpdated  time.Time
 	Force      bool
+	// DryRun makes bulk operations validate and report without writing.
+	DryRun bool
 	// Tags replaces the note's tags when non-nil; nil keeps them.
 	Tags []string
 	// Title replaces the note title when non-nil.
