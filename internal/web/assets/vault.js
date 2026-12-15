@@ -726,14 +726,22 @@
       var mainEl = document.querySelector("main");
       if (mainEl) mainEl.style.paddingTop = "";
       window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-      if (window.abyssViewer && window.abyssViewer.refreshNotePage) window.abyssViewer.refreshNotePage();
-      var article = document.querySelector("#vault-note-view article.note");
-      var siteHeader = document.querySelector("header.site");
-      if (article) {
+      function positionNoteTop() {
+        var view = $("vault-note-view");
+        if (!view || view.hidden) return;
+        var article = view.querySelector("article.note");
+        if (!article) return;
+        var siteHeader = document.querySelector("header.site");
         var headerH = siteHeader ? siteHeader.offsetHeight : 0;
-        var targetY = article.getBoundingClientRect().top + window.scrollY - headerH - 12;
-        window.scrollTo({ top: Math.max(0, targetY), left: 0, behavior: "instant" });
+        var targetY = article.getBoundingClientRect().top + window.scrollY - headerH - 24;
+        window.scrollTo({ top: Math.max(0, Math.round(targetY)), left: 0, behavior: "instant" });
       }
+      try {
+        if (window.abyssViewer && window.abyssViewer.refreshNotePage) window.abyssViewer.refreshNotePage();
+      } catch (e) {}
+      positionNoteTop();
+      window.requestAnimationFrame(positionNoteTop);
+      window.setTimeout(positionNoteTop, 80);
     });
   }
 
