@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -438,6 +439,97 @@ func TestMergeTagRollsBackWhenCommitFails(t *testing.T) {
 	if status := git(t, dir, "status", "--porcelain"); status != "" {
 		t.Fatalf("worktree dirty after rollback: %q", status)
 	}
+}
+
+func TestMergeTagRollsBackWhenPreCommitHookFails(t *testing.T) {
+	st, dir := newTestStore(t)
+	agent := create(t, st, Agent, "old", "agent note")
+	human := create(t, st, Human, "old", "human note")
+	beforeHead := git(t, dir, "rev-parse", "HEAD")
+	beforeAgent := readFile(t, dir, agent.Rel)
+	beforeHuman := readFile(t, dir, human.Rel)
+	enablePreCommitFailure(t, dir)
+
+	_, err := st.MergeTag("old", "new", WriteOpts{Actor: Agent, AllowHuman: true})
+	if err == nil {
+		t.Fatal("MergeTag succeeded with failing pre-commit hook, want error")
+	}
+	if got := git(t, dir, "rev-parse", "HEAD"); got != beforeHead {
+		t.Fatalf("HEAD moved: %s -> %s", beforeHead, got)
+	}
+	if got := readFile(t, dir, agent.Rel); !reflect.DeepEqual(got, beforeAgent) {
+		t.Fatalf("agent note not restored: %q", got)
+	}
+	if got := readFile(t, dir, human.Rel); !reflect.DeepEqual(got, beforeHuman) {
+		t.Fatalf("human note not restored: %q", got)
+	}
+	if status := git(t, dir, "status", "--porcelain"); status != "" {
+		t.Fatalf("worktree dirty after rollback: %q", status)
+	}
+}
+
+func TestMergeTagRollbackPreservesFileMode(t *testing.T) {
+	st, dir := newTestStore(t)
+	n := create(t, st, Agent, "old", "agent note")
+	path := filepath.Join(dir, filepath.FromSlash(n.Rel))
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatalf("chmod: %v", err)
+	}
+	lock := filepath.Join(dir, ".git", "index.lock")
+	if err := os.WriteFile(lock, []byte("locked\n"), 0o644); err != nil {
+		t.Fatalf("write index.lock: %v", err)
+	}
+
+	if _, err := st.MergeTag("old", "new", WriteOpts{Actor: Agent}); err == nil {
+		t.Fatal("MergeTag succeeded with index.lock, want error")
+	}
+	if err := os.Remove(lock); err != nil {
+		t.Fatalf("remove index.lock: %v", err)
+	}
+	fi, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("stat note: %v", err)
+	}
+	if fi.Mode().Perm() != 0o600 {
+		t.Fatalf("restored mode = %o, want 600", fi.Mode().Perm())
+	}
+}
+
+// enablePreCommitFailure installs a failing hook and a thin git wrapper that
+// restores hooks only for this test; gitx normally disables them with
+// core.hooksPath=/dev/null. The hook fails after git add has already staged.
+func enablePreCommitFailure(t *testing.T, dir string) {
+	t.Helper()
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatalf("lookpath git: %v", err)
+	}
+	hooks := filepath.Join(dir, ".git", "hooks")
+	if err := os.MkdirAll(hooks, 0o755); err != nil {
+		t.Fatalf("mkdir hooks: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(hooks, "pre-commit"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatalf("write hook: %v", err)
+	}
+	binDir := t.TempDir()
+	wrapper := filepath.Join(binDir, "git")
+	script := fmt.Sprintf(`#!/usr/bin/env bash
+args=("$@")
+for ((i=0; i<${#args[@]}; i++)); do
+  if [[ "${args[$i]}" == "-c" && "${args[$((i+1))]}" == "core.hooksPath=/dev/null" ]]; then
+    args[$((i+1))]=%s
+  fi
+done
+exec %s "${args[@]}"
+`, shellQuote("core.hooksPath="+hooks), shellQuote(realGit))
+	if err := os.WriteFile(wrapper, []byte(script), 0o755); err != nil {
+		t.Fatalf("write git wrapper: %v", err)
+	}
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 func commitCount(t *testing.T, dir string) int {

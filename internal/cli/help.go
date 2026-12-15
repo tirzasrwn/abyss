@@ -34,7 +34,7 @@ Examples:
   abyss new --tag abyss --title "Cache notes" --file -
   abyss edit agent/2026/12/x.md --file body.md
   abyss tag agent/2026/12/x.md --add infra --rm draft
-  abyss tag merge draft old --dry-run
+  abyss tag merge draft published --dry-run
   abyss search cache --json
   abyss context abyss
   abyss serve
