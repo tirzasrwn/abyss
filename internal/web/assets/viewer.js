@@ -586,7 +586,11 @@
     if (!main) return;
     var pad = contentPadding().top;
     if (pad <= 0 || window.scrollY > 1) return;
-    var first = main.querySelector(".note-body h1, .note-body h2, article header h1");
+    var first = null;
+    var headings = main.querySelectorAll(".note-body h1, .note-body h2, article header h1");
+    for (var i = 0; i < headings.length; i++) {
+      if (headings[i].getClientRects().length) { first = headings[i]; break; }
+    }
     if (!first) {
       setScrollTop(pad);
       return;
