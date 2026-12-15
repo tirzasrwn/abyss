@@ -812,14 +812,18 @@
     if ($("vault-change")) $("vault-change").addEventListener("submit", changePassphrase);
     var headerForm = document.querySelector("header.site form.search");
     var headerInput = headerForm && headerForm.querySelector("input[name='q']");
-    if (headerForm) headerForm.addEventListener("submit", function (ev) {
-      ev.preventDefault();
-      var route = parsePath();
-      if (route.view !== "list") go("/vault");
-      else renderList();
-    });
+    if (headerForm) {
+      headerForm.setAttribute("action", "/vault");
+      headerForm.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var route = parsePath();
+        if (route.view !== "list") go("/vault");
+        else renderList();
+      }, true);
+    }
     if (headerInput) headerInput.addEventListener("input", function () {
       if (parsePath().view === "list") renderList();
+      else if (headerInput.value.trim()) go("/vault");
     });
     window.addEventListener("popstate", renderRoute);
     window.addEventListener("pagehide", function () { state.key = null; });

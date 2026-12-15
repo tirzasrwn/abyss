@@ -104,7 +104,7 @@
 </aside>
 <div class="main">
 <header class="site">
-  <form class="search" action="/search" method="get" role="search">
+  <form class="search" action="{{if .Vault}}/vault{{else}}/search{{end}}" method="get" role="search">
     <input type="search" name="q" value="{{.Query}}" placeholder="search notes" aria-label="search notes" autocomplete="off">
     {{if .AuthorFilter}}<input type="hidden" name="author" value="{{.AuthorFilter}}">{{end}}
   </form>
