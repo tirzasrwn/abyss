@@ -17,6 +17,11 @@ slug: lowercase `[a-z0-9._-]`, so `Web UI` and `web-ui` are the same tag.
 2. `abyss context <tag>` — full notes for that tag, newest first.
 3. If the tag is unknown or context is thin: `abyss search <terms>` or
    `abyss search --json <terms>`.
+4. Already have a reference note? `abyss related <ref> [--json]` ranks nearby
+   notes by shared tags plus title/body terms (heuristic only, no embeddings;
+   default 5, `--limit 0` all). It returns no snippets, so `abyss read` the
+   promising hits. Use it before creating a note to avoid duplicates and to
+   find cross-links.
 
 Tags are not a closed list: `abyss tags` shows what exists, and you may create
 a new tag when a note does not fit any of them. Prefer an existing tag when it
