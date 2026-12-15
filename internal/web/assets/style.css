@@ -1867,43 +1867,13 @@ body:has(#graph-canvas) #page-browse { display: flex; flex-direction: column; fl
 
 /* private vault */
 .vault-page [hidden] { display: none !important; }
-.vault-page { min-width: 0; }
 .vault-auth { max-width: 32rem; margin: 1rem 0; display: grid; gap: .25rem; }
 .vault-toolbar { display: flex; align-items: center; gap: .5rem; margin: .5rem 0 .75rem; }
 .vault-search { flex: 1; max-width: 24rem; }
 .vault-search input { width: 100%; }
 .vault-row-actions { display: flex; gap: .5rem; order: 4; }
-.vault-reader-actions { justify-content: flex-end; margin-bottom: .25rem; }
-.vault-reader { margin-top: .25rem; }
-.vault-editor { margin-top: .5rem; display: grid; gap: .55rem; }
-.vault-editor-split { display: grid; gap: 1rem; }
-@media (min-width: 900px) { .vault-editor-split { grid-template-columns: 1fr 1fr; } }
-.vault-source-pane { display: flex; flex-direction: column; min-width: 0; }
-.vault-source-pane textarea {
-  flex: 1 1 auto;
-  width: 100%;
-  height: clamp(24rem, calc(100vh - 18rem), 50rem);
-  padding: 0.75rem;
-  border: 1px solid var(--surface1);
-  border-radius: 8px;
-  background: var(--base);
-  color: var(--text);
-  font-family: "Fira Code", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  font-size: 14px;
-  line-height: 1.55;
-  tab-size: 4;
-  resize: none;
-}
-.vault-preview-pane {
-  min-width: 0;
-  height: clamp(24rem, calc(100vh - 18rem), 50rem);
-  padding: 0.75rem 1rem 1rem;
-  border: 1px solid var(--surface1);
-  border-radius: 8px;
-  background: var(--base);
-  overflow-y: auto;
-}
-.vault-preview-pane #vault-preview { margin-top: 0; padding-top: 0; border-top: 0; }
+.vault-note-actions { justify-content: flex-end; margin-bottom: .25rem; }
+.vault-edit-actions { margin-top: .75rem; }
 .vault-publish-label { display: inline-flex; align-items: center; gap: .35rem; color: var(--subtext0); font-size: .85rem; }
-.vault-notice { margin: .75rem 0 0; }
+.vault-notice { margin: .5rem 0; }
 .vault-notice a { color: var(--blue); }

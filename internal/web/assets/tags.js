@@ -133,4 +133,22 @@
   chips = parse(input.value);
   input.value = "";
   render();
+
+  window.abyssTags = {
+    get: function () {
+      commitTyped();
+      return chips.slice();
+    },
+    set: function (values) {
+      var seen = {};
+      chips = [];
+      (values || []).forEach(function (raw) {
+        var t = canonical(String(raw || "").trim());
+        if (!t || seen[t]) return;
+        seen[t] = true;
+        chips.push(t);
+      });
+      render();
+    }
+  };
 })();

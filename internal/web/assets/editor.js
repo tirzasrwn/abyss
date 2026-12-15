@@ -223,4 +223,19 @@
   bindScrollSync();
   sizeEditor();
   schedulePreview();
+
+  window.abyssEditor = {
+    get: value,
+    set: function (text) {
+      if (cm) {
+        cm.setValue(text || "");
+        cm.clearHistory();
+      } else {
+        textarea.value = text || "";
+      }
+      dirty = false;
+      schedulePreview();
+    },
+    refresh: sizeEditor
+  };
 })();

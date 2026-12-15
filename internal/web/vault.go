@@ -63,7 +63,33 @@ func (s *Server) handleVaultPage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	s.renderPage(w, r, s.vault, pageData{Title: "private vault", Nav: "vault"})
+	s.renderPage(w, r, s.vault, pageData{Title: "private vault", Nav: "vault", Vault: true})
+}
+
+func (s *Server) handleVaultNotePage(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	if s.Vault == nil {
+		http.NotFound(w, r)
+		return
+	}
+	id := r.PathValue("id")
+	if !validVaultID(id) {
+		http.NotFound(w, r)
+		return
+	}
+	s.renderPage(w, r, s.vault, pageData{Title: "private vault", Nav: "vault", Vault: true})
+}
+
+func validVaultID(id string) bool {
+	if len(id) != 32 {
+		return false
+	}
+	for _, r := range id {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Server) handleVaultMeta(w http.ResponseWriter, r *http.Request) {

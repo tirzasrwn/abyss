@@ -1,7 +1,7 @@
 {{define "content"}}
 <div id="vault-app" class="vault-page">
-  <h1 class="page-title">private vault</h1>
   <p id="vault-error" class="error" hidden role="alert"></p>
+  <p id="vault-notice" class="meta" hidden></p>
 
   <form id="vault-setup" class="vault-auth" hidden>
     <p class="meta">Choose a passphrase of at least 12 characters. It is never stored anywhere and cannot be recovered if forgotten.</p>
@@ -17,52 +17,72 @@
   </form>
 
   <section id="vault-main" hidden>
-    <div class="vault-toolbar">
-      <form class="search vault-search" role="search">
-        <input id="vault-search" type="search" placeholder="search private notes" aria-label="search private notes" autocomplete="off">
-      </form>
-      <span class="editor-spacer"></span>
-      <button id="vault-new" type="button" class="new-note-btn" hidden>new note</button>
-      <button id="vault-lock" type="button">lock</button>
-    </div>
-
-    <ul id="vault-list" class="notes vault-list"></ul>
-
-    <div id="vault-reader-wrap" hidden>
-      <div class="note-actions vault-reader-actions">
-        <button id="vault-edit-reader" type="button">edit</button>
-      </div>
-      <article id="vault-reader" class="note-body vault-reader"></article>
-    </div>
-
-    <form id="vault-editor" class="vault-editor" hidden>
-      <div class="editor-bar">
-        <input id="vault-title" class="editor-title" type="text" autocomplete="off" placeholder="title" aria-label="title">
-        <input id="vault-tags" class="editor-tags" type="text" autocomplete="off" placeholder="tags, comma separated (optional)" aria-label="tags">
-      </div>
-      <div class="vault-editor-split">
-        <section class="vault-source-pane" aria-label="markdown source">
-          <textarea id="vault-body" spellcheck="false" aria-label="note body"></textarea>
-        </section>
-        <section class="vault-preview-pane" aria-label="preview">
-          <div id="vault-preview" class="note-body preview"></div>
-        </section>
-      </div>
-      <div class="actions">
-        <button id="vault-save" type="submit">save</button>
-        <button id="vault-cancel" type="button">cancel</button>
-        <button id="vault-delete" type="button">delete</button>
+    <div id="vault-list-view" class="vault-view" hidden>
+      <h1 class="page-title">private vault</h1>
+      <div class="vault-toolbar">
+        <form class="search vault-search" role="search">
+          <input id="vault-search" type="search" placeholder="search private notes" aria-label="search private notes" autocomplete="off">
+        </form>
         <span class="editor-spacer"></span>
-        <label class="vault-publish-label">publish to
-          <select id="vault-author" aria-label="publish author">
-            <option value="human">human</option>
-            <option value="agent">agent</option>
-          </select>
-        </label>
-        <button id="vault-publish" type="button">publish</button>
+        <button id="vault-new" type="button" class="new-note-btn">new note</button>
+        <button id="vault-lock" type="button">lock</button>
       </div>
-    </form>
-    <p id="vault-notice" class="meta" hidden></p>
+      <ul id="vault-list" class="notes"></ul>
+      <p id="vault-empty" class="empty" hidden>No private notes yet.</p>
+    </div>
+
+    <div id="vault-note-view" class="vault-view" hidden>
+      <div class="note-actions vault-note-actions">
+        <button id="vault-note-edit" type="button">edit</button>
+        <button id="vault-note-delete" type="button">delete</button>
+        <button id="vault-note-lock" type="button">lock</button>
+      </div>
+      <article class="note">
+        <header>
+          <h1 id="vault-note-title"></h1>
+          <p class="meta" id="vault-note-meta"></p>
+        </header>
+        <div id="vault-note-body" class="note-body"></div>
+      </article>
+    </div>
+
+    <div id="vault-edit-view" class="vault-view" hidden>
+      <form id="note-form" data-vault="1">
+        <div class="editor-bar">
+          <input id="title" class="editor-title" type="text" autocomplete="off" placeholder="title" aria-label="title">
+          {{template "tag-field" .}}
+          <span class="editor-spacer"></span>
+        </div>
+        <div id="editor-split">
+          <section id="source-pane" aria-label="markdown source">
+            <div class="toolbar" role="toolbar" aria-label="formatting">
+              <button type="button" data-wrap="heading" title="heading">H</button>
+              <button type="button" data-wrap="bold" title="bold"><b>B</b></button>
+              <button type="button" data-wrap="code" title="code">&lt;/&gt;</button>
+              <button type="button" data-wrap="link" title="link">↗</button>
+              <button type="button" data-wrap="list" title="list">•</button>
+            </div>
+            <textarea id="body" rows="24" spellcheck="false"></textarea>
+          </section>
+          <section id="preview-pane" aria-label="preview">
+            <div id="preview" class="note-body preview" aria-live="polite"></div>
+          </section>
+        </div>
+        <div class="actions vault-edit-actions">
+          <button id="vault-save" type="submit">save</button>
+          <button id="vault-cancel" type="button">cancel</button>
+          <button id="vault-delete" type="button">delete</button>
+          <span class="editor-spacer"></span>
+          <label class="vault-publish-label">publish to
+            <select id="vault-author" aria-label="publish author">
+              <option value="human">human</option>
+              <option value="agent">agent</option>
+            </select>
+          </label>
+          <button id="vault-publish" type="button">publish</button>
+        </div>
+      </form>
+    </div>
   </section>
 </div>
 <script defer src="{{asset "vault.js"}}"></script>

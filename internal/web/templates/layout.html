@@ -45,7 +45,7 @@
 </style>
 <link rel="stylesheet" href="{{asset "style.css"}}">
 <link rel="stylesheet" href="{{asset "highlight-catppuccin.css"}}">
-{{if .Editor}}
+{{if or .Editor .Vault}}
 <link rel="stylesheet" href="{{asset "codemirror/codemirror.min.css"}}">
 <link rel="stylesheet" href="{{asset "codemirror/catppuccin.css"}}">
 {{end}}
@@ -167,7 +167,7 @@
 </div>
 <div id="viewer-diagram-zoom" class="overlay diagram" hidden style="display:none" aria-label="diagram zoom"></div>
 <div id="viewer-status" class="status-toast" hidden role="status" aria-live="polite"></div>
-{{if .Editor}}
+{{if or .Editor .Vault}}
 <script defer src="{{asset "codemirror/codemirror.min.js"}}"></script>
 <script defer src="{{asset "codemirror/markdown.min.js"}}"></script>
 {{end}}
@@ -178,7 +178,7 @@
 <script defer src="{{asset "sidebar.js"}}"></script>
 <script defer src="{{asset "graph.js"}}"></script>
 <script defer src="{{asset "search.js"}}"></script>
-{{if .Editor}}
+{{if or .Editor .Vault}}
 <script defer src="{{asset "editor.js"}}"></script>
 <script defer src="{{asset "tags.js"}}"></script>
 {{end}}

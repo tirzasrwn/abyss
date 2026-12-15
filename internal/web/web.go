@@ -165,6 +165,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /n/{path...}", s.handleNotePost)
 	mux.HandleFunc("GET /files/{path...}", s.handleFiles)
 	mux.HandleFunc("GET /vault", s.handleVaultPage)
+	mux.HandleFunc("GET /vault/n/{id}", s.handleVaultNotePage)
+	mux.HandleFunc("GET /vault/n/{id}/edit", s.handleVaultNotePage)
 	mux.HandleFunc("GET /vault/meta", s.handleVaultMeta)
 	mux.HandleFunc("POST /vault/setup", s.handleVaultSetup)
 	mux.HandleFunc("GET /vault/notes", s.handleVaultNotes)

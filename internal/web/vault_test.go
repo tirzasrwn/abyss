@@ -246,7 +246,7 @@ func TestVaultEditorPageHasFields(t *testing.T) {
 	s, _ := newVaultServer(t)
 	rec := do(t, s.Handler(), http.MethodGet, "/vault", "", nil, nil)
 	body := rec.Body.String()
-	for _, want := range []string{`id="vault-title"`, `id="vault-tags"`, `id="vault-body"`, `id="vault-preview"`, `id="vault-save"`, `id="vault-delete"`} {
+	for _, want := range []string{`id="note-form"`, `id="title"`, `id="tag-editor"`, `id="body"`, `id="preview"`, `id="vault-save"`, `id="vault-delete"`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q", want)
 		}
@@ -480,5 +480,20 @@ func TestVaultSetupRejectsTrailingJSON(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(repo, vault.Dir, vault.MetaName)); !os.IsNotExist(err) {
 		t.Fatal("vault written despite trailing JSON")
+	}
+}
+
+func TestVaultNotePagesServeShell(t *testing.T) {
+	s, _ := newVaultServer(t)
+	id := strings.Repeat("a", 32)
+	for _, target := range []string{"/vault/n/" + id, "/vault/n/" + id + "/edit"} {
+		rec := do(t, s.Handler(), http.MethodGet, target, "", nil, nil)
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `id="vault-app"`) {
+			t.Fatalf("%s status=%d", target, rec.Code)
+		}
+	}
+	rec := do(t, s.Handler(), http.MethodGet, "/vault/n/not-an-id", "", nil, nil)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("bad id status = %d, want 404", rec.Code)
 	}
 }
