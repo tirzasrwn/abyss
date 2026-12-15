@@ -59,6 +59,7 @@ type Server struct {
 	graph          *template.Template
 	search         *template.Template
 	editor         *template.Template
+	vault          *template.Template
 	newNote        *template.Template
 	conflict       *template.Template
 	deleteConflict *template.Template
@@ -99,6 +100,7 @@ func New(cfg config.Config, notes Notes, repo *gitx.Repo, syncFn func(context.Co
 		graph:          mustPage("graph.html"),
 		search:         mustPage("search.html"),
 		editor:         mustPage("editor.html"),
+		vault:          mustPage("vault.html"),
 		newNote:        mustPage("new.html"),
 		conflict:       mustPage("conflict.html"),
 		deleteConflict: mustPage("delete_conflict.html"),
@@ -162,6 +164,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /n/{path...}", s.handleNote)
 	mux.HandleFunc("POST /n/{path...}", s.handleNotePost)
 	mux.HandleFunc("GET /files/{path...}", s.handleFiles)
+	mux.HandleFunc("GET /vault", s.handleVaultPage)
 	mux.HandleFunc("GET /vault/meta", s.handleVaultMeta)
 	mux.HandleFunc("POST /vault/setup", s.handleVaultSetup)
 	mux.HandleFunc("GET /vault/notes", s.handleVaultNotes)

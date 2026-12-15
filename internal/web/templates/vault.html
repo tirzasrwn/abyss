@@ -1,0 +1,29 @@
+{{define "content"}}
+<div id="vault-app" class="vault-page">
+  <h1 class="page-title">private vault</h1>
+  <p id="vault-error" class="vault-error" hidden role="alert"></p>
+
+  <form id="vault-setup" class="vault-form" hidden>
+    <p class="meta">No vault yet. Choose a passphrase of at least 12 characters. It is never stored anywhere and cannot be recovered.</p>
+    <label>passphrase <input id="setup-pass" type="password" autocomplete="new-password" minlength="12" required></label>
+    <label>confirm <input id="setup-confirm" type="password" autocomplete="new-password" minlength="12" required></label>
+    <button type="submit" class="icon-btn">create vault</button>
+  </form>
+
+  <form id="vault-unlock" class="vault-form" hidden>
+    <label>passphrase <input id="unlock-pass" type="password" autocomplete="current-password" required></label>
+    <button type="submit" class="icon-btn">unlock</button>
+  </form>
+
+  <section id="vault-main" hidden>
+    <div class="vault-toolbar">
+      <input id="vault-search" type="search" placeholder="search private notes" aria-label="search private notes" autocomplete="off">
+      <button id="vault-new" type="button" class="icon-btn" hidden>new private note</button>
+      <button id="vault-lock" type="button" class="icon-btn">lock</button>
+    </div>
+    <ul id="vault-list" class="notes"></ul>
+    <article id="vault-reader" class="note-body vault-reader" hidden></article>
+  </section>
+</div>
+<script defer src="{{asset "vault.js"}}"></script>
+{{end}}

@@ -43,6 +43,15 @@ func vaultError(w http.ResponseWriter, err error) {
 	}
 }
 
+func (s *Server) handleVaultPage(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	if s.Vault == nil {
+		http.NotFound(w, r)
+		return
+	}
+	s.renderPage(w, r, s.vault, pageData{Title: "private vault", Nav: "vault"})
+}
+
 func (s *Server) handleVaultMeta(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
 	if s.Vault == nil {

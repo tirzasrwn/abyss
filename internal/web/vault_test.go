@@ -232,3 +232,17 @@ func newJSONRequest(t *testing.T, method, target string, body any) *http.Request
 	req.Header.Set("Content-Type", "application/json")
 	return req
 }
+
+func TestVaultPageRendersShell(t *testing.T) {
+	s, _ := newVaultServer(t)
+	rec := do(t, s.Handler(), http.MethodGet, "/vault", "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{`id="vault-app"`, `/static/vault.js?`, `href="/vault"`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing %q", want)
+		}
+	}
+}

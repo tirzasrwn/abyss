@@ -1864,3 +1864,12 @@ body:has(#graph-canvas) #page-browse { display: flex; flex-direction: column; fl
   stroke-width: 2;
   stroke-linecap: round;
 }
+
+/* private vault */
+.vault-page { max-width: 900px; margin: 0 auto; padding: 1.5rem; }
+.vault-error { color: #d20f39; margin: .75rem 0; }
+.vault-form { display: grid; gap: .75rem; max-width: 420px; margin-top: 1rem; }
+.vault-form label { display: grid; gap: .25rem; }
+.vault-toolbar { display: flex; gap: .5rem; align-items: center; margin: 1rem 0; }
+.vault-toolbar input[type="search"] { flex: 1; min-width: 0; }
+.vault-reader { margin-top: 1rem; }
