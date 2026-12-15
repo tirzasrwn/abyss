@@ -240,7 +240,13 @@ func safeRef(rel string) bool {
 
 func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	_ = s.runSync(r.Context())
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	next := "/"
+	if err := r.ParseForm(); err == nil {
+		if v := r.PostFormValue("next"); strings.HasPrefix(v, "/") && !strings.HasPrefix(v, "//") {
+			next = v
+		}
+	}
+	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
 // parseAuthor reads ?author. Only agent and human filter; anything else,

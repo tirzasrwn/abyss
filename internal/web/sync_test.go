@@ -156,3 +156,15 @@ func TestSyncRunsSingleFlight(t *testing.T) {
 		t.Fatalf("peak concurrent syncs %d, want 1", got)
 	}
 }
+
+func TestSyncRedirectsToNext(t *testing.T) {
+	s := newTestServer()
+	rec := postForm(t, s.Handler(), "/sync", map[string]string{"next": "/n/human/2026/12/x.md"})
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/n/human/2026/12/x.md" {
+		t.Fatalf("status=%d location=%q", rec.Code, rec.Header().Get("Location"))
+	}
+	rec = postForm(t, s.Handler(), "/sync", map[string]string{"next": "//evil.example"})
+	if rec.Header().Get("Location") != "/" {
+		t.Fatalf("unsafe next location=%q", rec.Header().Get("Location"))
+	}
+}
