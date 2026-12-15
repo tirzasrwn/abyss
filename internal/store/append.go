@@ -3,6 +3,9 @@ package store
 import (
 	"bytes"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -48,11 +51,42 @@ func (s *Store) Append(w WriteOpts, ref string, addition []byte) (Note, error) {
 	body = append(body, addition...)
 	n.Body = body
 	n.Updated = time.Now().UTC()
-	if err := s.write(n); err != nil {
+
+	path := filepath.Join(s.repo, filepath.FromSlash(rel))
+	fi, err := os.Stat(path)
+	if err != nil {
+		return Note{}, err
+	}
+	orig, err := os.ReadFile(path)
+	if err != nil {
+		return Note{}, err
+	}
+	indexSnapshot, err := snapshotMergeIndex(s.repo, []string{rel})
+	if err != nil {
+		return Note{}, err
+	}
+	plan := mergePlan{rel: rel, note: n, orig: orig, mode: fi.Mode().Perm()}
+
+	if err := s.write(plan.note); err != nil {
+		if rerr := restoreMergeFiles(s.repo, []mergePlan{plan}); rerr != nil {
+			return Note{}, fmt.Errorf("%w (restore failed: %v)", err, rerr)
+		}
 		return Note{}, err
 	}
 	if err := s.git.Commit([]string{rel}, "note: append "+rel); err != nil {
+		ferr := restoreMergeFiles(s.repo, []mergePlan{plan})
+		ierr := restoreMergeIndex(s.repo, []string{rel}, indexSnapshot)
+		if ferr != nil || ierr != nil {
+			var parts []string
+			if ferr != nil {
+				parts = append(parts, "files: "+ferr.Error())
+			}
+			if ierr != nil {
+				parts = append(parts, "index: "+ierr.Error())
+			}
+			return Note{}, fmt.Errorf("%w (restore failed: %s)", err, strings.Join(parts, "; "))
+		}
 		return Note{}, err
 	}
-	return n, nil
+	return plan.note, nil
 }
