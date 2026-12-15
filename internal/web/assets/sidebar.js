@@ -41,3 +41,41 @@
     window.location.href = target;
   });
 })();
+
+/* Text-only zoom: Ctrl/Cmd +/-/0 and Ctrl+wheel scale font sizes via
+   --text-zoom while layout widths and spacing stay put. */
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var KEY = "abyss-text-zoom";
+  var zoom = 1;
+  try {
+    var saved = parseFloat(localStorage.getItem(KEY));
+    if (isFinite(saved)) zoom = Math.min(1.6, Math.max(0.8, saved));
+  } catch (e) {}
+  function apply(next) {
+    zoom = Math.round(Math.min(1.6, Math.max(0.8, next)) * 100) / 100;
+    root.style.setProperty("--text-zoom", String(zoom));
+    try { localStorage.setItem(KEY, String(zoom)); } catch (e) {}
+  }
+  apply(zoom);
+  document.addEventListener("keydown", function (ev) {
+    if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+    var key = ev.key;
+    if (key === "+" || key === "=" || ev.code === "Equal" || ev.code === "NumpadAdd") {
+      ev.preventDefault();
+      apply(zoom + 0.1);
+    } else if (key === "-" || key === "_" || ev.code === "Minus" || ev.code === "NumpadSubtract") {
+      ev.preventDefault();
+      apply(zoom - 0.1);
+    } else if (key === "0" || ev.code === "Digit0" || ev.code === "Numpad0") {
+      ev.preventDefault();
+      apply(1);
+    }
+  }, true);
+  window.addEventListener("wheel", function (ev) {
+    if (!(ev.ctrlKey || ev.metaKey)) return;
+    ev.preventDefault();
+    apply(zoom + (ev.deltaY < 0 ? 0.1 : -0.1));
+  }, { passive: false });
+})();
