@@ -32,6 +32,7 @@ Common flags: --json (machine output), --tag (repeatable), --author agent|human,
 
 Examples:
   abyss new --tag abyss --title "Cache notes" --file -
+  abyss new --tag laporan --title "Laporan X" --template laporan
   abyss edit agent/2026/12/x.md --file body.md
   abyss tag agent/2026/12/x.md --add infra --rm draft
   abyss search cache --json
@@ -44,10 +45,12 @@ var commandHelp = map[string]string{
 
 Reads the API key from stdin, $ABYSS_API_KEY, or an existing config api_key.
 Clones the remote, or initialises and pushes when the remote is empty.`,
-	"new": `abyss new --tag a [--tag b] [--tags a,b] --title "T" [--file -] [--author agent|human]
+	"new": `abyss new --tag a [--tag b] [--tags a,b] --title "T" [--file -] [--template NAME] [--author agent|human]
 
 Creates a note under agent/ (or human/ with --allow-human-write) and prints the
-repo-relative path. Never opens an editor; supply the body with --file or stdin.`,
+repo-relative path. Never opens an editor; supply the body with --file or stdin.
+With --template NAME and --title, no body input is needed (and --file or piped
+stdin is rejected). Templates: insiden, laporan, cheatsheet, brd.`,
 	"read": `abyss read <ref>
 
 Prints the raw file. <ref> is a repo path or any unique suffix.`,
