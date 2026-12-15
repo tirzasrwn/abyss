@@ -1070,7 +1070,7 @@
     highlightCode(root);
     setupMermaid(root);
     highlightQuery(root);
-    if (root === document) {
+    if (root === document && document.body.classList.contains("note-page")) {
       startPastTopGap();
       updateProgress();
     }
