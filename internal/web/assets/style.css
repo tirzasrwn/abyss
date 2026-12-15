@@ -1911,3 +1911,7 @@ body.editor-page #vault-edit-view { flex: 1; min-height: 0; display: flex; flex-
 #vault-graph-view:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 body:has(#vault-graph-view:not([hidden])) #vault-app,
 body:has(#vault-graph-view:not([hidden])) #vault-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#vault-lock .i-lock-open { display: none; }
+#vault-lock.unlocked { color: var(--lavender); }
+#vault-lock.unlocked .i-lock-closed { display: none; }
+#vault-lock.unlocked .i-lock-open { display: inline; }

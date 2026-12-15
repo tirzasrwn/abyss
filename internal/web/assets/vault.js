@@ -248,9 +248,22 @@
     clearPasswords();
   }
 
+  function updateLockButton() {
+    var btn = $("vault-lock");
+    if (!btn) return;
+    var unlocked = !!state.key;
+    btn.classList.toggle("unlocked", unlocked);
+    var label = unlocked
+      ? "vault unlocked — lock and switch to public notes"
+      : ($("vault-app") ? "switch to public notes" : "open private vault");
+    btn.title = label;
+    btn.setAttribute("aria-label", label);
+  }
+
   function lock() {
     state.key = null;
     clearPlaintext();
+    updateLockButton();
     showAuth(state.meta ? "unlock" : "setup");
   }
 
@@ -829,6 +842,7 @@
         if (dec.decode(plain) !== CHECK) throw new Error("wrong passphrase");
         clearPasswords();
         state.key = key;
+        updateLockButton();
         renderRoute();
       });
     });
@@ -854,6 +868,7 @@
           clearPasswords();
           state.meta = meta;
           state.key = key;
+          updateLockButton();
           renderRoute();
         });
     }).catch(function (err) {
@@ -1171,6 +1186,7 @@
     window.addEventListener("popstate", renderRoute);
     window.addEventListener("pagehide", function () { state.key = null; });
     window.addEventListener("pageshow", function (ev) { if (ev.persisted) lock(); });
+    updateLockButton();
     loadMeta().then(function (exists) {
       if (exists && state.key === null) return;
       renderRoute();
