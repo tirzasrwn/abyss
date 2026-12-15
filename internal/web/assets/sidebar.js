@@ -34,12 +34,10 @@
   "use strict";
   var button = document.getElementById("vault-lock");
   if (!button) return;
-  button.addEventListener("click", function () {
-    if (document.getElementById("vault-app")) {
-      if (window.abyssVaultLock) window.abyssVaultLock();
-      window.location.href = "/";
-    } else {
-      window.location.href = "/vault";
-    }
+  button.addEventListener("click", function (ev) {
+    ev.preventDefault();
+    var target = button.getAttribute("href") || (document.getElementById("vault-app") ? "/" : "/vault");
+    if (document.getElementById("vault-app") && window.abyssVaultLock) window.abyssVaultLock();
+    window.location.href = target;
   });
 })();
