@@ -187,6 +187,8 @@
     ["vault-new", "vault-change-pass", "vault-note-actions", "vault-edit-actions", "vault-lock"].forEach(function (id) {
       if ($(id)) $(id).hidden = true;
     });
+    var input = $(mode === "setup" ? "setup-pass" : "unlock-pass");
+    if (input) window.requestAnimationFrame(function () { input.focus(); });
   }
 
   function showMain() {
