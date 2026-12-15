@@ -56,6 +56,14 @@
     if (el) { el.textContent = ""; el.hidden = true; el.style.display = "none"; }
   }
 
+  function fmtTime(value) {
+    if (!value) return "";
+    var d = new Date(value);
+    if (isNaN(d.getTime())) return String(value).slice(0, 16).replace("T", " ");
+    function p(n) { return String(n).padStart(2, "0"); }
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+
   function b64(buf) {
     var bytes = new Uint8Array(buf);
     var s = "";
@@ -412,7 +420,7 @@
         li.appendChild(del);
       }
     } else {
-      meta.textContent = "private · " + (note.updated || "").slice(0, 16).replace("T", " ");
+      meta.textContent = "private · " + fmtTime(note.updated);
       li.appendChild(meta);
     }
     return li;
@@ -714,7 +722,7 @@
       metaEl.appendChild(document.createTextNode(" "));
     });
     var stamp = document.createElement("span");
-    stamp.textContent = "· updated " + (note.updated || "").slice(0, 16).replace("T", " ");
+    stamp.textContent = "· updated " + fmtTime(note.updated);
     metaEl.appendChild(stamp);
 
     return api("POST", "/vault/render", { body: note.body }).then(function (data) {
