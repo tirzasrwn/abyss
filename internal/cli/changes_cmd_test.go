@@ -21,6 +21,7 @@ func TestParseSince(t *testing.T) {
 		{"24h", now.Add(-24 * time.Hour)},
 		{"7d", now.Add(-7 * 24 * time.Hour)},
 		{"1w", now.Add(-7 * 24 * time.Hour)},
+		{"9999-12-31T23:59:59Z", time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)},
 	}
 	for _, tc := range cases {
 		got, err := parseSince(tc.in, now)
@@ -31,7 +32,10 @@ func TestParseSince(t *testing.T) {
 			t.Fatalf("parseSince(%q) = %v, want %v", tc.in, got, tc.want)
 		}
 	}
-	for _, in := range []string{"", "nope", "0s", "-1h", "0d", "-1d", "0w", "1x", "d", "w", "2026-13-01"} {
+	for _, in := range []string{
+		"", "nope", "0s", "-1h", "0d", "-1d", "0w", "1x", "d", "w", "2026-13-01",
+		"999999999999999999d", "999999999999999999w", "200000d", "20001w", "2562048h",
+	} {
 		if got, err := parseSince(in, now); err == nil {
 			t.Fatalf("parseSince(%q) = %v, want error", in, got)
 		}
@@ -142,11 +146,11 @@ func TestChangesCmdTextAndJSON(t *testing.T) {
 		}
 	}
 
-	code, out, errs = runChangesCmd("--since", "2099-01-01", "--json")
+	code, out, errs = runChangesCmd("--since", "9999-12-31T23:59:59Z", "--json")
 	if code != 0 || strings.TrimSpace(out) != "[]" || errs != "" {
 		t.Fatalf("filtered json: code=%d out=%q err=%q", code, out, errs)
 	}
-	code, out, errs = runChangesCmd("--since", "2099-01-01")
+	code, out, errs = runChangesCmd("--since", "9999-12-31T23:59:59Z")
 	if code != 0 || out != "" || errs != "" {
 		t.Fatalf("filtered text: code=%d out=%q err=%q", code, out, errs)
 	}
