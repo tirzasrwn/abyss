@@ -398,6 +398,7 @@ func TestVaultRoutesDisabledWithoutVault(t *testing.T) {
 		{http.MethodPost, "/vault/source/delete", "{}"},
 		{http.MethodPost, "/vault/publish", "{}"},
 		{http.MethodPost, "/vault/render", `{"body":"# x"}`},
+		{http.MethodPost, "/vault/rekey", "{}"},
 	}
 	for _, tc := range cases {
 		rec := do(t, h, tc.method, tc.target, "127.0.0.1:7777", strings.NewReader(tc.body), map[string]string{"Origin": "http://127.0.0.1:7777"})
@@ -503,5 +504,53 @@ func TestVaultNewPageServesShell(t *testing.T) {
 	rec := do(t, s.Handler(), http.MethodGet, "/vault/new", "", nil, nil)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "editor-page") {
 		t.Fatalf("status=%d body missing editor-page", rec.Code)
+	}
+}
+
+func TestVaultRekey(t *testing.T) {
+	s, _ := newVaultServer(t)
+	if resp := postJSON(t, s, "/vault/setup", testMeta()); resp.Code != http.StatusOK {
+		t.Fatalf("setup status = %d", resp.Code)
+	}
+	id := strings.Repeat("a", 32)
+	blob := map[string]any{"prev": "", "envelope": testEnvelope()}
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, newJSONRequest(t, http.MethodPut, "/vault/notes/"+id, blob))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("put status=%d", rec.Code)
+	}
+	newMeta := testMeta()
+	newMeta.Iter = 700000
+	newEnv := testEnvelope()
+	newEnv.CT = "BBBB"
+	rec = httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, newJSONRequest(t, http.MethodPost, "/vault/rekey", map[string]any{
+		"meta":  newMeta,
+		"notes": []map[string]any{{"id": id, "envelope": newEnv}},
+	}))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("rekey status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("rekey Cache-Control = %q", got)
+	}
+	metaRec := do(t, s.Handler(), http.MethodGet, "/vault/meta", "", nil, nil)
+	if !strings.Contains(metaRec.Body.String(), "700000") {
+		t.Fatalf("meta not updated: %s", metaRec.Body.String())
+	}
+	blobRec := do(t, s.Handler(), http.MethodGet, "/vault/notes/"+id, "", nil, nil)
+	if !strings.Contains(blobRec.Body.String(), "BBBB") {
+		t.Fatalf("blob not updated: %s", blobRec.Body.String())
+	}
+}
+
+func TestVaultChangePassphraseFormPresent(t *testing.T) {
+	s, _ := newVaultServer(t)
+	rec := do(t, s.Handler(), http.MethodGet, "/vault", "", nil, nil)
+	body := rec.Body.String()
+	for _, want := range []string{`id="vault-change-pass"`, `id="vault-change"`, `id="change-old"`, `id="change-new"`, `id="change-confirm"`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing %q", want)
+		}
 	}
 }

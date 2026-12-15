@@ -58,6 +58,11 @@ type Blob struct {
 	Prev  string    `json:"prev"`
 }
 
+type RekeyNote struct {
+	ID       string   `json:"id"`
+	Envelope Envelope `json:"envelope"`
+}
+
 type Vault struct {
 	repo string
 	git  *gitx.Repo
@@ -227,6 +232,95 @@ func (v *Vault) Put(id string, e Envelope, prev string) error {
 	return v.commit(filepath.Join(Dir, id+NoteExt), msg)
 }
 
+// Rekey rewrites vault.json and every note envelope in one commit, after the
+// browser has re-encrypted them under the new key. Every existing note must be
+// present so no note is left encrypted under the old key.
+func (v *Vault) Rekey(m Meta, notes []RekeyNote) error {
+	if err := validateMeta(m); err != nil {
+		return err
+	}
+	unlock, err := v.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
+	if _, err := os.Stat(v.metaPath()); err != nil {
+		return err
+	}
+	existing, err := v.Notes()
+	if err != nil {
+		return err
+	}
+	byID := make(map[string]Envelope, len(notes))
+	for _, n := range notes {
+		if !validID(n.ID) {
+			return fmt.Errorf("%w: bad note id", ErrInvalid)
+		}
+		if err := validateEnvelope(n.Envelope); err != nil {
+			return err
+		}
+		if _, dup := byID[n.ID]; dup {
+			return fmt.Errorf("%w: duplicate note id", ErrInvalid)
+		}
+		byID[n.ID] = n.Envelope
+	}
+	if len(byID) != len(existing) {
+		return fmt.Errorf("%w: rekey must include every vault note", ErrInvalid)
+	}
+	for _, b := range existing {
+		if _, ok := byID[b.ID]; !ok {
+			return fmt.Errorf("%w: rekey must include every vault note", ErrInvalid)
+		}
+	}
+
+	origMeta, err := os.ReadFile(v.metaPath())
+	if err != nil {
+		return err
+	}
+	origNotes := make(map[string][]byte, len(existing))
+	for _, b := range existing {
+		data, err := os.ReadFile(v.notePath(b.ID))
+		if err != nil {
+			return err
+		}
+		origNotes[b.ID] = data
+	}
+	metaData, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	restore := func() {
+		for _, b := range existing {
+			_ = writeAtomic(v.notePath(b.ID), origNotes[b.ID], 0o644)
+		}
+		_ = writeAtomic(v.metaPath(), origMeta, 0o644)
+	}
+	paths := make([]string, 0, len(notes)+1)
+	for _, b := range existing {
+		env, err := json.Marshal(byID[b.ID])
+		if err != nil {
+			restore()
+			return err
+		}
+		if err := writeAtomic(v.notePath(b.ID), env, 0o644); err != nil {
+			restore()
+			return err
+		}
+		paths = append(paths, filepath.Join(Dir, b.ID+NoteExt))
+	}
+	if err := writeAtomic(v.metaPath(), metaData, 0o644); err != nil {
+		restore()
+		return err
+	}
+	paths = append(paths, filepath.Join(Dir, MetaName))
+	if err := v.commitPaths(paths, "vault: change passphrase"); err != nil {
+		restore()
+		return err
+	}
+	return nil
+}
+
 func (v *Vault) Delete(id, prev string) error {
 	if !validID(id) {
 		return ErrInvalid
@@ -263,6 +357,13 @@ func (v *Vault) commit(rel, msg string) error {
 		return nil
 	}
 	return v.git.Commit([]string{rel}, msg)
+}
+
+func (v *Vault) commitPaths(paths []string, msg string) error {
+	if v.git == nil {
+		return nil
+	}
+	return v.git.Commit(paths, msg)
 }
 
 func validateMeta(m Meta) error {

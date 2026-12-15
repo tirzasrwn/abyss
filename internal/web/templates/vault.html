@@ -1,6 +1,7 @@
 {{define "content"}}
 <div id="vault-app" class="vault-page">
   <p id="vault-error" class="error" hidden role="alert"></p>
+  <p id="vault-notice" class="meta" hidden></p>
 
   <div id="vault-auth">
     <h1 id="vault-auth-title" class="page-title">private vault</h1>
@@ -24,7 +25,14 @@
       </div>
       <ul id="vault-list" class="notes"></ul>
       <p id="vault-empty" class="empty" hidden>No private notes yet.</p>
-      <p id="vault-count" class="meta"></p>
+      <p class="meta"><span id="vault-count"></span> <span id="vault-count-sep">·</span> <button type="button" id="vault-change-pass" class="vault-link-btn">change passphrase</button></p>
+      <form id="vault-change" class="vault-auth" hidden>
+        <p class="meta">Changing the passphrase re-encrypts every private note. The old passphrase stops working afterwards.</p>
+        <div class="field"><label for="change-old">current</label><input id="change-old" type="password" autocomplete="current-password" required></div>
+        <div class="field"><label for="change-new">new</label><input id="change-new" type="password" autocomplete="new-password" minlength="12" required></div>
+        <div class="field"><label for="change-confirm">confirm</label><input id="change-confirm" type="password" autocomplete="new-password" minlength="12" required></div>
+        <div class="actions"><button type="submit">change passphrase</button><button type="button" id="vault-change-cancel">cancel</button></div>
+      </form>
     </div>
 
     <div id="vault-note-view" class="vault-view" hidden>
@@ -35,7 +43,6 @@
         </header>
         <div id="vault-note-body" class="note-body"></div>
       </article>
-      <p id="vault-notice" class="meta" hidden></p>
     </div>
 
     <div id="vault-edit-view" class="vault-view" hidden>

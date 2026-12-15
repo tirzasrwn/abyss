@@ -332,6 +332,28 @@ func (s *Server) handleVaultPublish(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"rel": note.Rel})
 }
 
+func (s *Server) handleVaultRekey(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	if s.Vault == nil {
+		http.NotFound(w, r)
+		return
+	}
+	var body struct {
+		Meta  vault.Meta        `json:"meta"`
+		Notes []vault.RekeyNote `json:"notes"`
+	}
+	if err := readJSON(r, &body, 64<<20); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid rekey request"})
+		return
+	}
+	if err := s.Vault.Rekey(body.Meta, body.Notes); err != nil {
+		vaultError(w, err)
+		return
+	}
+	s.Touch()
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
 func (s *Server) handleVaultRender(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
 	if s.Vault == nil {

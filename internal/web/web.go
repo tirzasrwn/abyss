@@ -177,6 +177,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /vault/source/{path...}", s.handleVaultSource)
 	mux.HandleFunc("POST /vault/source/delete", s.handleVaultSourceDelete)
 	mux.HandleFunc("POST /vault/publish", s.handleVaultPublish)
+	mux.HandleFunc("POST /vault/rekey", s.handleVaultRekey)
 	mux.HandleFunc("POST /vault/render", s.handleVaultRender)
 
 	static, err := fs.Sub(assetsFS, "assets")

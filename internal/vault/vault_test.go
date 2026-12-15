@@ -250,3 +250,64 @@ func TestSetupWrapsSyncError(t *testing.T) {
 		t.Fatalf("err = %v, want ErrSync wrapping %v", err, want)
 	}
 }
+
+func TestRekeyReplacesMetaAndAllNotes(t *testing.T) {
+	v, _ := newVault(t)
+	if err := v.Setup(validMeta(), nil); err != nil {
+		t.Fatal(err)
+	}
+	ids := []string{testID(1), testID(2)}
+	for _, id := range ids {
+		if err := v.Put(id, validEnvelope(), ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	newMeta := validMeta()
+	newMeta.Iter = 700000
+	newMeta.Salt = base64.StdEncoding.EncodeToString([]byte("0123456789abcdef"))
+	notes := make([]RekeyNote, 0, len(ids))
+	for i, id := range ids {
+		e := validEnvelope()
+		e.CT = []string{"BBBB", "CCCC"}[i]
+		notes = append(notes, RekeyNote{ID: id, Envelope: e})
+	}
+	if err := v.Rekey(newMeta, notes); err != nil {
+		t.Fatalf("rekey: %v", err)
+	}
+	gotMeta, exists, err := v.Meta()
+	if err != nil || !exists || gotMeta.Iter != 700000 || gotMeta.Salt != newMeta.Salt {
+		t.Fatalf("meta = %+v exists=%v err=%v", gotMeta, exists, err)
+	}
+	for i, id := range ids {
+		got, _, err := v.Blob(id)
+		if err != nil || got.CT != notes[i].Envelope.CT {
+			t.Fatalf("note %s = %+v err=%v", id, got, err)
+		}
+	}
+}
+
+func TestRekeyRejectsIncompleteSet(t *testing.T) {
+	v, _ := newVault(t)
+	if err := v.Setup(validMeta(), nil); err != nil {
+		t.Fatal(err)
+	}
+	id := testID(3)
+	if err := v.Put(id, validEnvelope(), ""); err != nil {
+		t.Fatal(err)
+	}
+	oldMeta := validMeta()
+	oldMeta.Iter = 700000
+	if err := v.Rekey(oldMeta, nil); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("missing note err = %v, want ErrInvalid", err)
+	}
+	if got, _, err := v.Meta(); err != nil || got.Iter != 600000 {
+		t.Fatalf("meta changed on rejected rekey: %+v err=%v", got, err)
+	}
+	if _, _, err := v.Blob(id); err != nil {
+		t.Fatalf("note damaged on rejected rekey: %v", err)
+	}
+	bad := RekeyNote{ID: id, Envelope: Envelope{Version: 2}}
+	if err := v.Rekey(oldMeta, []RekeyNote{bad}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("bad envelope err = %v, want ErrInvalid", err)
+	}
+}

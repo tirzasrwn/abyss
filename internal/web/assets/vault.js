@@ -126,7 +126,7 @@
   }
 
   function clearPasswords() {
-    ["setup-pass", "setup-confirm", "unlock-pass"].forEach(function (id) {
+    ["setup-pass", "setup-confirm", "unlock-pass", "change-old", "change-new", "change-confirm"].forEach(function (id) {
       var el = $(id);
       if (el) el.value = "";
     });
@@ -396,6 +396,7 @@
         ? (shown === state.list.length ? shown + " private notes" : shown + " of " + state.list.length + " private notes")
         : "";
     }
+    if ($("vault-count-sep")) $("vault-count-sep").hidden = shown === 0;
   }
 
   function renderNote(note) {
@@ -706,6 +707,73 @@
     else go("/vault", true);
   }
 
+  function setChangeForm(open) {
+    if ($("vault-change")) $("vault-change").hidden = !open;
+    if ($("vault-change-pass")) $("vault-change-pass").hidden = open;
+    clearNotice();
+    showError("");
+    if (!open) clearPasswords();
+  }
+
+  function changePassphrase(ev) {
+    ev.preventDefault();
+    showError("");
+    var oldPass = $("change-old").value;
+    var newPass = $("change-new").value;
+    var confirmPass = $("change-confirm").value;
+    if (newPass.length < 12) { showError("new passphrase must be at least 12 characters"); return; }
+    if (newPass !== confirmPass) { showError("new passphrases do not match"); return; }
+    if (newPass === oldPass) { showError("new passphrase must differ from the current one"); return; }
+    if (!state.meta) return;
+
+    var newSalt = randomBytes(16);
+    var newMeta = { version: 1, kdf: "pbkdf2-sha256", iter: state.meta.iter, salt: b64(newSalt) };
+    var newKey;
+    deriveKey(oldPass, state.meta).then(function (oldKey) {
+      return crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: unb64(state.meta.check.nonce) },
+        oldKey,
+        unb64(state.meta.check.ct)
+      ).then(function (plain) {
+        if (dec.decode(plain) !== CHECK) throw new Error("wrong current passphrase");
+        return loadList();
+      }).then(function (notes) {
+        if (notes.some(function (n) { return n.broken; })) {
+          throw new Error("cannot change passphrase: one vault note is unreadable");
+        }
+        return deriveKey(newPass, newMeta).then(function (k) {
+          newKey = k;
+          return Promise.all(notes.map(function (n) {
+            var payload = {
+              title: n.title, tags: n.tags, body: n.body,
+              created: n.created, updated: n.updated
+            };
+            return encryptObject(newKey, payload, n.id).then(function (envelope) {
+              return { id: n.id, envelope: envelope };
+            });
+          }));
+        });
+      }).then(function (rekeyNotes) {
+        var nonce = randomBytes(12);
+        return crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, newKey, enc.encode(CHECK))
+          .then(function (ct) {
+            newMeta.check = { nonce: b64(nonce), ct: b64(ct) };
+            return api("POST", "/vault/rekey", { meta: newMeta, notes: rekeyNotes });
+          });
+      });
+    }).then(function () {
+      state.meta = newMeta;
+      state.key = newKey;
+      state.cache = {};
+      clearPasswords();
+      setChangeForm(false);
+      notice("passphrase changed");
+      return loadList().then(function () { renderTagStrip(); renderList(); });
+    }).catch(function (err) {
+      showError(err && err.name === "OperationError" ? "wrong current passphrase" : (err.message || "change failed"));
+    });
+  }
+
   function init() {
     if (!$("vault-app")) return;
     var params = new URLSearchParams(window.location.search);
@@ -724,6 +792,9 @@
       saveNote();
     });
     if ($("vault-cancel")) $("vault-cancel").addEventListener("click", cancelEdit);
+    if ($("vault-change-pass")) $("vault-change-pass").addEventListener("click", function () { setChangeForm(true); });
+    if ($("vault-change-cancel")) $("vault-change-cancel").addEventListener("click", function () { setChangeForm(false); });
+    if ($("vault-change")) $("vault-change").addEventListener("submit", changePassphrase);
     var headerForm = document.querySelector("header.site form.search");
     var headerInput = headerForm && headerForm.querySelector("input[name='q']");
     if (headerForm) headerForm.addEventListener("submit", function (ev) {
