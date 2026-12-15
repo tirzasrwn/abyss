@@ -1,42 +1,33 @@
 {{define "content"}}
 <div id="vault-app" class="vault-page">
-  <h1 class="page-title">private vault</h1>
   <p id="vault-error" class="error" hidden role="alert"></p>
-  <p id="vault-notice" class="meta" hidden></p>
 
-  <form id="vault-setup" class="vault-auth" hidden>
-    <p class="meta">Choose a passphrase of at least 12 characters. It is never stored anywhere and cannot be recovered if forgotten.</p>
-    <div class="field"><label for="setup-pass">passphrase</label><input id="setup-pass" type="password" autocomplete="new-password" minlength="12" required></div>
-    <div class="field"><label for="setup-confirm">confirm</label><input id="setup-confirm" type="password" autocomplete="new-password" minlength="12" required></div>
-    <div class="actions"><button type="submit">create vault</button></div>
-  </form>
-
-  <form id="vault-unlock" class="vault-auth" hidden>
-    <p class="meta">The key lives only in this tab. Reloading, closing it, or locking clears it.</p>
-    <div class="field"><label for="unlock-pass">passphrase</label><input id="unlock-pass" type="password" autocomplete="current-password" required></div>
-    <div class="actions"><button type="submit">unlock</button></div>
-  </form>
+  <div id="vault-auth">
+    <h1 id="vault-auth-title" class="page-title">private vault</h1>
+    <form id="vault-setup" class="vault-auth" hidden>
+      <p class="meta">Choose a passphrase of at least 12 characters. It is never stored anywhere and cannot be recovered if forgotten.</p>
+      <div class="field"><label for="setup-pass">passphrase</label><input id="setup-pass" type="password" autocomplete="new-password" minlength="12" required></div>
+      <div class="field"><label for="setup-confirm">confirm</label><input id="setup-confirm" type="password" autocomplete="new-password" minlength="12" required></div>
+      <div class="actions"><button type="submit">create vault</button></div>
+    </form>
+    <form id="vault-unlock" class="vault-auth" hidden>
+      <p class="meta">The key lives only in this tab. Reloading, closing it, or locking clears it.</p>
+      <div class="field"><label for="unlock-pass">passphrase</label><input id="unlock-pass" type="password" autocomplete="current-password" required></div>
+      <div class="actions"><button type="submit">unlock</button></div>
+    </form>
+  </div>
 
   <section id="vault-main" hidden>
     <div id="vault-list-view" class="vault-view" hidden>
-      <div class="vault-toolbar">
-        <form class="search vault-search" role="search">
-          <input id="vault-search" type="search" placeholder="search private notes" aria-label="search private notes" autocomplete="off">
-        </form>
-        <span class="editor-spacer"></span>
-        <button id="vault-new" type="button" class="new-note-btn">new note</button>
-        <button id="vault-lock" type="button">lock</button>
+      <div class="tag-row">
+        <nav id="vault-tag-strip" class="tag-strip" aria-label="vault tags"></nav>
       </div>
       <ul id="vault-list" class="notes"></ul>
       <p id="vault-empty" class="empty" hidden>No private notes yet.</p>
+      <p id="vault-count" class="meta"></p>
     </div>
 
     <div id="vault-note-view" class="vault-view" hidden>
-      <div class="note-actions vault-note-actions">
-        <button id="vault-note-edit" type="button">edit</button>
-        <button id="vault-note-delete" type="button">delete</button>
-        <button id="vault-note-lock" type="button">lock</button>
-      </div>
       <article class="note">
         <header>
           <h1 id="vault-note-title"></h1>
@@ -44,6 +35,7 @@
         </header>
         <div id="vault-note-body" class="note-body"></div>
       </article>
+      <p id="vault-notice" class="meta" hidden></p>
     </div>
 
     <div id="vault-edit-view" class="vault-view" hidden>
@@ -51,6 +43,10 @@
         <div class="editor-bar">
           <input id="title" class="editor-title" type="text" autocomplete="off" placeholder="title" aria-label="title">
           {{template "tag-field" .}}
+          <select id="vault-author" class="editor-author" aria-label="publish as">
+            <option value="human">human</option>
+            <option value="agent">agent</option>
+          </select>
           <span class="editor-spacer"></span>
         </div>
         <div id="editor-split">
@@ -67,19 +63,6 @@
           <section id="preview-pane" aria-label="preview">
             <div id="preview" class="note-body preview" aria-live="polite"></div>
           </section>
-        </div>
-        <div class="actions vault-edit-actions">
-          <button id="vault-save" type="submit">save</button>
-          <button id="vault-cancel" type="button">cancel</button>
-          <button id="vault-delete" type="button">delete</button>
-          <span class="editor-spacer"></span>
-          <label class="vault-publish-label">publish to
-            <select id="vault-author" aria-label="publish author">
-              <option value="human">human</option>
-              <option value="agent">agent</option>
-            </select>
-          </label>
-          <button id="vault-publish" type="button">publish</button>
         </div>
       </form>
     </div>

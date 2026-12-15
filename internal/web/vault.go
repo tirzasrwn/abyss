@@ -63,7 +63,16 @@ func (s *Server) handleVaultPage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	s.renderPage(w, r, s.vault, pageData{Title: "private vault", Nav: "vault", Vault: true})
+	s.renderPage(w, r, s.vault, pageData{Title: "private vault", Nav: "vault", Vault: true, VaultView: "list"})
+}
+
+func (s *Server) handleVaultNewPage(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	if s.Vault == nil {
+		http.NotFound(w, r)
+		return
+	}
+	s.renderPage(w, r, s.vault, pageData{Title: "private vault", Nav: "vault", Vault: true, VaultView: "new"})
 }
 
 func (s *Server) handleVaultNotePage(w http.ResponseWriter, r *http.Request) {
@@ -77,7 +86,11 @@ func (s *Server) handleVaultNotePage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	s.renderPage(w, r, s.vault, pageData{Title: "private vault", Nav: "vault", Vault: true})
+	view := "note"
+	if strings.HasSuffix(r.URL.Path, "/edit") {
+		view = "edit"
+	}
+	s.renderPage(w, r, s.vault, pageData{Title: "private vault", Nav: "vault", Vault: true, VaultView: view})
 }
 
 func validVaultID(id string) bool {

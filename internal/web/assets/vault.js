@@ -8,7 +8,7 @@
   var enc = new TextEncoder();
   var dec = new TextDecoder();
   var state = {
-    key: null, meta: null, list: [], cache: {},
+    key: null, meta: null, list: [], cache: {}, filterTag: "",
     current: null, viewing: null, moveRel: "", routeSeq: 0
   };
 
@@ -134,6 +134,7 @@
 
   function parsePath() {
     var p = window.location.pathname.replace(/\/+$/, "");
+    if (p === "/vault/new") return { view: "new" };
     var m = p.match(/^\/vault\/n\/([0-9a-f]{32})(\/edit)?$/);
     if (m) return { view: m[2] ? "edit" : "note", id: m[1] };
     return { view: "list" };
@@ -152,24 +153,39 @@
     });
   }
 
-  function showView(name) {
+  function updateChrome(view) {
+    var editing = view === "edit" || view === "new";
+    document.body.classList.toggle("editor-page", editing);
+    if ($("vault-new")) $("vault-new").hidden = view !== "list";
+    if ($("vault-note-actions")) $("vault-note-actions").hidden = view !== "note";
+    if ($("vault-edit-actions")) $("vault-edit-actions").hidden = !editing;
+    if ($("vault-lock")) $("vault-lock").hidden = false;
+    if ($("vault-author")) $("vault-author").hidden = view !== "new";
+  }
+
+  function showAuth(mode) {
+    hideAllViews();
+    if ($("vault-main")) $("vault-main").hidden = true;
+    if ($("vault-auth")) $("vault-auth").hidden = false;
+    if ($("vault-setup")) $("vault-setup").hidden = mode !== "setup";
+    if ($("vault-unlock")) $("vault-unlock").hidden = mode !== "unlock";
+    document.body.classList.remove("editor-page");
+    ["vault-new", "vault-note-actions", "vault-edit-actions", "vault-lock"].forEach(function (id) {
+      if ($(id)) $(id).hidden = true;
+    });
+  }
+
+  function showMain() {
+    if ($("vault-auth")) $("vault-auth").hidden = true;
+    if ($("vault-main")) $("vault-main").hidden = false;
+  }
+
+  function showView(name, chromeView) {
     clearNotice();
     hideAllViews();
     var el = $("vault-" + name + "-view");
     if (el) el.hidden = false;
-  }
-
-  function setAuth(mode) {
-    hideAllViews();
-    if ($("vault-main")) $("vault-main").hidden = true;
-    if ($("vault-setup")) $("vault-setup").hidden = mode !== "setup";
-    if ($("vault-unlock")) $("vault-unlock").hidden = mode !== "unlock";
-  }
-
-  function showMain() {
-    if ($("vault-setup")) $("vault-setup").hidden = true;
-    if ($("vault-unlock")) $("vault-unlock").hidden = true;
-    if ($("vault-main")) $("vault-main").hidden = false;
+    updateChrome(chromeView || name);
   }
 
   function clearPlaintext() {
@@ -178,6 +194,7 @@
     state.list = [];
     state.cache = {};
     if ($("vault-list")) $("vault-list").textContent = "";
+    if ($("vault-tag-strip")) $("vault-tag-strip").textContent = "";
     if ($("vault-note-title")) $("vault-note-title").textContent = "";
     if ($("vault-note-meta")) $("vault-note-meta").textContent = "";
     if ($("vault-note-body")) $("vault-note-body").innerHTML = "";
@@ -193,18 +210,18 @@
   function lock() {
     state.key = null;
     clearPlaintext();
-    setAuth(state.meta ? "unlock" : "setup");
+    showAuth(state.meta ? "unlock" : "setup");
   }
 
   function loadMeta() {
     return api("GET", "/vault/meta").then(function (data) {
       if (!data.exists) {
         state.meta = null;
-        setAuth("setup");
+        showAuth("setup");
         return false;
       }
       state.meta = data.meta;
-      setAuth("unlock");
+      showAuth("unlock");
       return true;
     });
   }
@@ -270,14 +287,50 @@
     });
   }
 
+  function renderTagStrip() {
+    var strip = $("vault-tag-strip");
+    if (!strip) return;
+    strip.textContent = "";
+    var counts = {};
+    state.list.forEach(function (note) {
+      if (note.broken) return;
+      note.tags.forEach(function (tag) {
+        counts[tag] = (counts[tag] || 0) + 1;
+      });
+    });
+    Object.keys(counts).sort(function (a, b) {
+      return counts[b] - counts[a] || a.localeCompare(b);
+    }).forEach(function (tag) {
+      var a = document.createElement("a");
+      a.className = "tag" + (state.filterTag === tag ? " pinned" : "");
+      a.href = "#";
+      a.textContent = tag + " ";
+      var count = document.createElement("span");
+      count.className = "count";
+      count.textContent = counts[tag];
+      a.appendChild(count);
+      a.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        state.filterTag = state.filterTag === tag ? "" : tag;
+        renderTagStrip();
+        renderList();
+      });
+      strip.appendChild(a);
+    });
+    var row = strip.parentElement;
+    if (row) row.hidden = Object.keys(counts).length === 0;
+  }
+
   function renderList() {
     var list = $("vault-list");
     if (!list) return;
-    var q = (($("vault-search") && $("vault-search").value) || "").toLowerCase().trim();
+    var input = document.querySelector("header.site form.search input[name='q']");
+    var q = (input && input.value || "").toLowerCase().trim();
     var tokens = q ? q.split(/\s+/) : [];
     list.textContent = "";
     var shown = 0;
     state.list.forEach(function (note) {
+      if (state.filterTag && (!note.tags || note.tags.indexOf(state.filterTag) === -1)) return;
       if (!note.broken) {
         var hay = (note.title + " " + note.tags.join(" ") + " " + note.body).toLowerCase();
         for (var i = 0; i < tokens.length; i++) {
@@ -308,46 +361,46 @@
 
       var meta = document.createElement("span");
       meta.className = "meta";
-      meta.textContent = note.broken
-        ? note.id + " · " + (note.size || 0) + " bytes · unreadable"
-        : (note.updated || "").slice(0, 16).replace("T", " ");
-      li.appendChild(meta);
-
-      var actions = document.createElement("span");
-      actions.className = "vault-row-actions note-actions";
-      if (!note.broken) {
-        var edit = document.createElement("button");
-        edit.type = "button";
-        edit.textContent = "edit";
-        edit.addEventListener("click", function (ev) {
-          ev.preventDefault();
-          go("/vault/n/" + note.id + "/edit");
-        });
-        actions.appendChild(edit);
-      } else if (note.prev) {
-        var del = document.createElement("button");
-        del.type = "button";
-        del.textContent = "delete";
-        del.addEventListener("click", function () {
-          if (!confirm("delete unreadable vault note " + note.id + "?")) return;
-          api("POST", "/vault/notes/" + note.id + "/delete", { prev: note.prev }).then(function () {
-            delete state.cache[note.id];
-            return loadList().then(renderList);
-          }).catch(function (err) {
-            showError(err.message);
+      if (note.broken) {
+        meta.textContent = note.id + " · " + (note.size || 0) + " bytes · unreadable";
+        li.appendChild(meta);
+        if (note.prev) {
+          var del = document.createElement("button");
+          del.type = "button";
+          del.className = "tag";
+          del.textContent = "delete";
+          del.addEventListener("click", function (ev) {
+            ev.preventDefault();
+            if (!confirm("delete unreadable vault note " + note.id + "?")) return;
+            api("POST", "/vault/notes/" + note.id + "/delete", { prev: note.prev }).then(function () {
+              delete state.cache[note.id];
+              return loadList().then(function () { renderTagStrip(); renderList(); });
+            }).catch(function (err) {
+              showError(err.message);
+            });
           });
-        });
-        actions.appendChild(del);
+          li.appendChild(del);
+        }
+      } else {
+        meta.textContent = "private · updated " + (note.updated || "").slice(0, 16).replace("T", " ");
+        li.appendChild(meta);
       }
-      li.appendChild(actions);
       list.appendChild(li);
     });
-    if ($("vault-empty")) $("vault-empty").hidden = shown !== 0 || !!q;
+    if ($("vault-empty")) {
+      $("vault-empty").hidden = shown !== 0;
+      $("vault-empty").textContent = q || state.filterTag ? "No matching private notes." : "No private notes yet.";
+    }
+    if ($("vault-count")) {
+      $("vault-count").textContent = shown
+        ? (shown === state.list.length ? shown + " private notes" : shown + " of " + state.list.length + " private notes")
+        : "";
+    }
   }
 
   function renderNote(note) {
     state.viewing = note;
-    showView("note");
+    showView("note", "note");
     var titleEl = $("vault-note-title");
     var metaEl = $("vault-note-meta");
     titleEl.textContent = note.title;
@@ -362,6 +415,28 @@
     var stamp = document.createElement("span");
     stamp.textContent = "· updated " + (note.updated || "").slice(0, 16).replace("T", " ");
     metaEl.appendChild(stamp);
+    metaEl.appendChild(document.createTextNode(" · "));
+
+    var publishSelect = document.createElement("select");
+    publishSelect.id = "vault-publish-author";
+    publishSelect.className = "editor-author";
+    publishSelect.setAttribute("aria-label", "publish as");
+    [["human", "human"], ["agent", "agent"]].forEach(function (pair) {
+      var opt = document.createElement("option");
+      opt.value = pair[0];
+      opt.textContent = pair[1];
+      publishSelect.appendChild(opt);
+    });
+    metaEl.appendChild(publishSelect);
+    metaEl.appendChild(document.createTextNode(" "));
+    var publishBtn = document.createElement("button");
+    publishBtn.type = "button";
+    publishBtn.id = "vault-publish";
+    publishBtn.className = "vault-link-btn";
+    publishBtn.textContent = "publish";
+    publishBtn.addEventListener("click", publishNote);
+    metaEl.appendChild(publishBtn);
+
     return api("POST", "/vault/render", { body: note.body }).then(function (data) {
       var html = data.html || "";
       titleEl.hidden = /<h1[\s>]/i.test(html);
@@ -377,8 +452,9 @@
       id: note.id, prev: note.prev || "", created: note.created || new Date().toISOString(),
       title: note.title || "", tags: (note.tags || []).slice(), body: note.body || ""
     };
-    showView("edit");
+    showView("edit", note.prev ? "edit" : "new");
     if ($("title")) $("title").value = state.current.title;
+    if ($("preview")) $("preview").innerHTML = "";
     if (window.abyssTags && window.abyssTags.set) window.abyssTags.set(state.current.tags);
     if (window.abyssEditor && window.abyssEditor.set) window.abyssEditor.set(state.current.body);
     else if ($("body")) $("body").value = state.current.body;
@@ -393,14 +469,15 @@
     showError("");
     var route = parsePath();
     if (!state.key) {
-      setAuth(state.meta ? "unlock" : "setup");
+      showAuth(state.meta ? "unlock" : "setup");
       return;
     }
     showMain();
     if (route.view === "list") {
-      showView("list");
+      showView("list", "list");
       loadList().then(function () {
         if (seq !== state.routeSeq) return;
+        renderTagStrip();
         renderList();
         return runPendingMove();
       }).catch(function (err) {
@@ -409,7 +486,7 @@
       return;
     }
     if (route.view === "note") {
-      showView("note");
+      showView("note", "note");
       loadNote(route.id).then(function (note) {
         if (seq !== state.routeSeq) return;
         if (!note) {
@@ -426,10 +503,18 @@
       });
       return;
     }
-    showView("edit");
+    if (route.view === "new") {
+      openEditor({ id: randomID(), prev: "", title: "", tags: [], body: "", created: new Date().toISOString() });
+      return;
+    }
+    showView("edit", "edit");
     loadNote(route.id).then(function (note) {
       if (seq !== state.routeSeq) return;
-      if (!note) note = { id: route.id, prev: "", title: "", tags: [], body: "", created: new Date().toISOString() };
+      if (!note) {
+        showError("private note not found");
+        go("/vault", true);
+        return;
+      }
       openEditor(note);
     }).catch(function (err) {
       if (seq !== state.routeSeq) return;
@@ -505,14 +590,17 @@
         go("/vault/n/" + id);
       });
     }
+    function refreshList() {
+      return loadList().then(function () { renderTagStrip(); renderList(); });
+    }
     function rollbackVault(cause) {
       return api("POST", "/vault/notes/" + id + "/delete", { prev: vaultPrev }).then(function () {
         if (cause.status === 409) showError("source note changed; nothing was moved");
         else showError("source delete failed; vault copy rolled back: " + cause.message);
-        return loadList().then(renderList);
+        return refreshList();
       }).catch(function (rollbackErr) {
         notice("move incomplete: source stays at " + rel + " and vault copy stays at private/" + id + ".note (rollback failed: " + rollbackErr.message + ")");
-        return loadList().then(renderList);
+        return refreshList();
       });
     }
     function afterSourceDeleteFailure(err) {
@@ -521,7 +609,7 @@
       }).catch(function (checkErr) {
         if (checkErr.status === 404) return moved();
         notice("move result unclear: source " + rel + " and vault copy private/" + id + ".note may both exist (" + checkErr.message + ")");
-        return loadList().then(renderList);
+        return refreshList();
       });
     }
 
@@ -539,7 +627,7 @@
         vaultPrev = blob.prev;
       }).catch(function (err) {
         notice("vault copy saved at private/" + id + ".note; source " + rel + " was not deleted (" + err.message + ")");
-        return loadList().then(renderList);
+        return refreshList();
       });
     }).then(function (result) {
       if (!vaultPrev) return result;
@@ -572,9 +660,7 @@
       go("/vault/n/" + id, true);
     }).catch(function (err) {
       if (err.status === 409 && state.current && !state.current.prev) {
-        var newID = randomID();
-        state.current.id = newID;
-        if (window.history.replaceState) window.history.replaceState(null, "", "/vault/n/" + newID + "/edit");
+        state.current.id = randomID();
         saveNote();
         return;
       }
@@ -583,17 +669,13 @@
     });
   }
 
-  function deleteNote() {
-    if (!state.current) return;
-    var cur = state.current;
-    if (!cur.prev) {
-      go("/vault", true);
-      return;
-    }
+  function deleteViewing() {
+    var note = state.viewing;
+    if (!note) return;
     if (!confirm("delete this private note?")) return;
-    api("POST", "/vault/notes/" + cur.id + "/delete", { prev: cur.prev }).then(function () {
-      delete state.cache[cur.id];
-      state.current = null;
+    api("POST", "/vault/notes/" + note.id + "/delete", { prev: note.prev }).then(function () {
+      delete state.cache[note.id];
+      state.viewing = null;
       go("/vault", true);
     }).catch(function (err) {
       showError(err.message);
@@ -601,27 +683,27 @@
   }
 
   function publishNote() {
-    if (!state.current) return;
+    var note = state.viewing;
+    if (!note) return;
     showError("");
-    var title = ($("title") && $("title").value || "").trim();
-    if (!title) { showError("a note needs a title to publish"); return; }
-    var body = window.abyssEditor && window.abyssEditor.get ? window.abyssEditor.get() : ($("body") ? $("body").value : "");
-    var tags = window.abyssTags && window.abyssTags.get ? window.abyssTags.get() : [];
-    var payload = { author: $("vault-author").value, title: title, tags: tags, body: body };
-    var cur = state.current;
+    var author = $("vault-publish-author") ? $("vault-publish-author").value : "human";
+    var payload = { author: author, title: note.title, tags: note.tags, body: note.body };
     api("POST", "/vault/publish", payload).then(function (data) {
       var publicLink = [{ href: "/n/" + data.rel, label: data.rel }];
-      return api("POST", "/vault/notes/" + cur.id + "/delete", { prev: cur.prev }).then(function () {
-        delete state.cache[cur.id];
+      return api("POST", "/vault/notes/" + note.id + "/delete", { prev: note.prev }).then(function () {
+        delete state.cache[note.id];
         window.location.href = "/n/" + data.rel;
       }).catch(function (err) {
-        showMain();
-        showView("edit");
-        notice("published as public note, but private copy private/" + cur.id + ".note is still here (" + err.message + "):", publicLink);
+        notice("published as public note, but private copy private/" + note.id + ".note is still here (" + err.message + "):", publicLink);
       });
     }).catch(function (err) {
       showError(err.message);
     });
+  }
+
+  function cancelEdit() {
+    if (state.current && state.current.prev) go("/vault/n/" + state.current.id, true);
+    else go("/vault", true);
   }
 
   function init() {
@@ -630,28 +712,29 @@
     state.moveRel = params.get("move") || "";
     $("vault-setup").addEventListener("submit", onSetup);
     $("vault-unlock").addEventListener("submit", onUnlock);
-    $("vault-lock").addEventListener("click", lock);
-    if ($("vault-note-lock")) $("vault-note-lock").addEventListener("click", lock);
-    $("vault-search").addEventListener("input", renderList);
-    $("vault-new").addEventListener("click", function () {
-      var id = randomID();
-      go("/vault/n/" + id + "/edit");
-    });
+    if ($("vault-lock")) $("vault-lock").addEventListener("click", lock);
+    if ($("vault-new")) $("vault-new").addEventListener("click", function () { go("/vault/new"); });
     $("note-form").addEventListener("submit", saveNote);
-    $("vault-delete").addEventListener("click", deleteNote);
-    if ($("vault-note-delete")) $("vault-note-delete").addEventListener("click", function () {
-      if (!state.viewing) return;
-      state.current = state.viewing;
-      deleteNote();
-    });
-    $("vault-cancel").addEventListener("click", function () {
-      if (state.current && state.current.prev) go("/vault/n/" + state.current.id, true);
-      else go("/vault", true);
-    });
-    $("vault-note-edit").addEventListener("click", function () {
+    if ($("vault-note-edit")) $("vault-note-edit").addEventListener("click", function () {
       if (state.viewing) go("/vault/n/" + state.viewing.id + "/edit");
     });
-    $("vault-publish").addEventListener("click", publishNote);
+    if ($("vault-note-delete")) $("vault-note-delete").addEventListener("click", deleteViewing);
+    if ($("vault-save")) $("vault-save").addEventListener("click", function (ev) {
+      ev.preventDefault();
+      saveNote();
+    });
+    if ($("vault-cancel")) $("vault-cancel").addEventListener("click", cancelEdit);
+    var headerForm = document.querySelector("header.site form.search");
+    var headerInput = headerForm && headerForm.querySelector("input[name='q']");
+    if (headerForm) headerForm.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var route = parsePath();
+      if (route.view !== "list") go("/vault");
+      else renderList();
+    });
+    if (headerInput) headerInput.addEventListener("input", function () {
+      if (parsePath().view === "list") renderList();
+    });
     window.addEventListener("popstate", renderRoute);
     window.addEventListener("pagehide", function () { state.key = null; });
     window.addEventListener("pageshow", function (ev) { if (ev.persisted) lock(); });
@@ -659,7 +742,6 @@
       if (exists && state.key === null) return;
       renderRoute();
     }).catch(function (err) { showError(err.message); });
-    if (state.key) renderRoute();
   }
 
   if (document.readyState === "complete") init();

@@ -185,6 +185,7 @@ type pageData struct {
 	// Editor and form state.
 	Editor    bool
 	Vault     bool
+	VaultView string
 	Rel       string
 	BodyText  string
 	Updated   string
