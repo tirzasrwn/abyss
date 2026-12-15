@@ -58,6 +58,107 @@ func TestBriefExtractsSummaryAndHeadings(t *testing.T) {
 	}
 }
 
+func TestBriefBlockquoteTrimsLinesAndSkipsEmpty(t *testing.T) {
+	body := "> foo  \n>\n>   bar\n> \n> baz\n"
+	n := briefNote("agent/a.md", "A", body, time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC))
+	got := BriefNotes([]store.Note{n}, "", 0)
+	if len(got) != 1 {
+		t.Fatalf("len %d, want 1", len(got))
+	}
+	if want := "foo bar baz"; got[0].Summary != want {
+		t.Fatalf("summary %q, want %q", got[0].Summary, want)
+	}
+}
+
+func TestBriefFenceParsing(t *testing.T) {
+	updated := time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name     string
+		body     string
+		summary  string
+		headings []string
+	}{
+		{
+			name: "cross-character nesting",
+			body: strings.Join([]string{
+				"~~~",
+				"```",
+				"> hidden quote",
+				"# Hidden heading",
+				"```",
+				"~~~",
+				"",
+				"> visible summary",
+				"## Visible heading",
+			}, "\n"),
+			summary:  "visible summary",
+			headings: []string{"## Visible heading"},
+		},
+		{
+			name: "longer outer fence",
+			body: strings.Join([]string{
+				"````",
+				"```go",
+				"> hidden quote one",
+				"# Hidden heading one",
+				"````go",
+				"> hidden quote two",
+				"## Hidden heading two",
+				"```",
+				"````",
+				"",
+				"> visible summary",
+				"## Visible heading",
+			}, "\n"),
+			summary:  "visible summary",
+			headings: []string{"## Visible heading"},
+		},
+		{
+			name: "info string line inside fence",
+			body: strings.Join([]string{
+				"```",
+				"```go",
+				"> hidden by info string",
+				"# Hidden by info string",
+				"```",
+				"",
+				"> visible summary",
+				"### Visible heading",
+			}, "\n"),
+			summary:  "visible summary",
+			headings: []string{"### Visible heading"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			n := briefNote("agent/fence.md", "Fence", tc.body, updated)
+			got := BriefNotes([]store.Note{n}, "", 0)
+			if len(got) != 1 {
+				t.Fatalf("len %d, want 1", len(got))
+			}
+			if got[0].Summary != tc.summary {
+				t.Fatalf("summary %q, want %q", got[0].Summary, tc.summary)
+			}
+			if !reflect.DeepEqual(got[0].Headings, tc.headings) {
+				t.Fatalf("headings %#v, want %#v", got[0].Headings, tc.headings)
+			}
+		})
+	}
+}
+
+func TestBriefWhitespaceQueryUsesDefaultOrder(t *testing.T) {
+	t1 := time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
+	t2 := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
+	notes := []store.Note{
+		briefNote("agent/a.md", "A", "a\n", t1),
+		briefNote("agent/b.md", "B", "b\n", t2),
+	}
+	got := BriefNotes(notes, " \t ", 0)
+	if len(got) != 2 || got[0].Note.Rel != "agent/b.md" || got[1].Note.Rel != "agent/a.md" {
+		t.Fatalf("whitespace query got %+v, want newest-first all notes", got)
+	}
+}
+
 func TestBriefTruncatesSummaryTo240Runes(t *testing.T) {
 	long := strings.Repeat("é", 250)
 	n := briefNote("agent/a.md", "A", "> "+long+"\n", time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC))
