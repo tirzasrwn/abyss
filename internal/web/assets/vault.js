@@ -189,10 +189,8 @@
         }
       }
       var li = document.createElement("li");
-      li.className = "vault-row";
       var a = document.createElement("a");
       a.href = "#";
-      a.className = "vault-row-title";
       a.textContent = note.title;
       a.addEventListener("click", function (ev) {
         ev.preventDefault();
@@ -204,28 +202,25 @@
       });
       li.appendChild(a);
 
-      var metaWrap = document.createElement("span");
-      metaWrap.className = "vault-row-meta";
+      note.tags.forEach(function (tag) {
+        var chip = document.createElement("span");
+        chip.className = "tag";
+        chip.textContent = tag;
+        li.appendChild(chip);
+      });
+
       var meta = document.createElement("span");
       meta.className = "meta";
       meta.textContent = note.broken
         ? note.id + " · " + (note.size || 0) + " bytes · unreadable"
         : (note.updated || "").slice(0, 16).replace("T", " ");
-      metaWrap.appendChild(meta);
-      note.tags.forEach(function (tag) {
-        var chip = document.createElement("span");
-        chip.className = "tag";
-        chip.textContent = tag;
-        metaWrap.appendChild(chip);
-      });
-      li.appendChild(metaWrap);
+      li.appendChild(meta);
 
       var actions = document.createElement("span");
-      actions.className = "vault-row-actions";
+      actions.className = "vault-row-actions note-actions";
       if (!note.broken) {
         var edit = document.createElement("button");
         edit.type = "button";
-        edit.className = "vault-btn";
         edit.textContent = "edit";
         edit.addEventListener("click", function (ev) {
           ev.preventDefault();
@@ -235,7 +230,6 @@
       } else if (note.prev) {
         var del = document.createElement("button");
         del.type = "button";
-        del.className = "vault-btn danger";
         del.textContent = "delete";
         del.addEventListener("click", function () {
           if (!confirm("delete unreadable vault note " + note.id + "?")) return;
