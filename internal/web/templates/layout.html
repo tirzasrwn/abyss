@@ -50,7 +50,7 @@
 <link rel="stylesheet" href="{{asset "codemirror/catppuccin.css"}}">
 {{end}}
 </head>
-<body class="{{if or .Editor (and .Vault (or (eq .VaultView "edit") (eq .VaultView "new")))}}editor-page{{end}}{{if .Note}} toc-closed{{end}}{{if and .Note (not .Editor)}} note-page{{end}}" data-q="{{.Query}}" data-rel="{{.Rel}}" data-root="{{.Root}}" data-author="{{.AuthorFilter}}" data-sync-at="{{.SyncAt}}" data-sync-state="{{.SyncState}}" data-sync-err="{{.SyncErr}}">
+<body class="{{if or .Editor (and .Vault (or (eq .VaultView "edit") (eq .VaultView "new")))}}editor-page{{end}}{{if .NotePage}} toc-closed note-page{{end}}" data-q="{{.Query}}" data-rel="{{.Rel}}" data-root="{{.Root}}" data-author="{{.AuthorFilter}}" data-sync-at="{{.SyncAt}}" data-sync-state="{{.SyncState}}" data-sync-err="{{.SyncErr}}">
 <div class="app">
 <aside class="side" id="sidebar">
   <div class="side-head">

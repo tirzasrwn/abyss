@@ -74,6 +74,7 @@ func (s *Server) handleNote(w http.ResponseWriter, r *http.Request) {
 	s.renderPage(w, r, s.view, pageData{
 		Title:        note.Title,
 		Note:         &note,
+		NotePage:     true,
 		Body:         body,
 		HasH1:        strings.Contains(string(body), "<h1"),
 		Query:        r.URL.Query().Get("q"),

@@ -1935,6 +1935,19 @@ body:has(#vault-list-view:not([hidden])) #vault-app,
 body:has(#vault-list-view:not([hidden])) #vault-main,
 body:has(#vault-list-view:not([hidden])) #vault-list-view { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 body:has(#vault-list-view:not([hidden])) #vault-list-foot { margin-top: auto; }
+body:has(#vault-list-view:not([hidden])) .main > main,
+body:has(#vault-tag-view:not([hidden])) .main > main {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 3.6rem);
+}
+body:has(#vault-list-view:not([hidden])) #page-browse,
+body:has(#vault-tag-view:not([hidden])) #page-browse {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
 body:has(#vault-tag-view:not([hidden])) #vault-app,
 body:has(#vault-tag-view:not([hidden])) #vault-main,
 body:has(#vault-tag-view:not([hidden])) #vault-tag-view { display: flex; flex-direction: column; flex: 1; min-height: 0; }

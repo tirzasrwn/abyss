@@ -178,11 +178,15 @@ type pageData struct {
 	Pages      []pageItem
 	Tag        string
 	Note       *store.Note
-	Body       template.HTML
-	HasH1      bool
-	Hits       []search.Hit
-	Backlinks  []store.Note
-	Related    []search.RelatedHit
+	// NotePage marks the public note reader; only that page gets the 50vh
+	// overscroll padding and TOC chrome. History and diff pages also carry
+	// Note data but are ordinary scrolling pages.
+	NotePage  bool
+	Body      template.HTML
+	HasH1     bool
+	Hits      []search.Hit
+	Backlinks []store.Note
+	Related   []search.RelatedHit
 
 	// Editor and form state.
 	Editor    bool

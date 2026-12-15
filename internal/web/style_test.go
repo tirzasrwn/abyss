@@ -79,6 +79,24 @@ func TestStyleHasViewerTokens(t *testing.T) {
 	}
 }
 
+// TestVaultListFooterAnchorsToViewportBottom guards the flex chain that lets
+// the vault list/tag pagination footer sit at the bottom of short pages.
+func TestVaultListFooterAnchorsToViewportBottom(t *testing.T) {
+	css := stripCSSComments(readAsset(t, "assets/style.css"))
+	for _, want := range []string{
+		"body:has(#vault-list-view:not([hidden])) .main > main",
+		"body:has(#vault-tag-view:not([hidden])) .main > main",
+		"body:has(#vault-list-view:not([hidden])) #page-browse",
+		"body:has(#vault-tag-view:not([hidden])) #page-browse",
+		"body:has(#vault-list-view:not([hidden])) #vault-list-foot { margin-top: auto; }",
+		"body:has(#vault-tag-view:not([hidden])) #vault-tag-foot { margin-top: auto; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("style.css missing vault footer layout rule %q", want)
+		}
+	}
+}
+
 // TestStyleTagAndSearchSurfaces pins the chip, row and live-search styling
 // added for the tags/search review round, including the TOC padding that must
 // only apply when the rail is visible.

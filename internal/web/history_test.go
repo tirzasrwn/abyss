@@ -341,6 +341,39 @@ func TestRestoreRejectsRevisionWithoutTags(t *testing.T) {
 	}
 }
 
+func TestHistoryPagesDoNotUseNotePageLayout(t *testing.T) {
+	s, st, _, dir := newHistoryServer(t)
+	n := historyNote(t, st, "Note", []string{"alpha"}, "# Old\n\nbody\n")
+	updateHistoryNote(t, st, n.Rel, "Note", []string{"alpha"}, "# New\n\nupdated\n")
+	head := gitOut(t, dir, "rev-parse", "HEAD")
+	h := s.Handler()
+
+	for _, path := range []string{
+		"/n/" + n.Rel + "/history",
+		"/n/" + n.Rel + "/history/" + head,
+	} {
+		rec := do(t, h, http.MethodGet, path, "", nil, nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status %d: %s", path, rec.Code, rec.Body.String())
+		}
+		body := rec.Body.String()
+		if strings.Contains(body, "note-page") {
+			t.Errorf("%s: non-note page must not carry note-page class", path)
+		}
+		if strings.Contains(body, "toc-closed") {
+			t.Errorf("%s: non-note page must not carry toc-closed class", path)
+		}
+	}
+
+	rec := do(t, h, http.MethodGet, "/n/"+n.Rel, "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("note view: status %d: %s", rec.Code, rec.Body.String())
+	}
+	if body := rec.Body.String(); !strings.Contains(body, "note-page") {
+		t.Error("note view must keep note-page class")
+	}
+}
+
 func TestHistoryMissingOrUnsafeNoteIs404(t *testing.T) {
 	s, st, _, _ := newHistoryServer(t)
 	n := historyNote(t, st, "Note", []string{"alpha"}, "body\n")
