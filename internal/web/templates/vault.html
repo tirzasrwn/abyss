@@ -23,6 +23,19 @@
     </div>
     <ul id="vault-list" class="notes"></ul>
     <article id="vault-reader" class="note-body vault-reader" hidden></article>
+    <form id="vault-editor" class="vault-editor" hidden>
+      <label>title <input id="vault-title" type="text" autocomplete="off"></label>
+      <label>tags <input id="vault-tags" type="text" autocomplete="off" placeholder="comma separated, optional"></label>
+      <div class="vault-editor-split">
+        <textarea id="vault-body" spellcheck="false" aria-label="note body"></textarea>
+        <div id="vault-preview" class="note-body vault-preview" aria-label="preview"></div>
+      </div>
+      <div class="vault-actions">
+        <button id="vault-save" type="submit" class="icon-btn">save</button>
+        <button id="vault-delete" type="button" class="icon-btn">delete</button>
+        <button id="vault-cancel" type="button" class="icon-btn">cancel</button>
+      </div>
+    </form>
   </section>
 </div>
 <script defer src="{{asset "vault.js"}}"></script>

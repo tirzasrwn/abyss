@@ -7,7 +7,7 @@
   var AAD_PREFIX = "abyss-private-v1:";
   var enc = new TextEncoder();
   var dec = new TextDecoder();
-  var state = { key: null, meta: null, notes: [] };
+  var state = { key: null, meta: null, notes: [], current: null, previewTimer: 0 };
 
   function $(id) { return document.getElementById(id); }
 
@@ -106,13 +106,16 @@
     $("vault-setup").hidden = view !== "setup";
     $("vault-unlock").hidden = view !== "unlock";
     $("vault-main").hidden = view !== "main";
+    if (view === "main" && $("vault-new")) $("vault-new").hidden = false;
   }
 
   function lock() {
     state.key = null;
     state.notes = [];
+    state.current = null;
     if ($("vault-list")) $("vault-list").textContent = "";
     if ($("vault-reader")) $("vault-reader").hidden = true;
+    if ($("vault-editor")) $("vault-editor").hidden = true;
     showError("");
     setView(state.meta ? "unlock" : "setup");
   }
@@ -260,12 +263,114 @@
     });
   }
 
+  function canonicalTags(text) {
+    var seen = {};
+    var out = [];
+    String(text || "").split(",").forEach(function (raw) {
+      var t = raw.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/-+/g, "-").replace(/^-+|-+$/g, "");
+      if (t.length > 64) t = t.slice(0, 64).replace(/-+$/g, "");
+      if (!t || seen[t]) return;
+      seen[t] = true;
+      out.push(t);
+    });
+    return out.sort();
+  }
+
+  function openEditor(note) {
+    var isNew = !note;
+    var now = new Date().toISOString();
+    state.current = note ? {
+      id: note.id, prev: note.prev, created: note.created || now,
+      title: note.title || "", tags: (note.tags || []).slice(), body: note.body || ""
+    } : {
+      id: randomID(), prev: "", created: now, title: "", tags: [], body: ""
+    };
+    $("vault-title").value = state.current.title;
+    $("vault-tags").value = state.current.tags.join(", ");
+    $("vault-body").value = state.current.body;
+    $("vault-preview").textContent = "";
+    $("vault-reader").hidden = true;
+    $("vault-editor").hidden = false;
+    schedulePreview();
+    if (isNew) $("vault-title").focus();
+  }
+
+  function closeEditor() {
+    state.current = null;
+    $("vault-editor").hidden = true;
+  }
+
+  function schedulePreview() {
+    clearTimeout(state.previewTimer);
+    state.previewTimer = setTimeout(function () {
+      if (state.editorHidden) return;
+      if (!state.key || !state.current || $("vault-editor").hidden) return;
+      api("POST", "/vault/render", { body: $("vault-body").value }).then(function (data) {
+        var preview = $("vault-preview");
+        preview.innerHTML = data.html || "";
+        if (window.abyssViewer && window.abyssViewer.enhance) window.abyssViewer.enhance(preview);
+      }).catch(function () {});
+    }, 250);
+  }
+
+  function saveNote(ev) {
+    if (ev) ev.preventDefault();
+    showError("");
+    if (!state.current) return;
+    var title = $("vault-title").value.trim();
+    if (!title) { showError("a private note needs a title"); return; }
+    var payload = {
+      title: title,
+      tags: canonicalTags($("vault-tags").value),
+      body: $("vault-body").value,
+      created: state.current.created,
+      updated: new Date().toISOString()
+    };
+    var id = state.current.id;
+    encryptObject(state.key, payload, id).then(function (envelope) {
+      return api("PUT", "/vault/notes/" + id, { prev: state.current.prev, envelope: envelope });
+    }).then(function () {
+      var saved = state.current;
+      closeEditor();
+      return loadNotes().then(function () {
+        var found = state.notes.filter(function (n) { return n.id === id; })[0];
+        if (found) openNote(found);
+        else if (saved) openNote(saved);
+      });
+    }).catch(function (err) {
+      if (err.status === 409) showError("note changed in another tab; copy your text and reload");
+      else showError(err.message);
+    });
+  }
+
+  function deleteNote() {
+    if (!state.current) return;
+    var cur = state.current;
+    if (!cur.prev) { closeEditor(); return; }
+    if (!confirm("delete this private note?")) return;
+    api("POST", "/vault/notes/" + cur.id + "/delete", { prev: cur.prev }).then(function () {
+      closeEditor();
+      $("vault-reader").hidden = true;
+      return loadNotes();
+    }).catch(function (err) {
+      showError(err.message);
+    });
+  }
+
   function init() {
     if (!$("vault-app")) return;
     $("vault-setup").addEventListener("submit", onSetup);
     $("vault-unlock").addEventListener("submit", onUnlock);
     $("vault-lock").addEventListener("click", lock);
     $("vault-search").addEventListener("input", renderList);
+    $("vault-new").addEventListener("click", function () { openEditor(null); });
+    $("vault-editor").addEventListener("submit", saveNote);
+    $("vault-delete").addEventListener("click", deleteNote);
+    $("vault-cancel").addEventListener("click", function () {
+      closeEditor();
+      if ($("vault-reader") && $("vault-reader").innerHTML) $("vault-reader").hidden = false;
+    });
+    $("vault-body").addEventListener("input", schedulePreview);
     window.addEventListener("pagehide", function () { state.key = null; });
     window.addEventListener("pageshow", function (ev) { if (ev.persisted) lock(); });
     loadMeta().catch(function (err) { showError(err.message); });

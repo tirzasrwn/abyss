@@ -246,3 +246,14 @@ func TestVaultPageRendersShell(t *testing.T) {
 		}
 	}
 }
+
+func TestVaultEditorPageHasFields(t *testing.T) {
+	s, _ := newVaultServer(t)
+	rec := do(t, s.Handler(), http.MethodGet, "/vault", "", nil, nil)
+	body := rec.Body.String()
+	for _, want := range []string{`id="vault-title"`, `id="vault-tags"`, `id="vault-body"`, `id="vault-preview"`, `id="vault-save"`, `id="vault-delete"`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing %q", want)
+		}
+	}
+}

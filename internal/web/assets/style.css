@@ -1873,3 +1873,8 @@ body:has(#graph-canvas) #page-browse { display: flex; flex-direction: column; fl
 .vault-toolbar { display: flex; gap: .5rem; align-items: center; margin: 1rem 0; }
 .vault-toolbar input[type="search"] { flex: 1; min-width: 0; }
 .vault-reader { margin-top: 1rem; }
+.vault-editor { display: grid; gap: .75rem; margin-top: 1rem; }
+.vault-editor-split { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; min-height: 320px; }
+.vault-editor textarea { min-height: 320px; font-family: ui-monospace, monospace; }
+.vault-preview { border: 1px solid var(--border, #ccd0da); border-radius: 6px; padding: .75rem; overflow: auto; }
+.vault-actions { display: flex; gap: .5rem; }
