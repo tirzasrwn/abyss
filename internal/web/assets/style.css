@@ -1543,7 +1543,7 @@ body.editor-page .main { min-height: 0; }
 .list-foot .per-page { margin: 0; }
 /* The list footer owns the page bottom on the index, so it never floats above
  * a leftover content padding. */
-body:has(.list-foot) main { padding-bottom: 0; }
+body:has(.list-foot:not([hidden])) main { padding-bottom: 0; }
 .list-foot { padding-bottom: 0.8rem; }
 /* The top bar stays put while the list or a note scrolls under it. */
 .main > header.site { position: sticky; top: 0; }
@@ -1663,17 +1663,17 @@ form.search input:focus {
 }
 /* Short pages (last page of the list) still end with the footer at the viewport
  * bottom: the content column stretches and the footer takes the slack. */
-body:has(.list-foot) .main > main {
+body:has(.list-foot:not([hidden])) .main > main {
   display: flex;
   flex-direction: column;
   min-height: calc(100dvh - 3.6rem);
 }
-body:has(.list-foot) #page-browse {
+body:has(.list-foot:not([hidden])) #page-browse {
   display: flex;
   flex-direction: column;
   flex: 1;
 }
-body:has(.list-foot) .list-foot { margin-top: auto; }
+body:has(.list-foot:not([hidden])) .list-foot { margin-top: auto; }
 /* In-note search: every hit is tinted, the current hit (n / N) is solid, the
  * way vim separates the current match from the rest. */
 .note-body mark {
@@ -1915,3 +1915,12 @@ body:has(#vault-graph-view:not([hidden])) #vault-main { flex: 1; min-height: 0; 
 #vault-lock.unlocked { color: var(--lavender); }
 #vault-lock.unlocked .i-lock-closed { display: none; }
 #vault-lock.unlocked .i-lock-open { display: inline; }
+
+body:has(#vault-list-view:not([hidden])) #vault-app,
+body:has(#vault-list-view:not([hidden])) #vault-main,
+body:has(#vault-list-view:not([hidden])) #vault-list-view { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+body:has(#vault-list-view:not([hidden])) #vault-list-foot { margin-top: auto; }
+body:has(#vault-tag-view:not([hidden])) #vault-app,
+body:has(#vault-tag-view:not([hidden])) #vault-main,
+body:has(#vault-tag-view:not([hidden])) #vault-tag-view { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+body:has(#vault-tag-view:not([hidden])) #vault-tag-foot { margin-top: auto; }

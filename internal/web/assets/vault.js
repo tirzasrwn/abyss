@@ -531,7 +531,6 @@
     if ($("vault-count")) {
       $("vault-count").textContent = info.total ? info.total + " notes" : "";
     }
-    if ($("vault-list-foot")) $("vault-list-foot").hidden = info.total === 0;
     renderPager($("vault-pager"), info, "list", renderList);
   }
 
