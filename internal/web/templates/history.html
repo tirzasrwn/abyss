@@ -1,0 +1,24 @@
+{{define "content"}}
+<p class="back"><a href="{{authorURL (printf "/n/%s" .Rel) .AuthorFilter}}">← {{.Note.Title}}</a></p>
+<h1>History · {{.Note.Title}}</h1>
+{{if .Commits}}
+<ul class="history-list">
+{{range .Commits}}
+  <li class="history-row">
+    <a class="history-rev" href="{{authorURL (printf "/n/%s/history/%s" $.Rel .Hash) $.AuthorFilter}}">{{.Short}}</a>
+    <span class="meta">{{.Author}} · {{.Date}}</span>
+    <span class="history-subject">{{.Subject}}</span>
+    <form method="post" action="{{authorURL (printf "/n/%s/restore" $.Rel) $.AuthorFilter}}" class="restore">
+      <input type="hidden" name="rev" value="{{.Hash}}">
+      <input type="hidden" name="updated" value="{{$.Note.Updated.Format "2006-01-02T15:04:05Z07:00"}}">
+      <button type="submit" class="icon-btn icon-restore" aria-label="restore this revision" title="restore this revision">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.34-5.66"/><path d="M4 4v5h5"/></svg>
+      </button>
+    </form>
+  </li>
+{{end}}
+</ul>
+{{else}}
+<p class="empty">No history for this note yet.</p>
+{{end}}
+{{end}}

@@ -894,6 +894,18 @@ form#note-form { margin-top: 1rem; }
 }
 .note-actions .delete { display: flex; margin: 0; }
 
+.history-list { list-style: none; padding: 0; margin: 1rem 0; }
+.history-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.45rem 0; border-bottom: 1px solid var(--surface0); }
+.history-row .restore { display: flex; margin: 0 0 0 auto; }
+.history-rev { font-family: monospace; color: var(--lavender); }
+.history-subject { flex: 1 1 12rem; }
+.diff { overflow-x: auto; }
+.diff-add { color: var(--green); }
+.diff-del { color: var(--red); }
+.diff-hunk { color: var(--lavender); }
+.diff-meta { color: var(--subtext0); }
+.diff-sign { display: inline-block; width: 1ch; user-select: none; }
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -1631,6 +1643,7 @@ body:not(:has(#vault-app)):has(.list-foot) main { padding-bottom: 0; }
 }
 .icon-btn:hover { background: var(--surface0); text-decoration: none; }
 .icon-edit { color: var(--blue); }
+.icon-history { color: var(--lavender); }
 .icon-delete { color: var(--red); }
 .icon-toc { color: var(--lavender); }
 .icon-sync { color: var(--teal); }
@@ -1938,3 +1951,34 @@ body:has(#vault-tag-view:not([hidden])) #vault-tag-foot { margin-top: auto; }
 
 body:has(#vault-list-view:not([hidden])) main,
 body:has(#vault-tag-view:not([hidden])) main { padding-bottom: 0; }
+
+/* Backlinks and related notes below the article. */
+.note-related {
+  margin-top: 2.5rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--surface0);
+  display: grid;
+  gap: 1.2rem;
+}
+
+.related-group h2 {
+  margin: 0 0 0.4rem;
+  font-size: calc(0.85rem * var(--text-zoom));
+  color: var(--subtext0);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.related-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.related-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}

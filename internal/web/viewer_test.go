@@ -90,9 +90,11 @@ func TestViewHasViewerHooks(t *testing.T) {
 	}).ParseFS(tmplFS, "templates/view.html"))
 	var buf bytes.Buffer
 	err := tpl.ExecuteTemplate(&buf, "content", struct {
-		Note  viewNote
-		Body  template.HTML
-		HasH1 bool
+		Note      viewNote
+		Body      template.HTML
+		HasH1     bool
+		Backlinks []any
+		Related   []any
 	}{
 		Note:  viewNote{Title: "Hi Note", Rel: "human/2026/12/x.md", Updated: time.Now()},
 		Body:  template.HTML(`<pre class="mermaid">graph TD;A-->B</pre>`),

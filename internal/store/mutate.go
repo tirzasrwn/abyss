@@ -3,6 +3,7 @@ package store
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -101,6 +102,154 @@ func (s *Store) Update(w WriteOpts, ref string, body []byte) (Note, error) {
 	return n, nil
 }
 
+type mergePlan struct {
+	rel  string
+	note Note
+	orig []byte
+	mode os.FileMode
+}
+
+// MergeTag replaces old with new on every note carrying old, in one commit.
+// Every affected note is checked before any file is written; a failed write or
+// commit restores the original files.
+func (s *Store) MergeTag(old, new string, w WriteOpts) ([]string, error) {
+	oldTag, err := CanonicalTag(old)
+	if err != nil {
+		return nil, err
+	}
+	newTag, err := CanonicalTag(new)
+	if err != nil {
+		return nil, err
+	}
+	if oldTag == newTag {
+		return nil, fmt.Errorf("store: merge tags: old and new are the same tag %q", oldTag)
+	}
+	if w.Actor != Agent && w.Actor != Human {
+		return nil, fmt.Errorf("%w: unknown actor %q", ErrNotAllowed, w.Actor)
+	}
+
+	unlock, err := s.git.Lock()
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+
+	notes, err := ListNotes(s.repo)
+	if err != nil {
+		return nil, err
+	}
+	var affected []Note
+	for _, n := range notes {
+		if !hasTag(n.Tags, oldTag) {
+			continue
+		}
+		if err := authorize(w.Actor, n.Rel, w.AllowHuman); err != nil {
+			return nil, err
+		}
+		affected = append(affected, n)
+	}
+	rels := make([]string, len(affected))
+	for i, n := range affected {
+		rels[i] = n.Rel
+	}
+	if w.DryRun || len(affected) == 0 {
+		return rels, nil
+	}
+
+	indexSnapshot, err := snapshotMergeIndex(s.repo, rels)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	plans := make([]mergePlan, 0, len(affected))
+	for _, n := range affected {
+		path := filepath.Join(s.repo, filepath.FromSlash(n.Rel))
+		fi, err := os.Stat(path)
+		if err != nil {
+			return nil, err
+		}
+		orig, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		tags := make([]string, 0, len(n.Tags))
+		for _, t := range n.Tags {
+			if t == oldTag {
+				t = newTag
+			}
+			tags = append(tags, t)
+		}
+		canon, err := CanonicalTags(tags)
+		if err != nil {
+			return nil, err
+		}
+		n.Tags = canon
+		n.Updated = now
+		plans = append(plans, mergePlan{rel: n.Rel, note: n, orig: orig, mode: fi.Mode().Perm()})
+	}
+
+	for i := range plans {
+		if err := s.write(plans[i].note); err != nil {
+			if rerr := restoreMergeFiles(s.repo, plans[:i]); rerr != nil {
+				return nil, fmt.Errorf("%w (restore failed: %v)", err, rerr)
+			}
+			return nil, err
+		}
+	}
+	if err := s.git.Commit(rels, fmt.Sprintf("tag: merge %s into %s", oldTag, newTag)); err != nil {
+		ferr := restoreMergeFiles(s.repo, plans)
+		ierr := restoreMergeIndex(s.repo, rels, indexSnapshot)
+		if ferr != nil || ierr != nil {
+			var parts []string
+			if ferr != nil {
+				parts = append(parts, "files: "+ferr.Error())
+			}
+			if ierr != nil {
+				parts = append(parts, "index: "+ierr.Error())
+			}
+			return nil, fmt.Errorf("%w (restore failed: %s)", err, strings.Join(parts, "; "))
+		}
+		return nil, err
+	}
+	return rels, nil
+}
+
+func restoreMergeFiles(repo string, plans []mergePlan) error {
+	var first error
+	for _, p := range plans {
+		path := filepath.Join(repo, filepath.FromSlash(p.rel))
+		if err := writeAtomic(path, p.orig, p.mode); err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
+}
+
+func snapshotMergeIndex(repo string, rels []string) (string, error) {
+	args := append([]string{"-C", repo, "ls-files", "--stage", "-z", "--"}, rels...)
+	out, err := exec.Command("git", args...).CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("store: snapshot index: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return string(out), nil
+}
+
+func restoreMergeIndex(repo string, rels []string, snapshot string) error {
+	args := append([]string{"-C", repo, "update-index", "--force-remove", "--"}, rels...)
+	if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+		return fmt.Errorf("store: restore index: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	if snapshot == "" {
+		return nil
+	}
+	cmd := exec.Command("git", "-C", repo, "update-index", "-z", "--index-info")
+	cmd.Stdin = strings.NewReader(snapshot)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("store: restore index: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
 // Delete removes a note that git tracks, so history always keeps a copy.
 func (s *Store) Delete(w WriteOpts, ref string) error {
 	unlock, err := s.git.Lock()
@@ -179,6 +328,10 @@ func (s *Store) write(n Note) error { return writeNoteFile(s.repo, n) }
 // writeNoteFile writes a note atomically (temp file + rename).
 func writeNoteFile(repo string, n Note) error {
 	path := filepath.Join(repo, filepath.FromSlash(n.Rel))
+	return writeAtomic(path, n.Format(), 0o644)
+}
+
+func writeAtomic(path string, data []byte, mode os.FileMode) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -186,18 +339,24 @@ func writeNoteFile(repo string, n Note) error {
 	if err != nil {
 		return err
 	}
-	if _, err := tmp.Write(n.Format()); err != nil {
+	name := tmp.Name()
+	cleanup := func() { _ = os.Remove(name) }
+	if _, err := tmp.Write(data); err != nil {
 		tmp.Close()
-		os.Remove(tmp.Name())
+		cleanup()
 		return err
 	}
 	if err := tmp.Close(); err != nil {
-		os.Remove(tmp.Name())
+		cleanup()
 		return err
 	}
-	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
-		os.Remove(tmp.Name())
+	if err := os.Chmod(name, mode); err != nil {
+		cleanup()
 		return err
 	}
-	return os.Rename(tmp.Name(), path)
+	if err := os.Rename(name, path); err != nil {
+		cleanup()
+		return err
+	}
+	return nil
 }

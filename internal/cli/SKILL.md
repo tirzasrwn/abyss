@@ -246,7 +246,8 @@ Cheap checks that catch the failures above:
 ```bash
 # no note lost its tags, corpus size sane
 abyss ls --json | jq '[.[] | select((.tags|length)==0)] | length'
-# mermaid landmines: ';' in sequence messages, ':' clocks in timeline, quote inside quoted label
+# tag/H1/link/mermaid hygiene, including mermaid ';' in Note over and clock timestamps
+abyss lint
 grep -rn 'Note over .*;' agent/ --include='*.md'
 # optional: render and look for new errors in the viewer cache
 find ~/.cache/jiaoren -name '*.err' -newermt '-10 minutes'

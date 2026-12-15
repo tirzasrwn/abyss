@@ -16,12 +16,14 @@ Commands:
   new          create a note (prints its repo path)
   read         print a note as stored (frontmatter included)
   edit         replace a note body
-  tag          change only the tags of a note
+  tag          change a note's tags, or merge tags (tag merge)
   rm           delete a note (git-tracked only)
   ls           list notes
   tags         list tags with note counts (alias: projects)
+  lint         audit notes for hygiene problems
   search       fuzzy search over every note
   context      full notes for one tag
+  related      notes related by shared tags or terms
   sync         pull --rebase, then push
   serve        run the local web UI
   skill        print or install the agent skill
@@ -32,10 +34,13 @@ Common flags: --json (machine output), --tag (repeatable), --author agent|human,
 
 Examples:
   abyss new --tag abyss --title "Cache notes" --file -
+  abyss new --tag laporan --title "Laporan X" --template laporan
   abyss edit agent/2026/12/x.md --file body.md
   abyss tag agent/2026/12/x.md --add infra --rm draft
+  abyss tag merge draft published --dry-run
   abyss search cache --json
   abyss context abyss
+  abyss related agent/2026/12/x.md --limit 5
   abyss serve
 `
 
@@ -44,10 +49,12 @@ var commandHelp = map[string]string{
 
 Reads the API key from stdin, $ABYSS_API_KEY, or an existing config api_key.
 Clones the remote, or initialises and pushes when the remote is empty.`,
-	"new": `abyss new --tag a [--tag b] [--tags a,b] --title "T" [--file -] [--author agent|human]
+	"new": `abyss new --tag a [--tag b] [--tags a,b] --title "T" [--file -] [--template NAME] [--author agent|human]
 
 Creates a note under agent/ (or human/ with --allow-human-write) and prints the
-repo-relative path. Never opens an editor; supply the body with --file or stdin.`,
+repo-relative path. Never opens an editor; supply the body with --file or stdin.
+With --template NAME and --title, no body input is needed (and --file or piped
+stdin is rejected). Templates: insiden, laporan, cheatsheet, brd.`,
 	"read": `abyss read <ref>
 
 Prints the raw file. <ref> is a repo path or any unique suffix.`,
@@ -56,8 +63,10 @@ Prints the raw file. <ref> is a repo path or any unique suffix.`,
 Replaces the body. Without --if-updated only the read/write window inside the
 command is guarded; pass the updated value the agent read to catch real staleness.`,
 	"tag": `abyss tag <ref> [--set a,b] [--add x]... [--rm y]... [--json]
+       abyss tag merge <old> <new> [--dry-run] [--json] [--author agent|human] [--allow-human-write]
 
-Changes tags only; the body is untouched. At least one of --set/--add/--rm is required.`,
+Changes tags only; the body is untouched. At least one of --set/--add/--rm is required.
+tag merge replaces <old> with <new> across human/ and agent/ in one commit; --dry-run previews.`,
 	"rm": `abyss rm <ref> [--allow-human-write]
 
 Deletes a note only when git tracks it, so history keeps a copy.`,
@@ -67,6 +76,10 @@ Prints rel<TAB>tags<TAB>title; --json is an array.`,
 	"tags": `abyss tags [--json]
 
 Prints tag<TAB>count. "projects" still works with a deprecation warning.`,
+	"lint": `abyss lint [--json]
+
+Audits notes for missing tags/H1, duplicate titles, single-use or too many tags,
+broken relative links, and mermaid hazards. Exits 1 when findings exist.`,
 	"search": `abyss search <terms...> [--tag T] [--limit N] [--json]
 
 Tab rows: rel<TAB>score<TAB>snippet. --json returns
@@ -74,6 +87,11 @@ Tab rows: rel<TAB>score<TAB>snippet. --json returns
 	"context": `abyss context <tag> [--limit N] [--json]
 
 Markdown sections ("## rel" + body), newest first; --json adds the metadata.`,
+	"related": `abyss related <ref> [--limit N] [--json]
+
+Finds notes sharing tags or title/body terms with <ref>. Default limit is 5;
+--limit 0 returns all. Tab rows: rel<TAB>score<TAB>reason. --json is an array of
+{"rel","title","tags","score","shared_tags","shared_terms"}.`,
 	"sync": `abyss sync
 
 Refuses a dirty worktree, pulls --rebase, pushes, retries once, and reports a
