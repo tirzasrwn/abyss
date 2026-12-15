@@ -114,6 +114,7 @@
     {{if .AuthorFilter}}<input type="hidden" name="author" value="{{.AuthorFilter}}">{{end}}
   </form>
   {{if .Vault}}
+  <button id="vault-change-pass" type="button" class="vault-link-btn"{{if ne .VaultView "list"}} hidden{{end}}>change passphrase</button>
   <button id="vault-new" type="button" class="new-note-btn" title="new private note"{{if ne .VaultView "list"}} hidden{{end}}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
     <span>new note</span>

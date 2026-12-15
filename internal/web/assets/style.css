@@ -1868,6 +1868,7 @@ body:has(#graph-canvas) #page-browse { display: flex; flex-direction: column; fl
 /* private vault */
 .vault-page [hidden],
 #vault-new[hidden],
+#vault-change-pass[hidden],
 #vault-note-actions[hidden],
 #vault-edit-actions[hidden],
 #vault-lock[hidden] { display: none !important; }

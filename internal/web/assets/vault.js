@@ -157,6 +157,10 @@
     var editing = view === "edit" || view === "new";
     document.body.classList.toggle("editor-page", editing);
     if ($("vault-new")) $("vault-new").hidden = view !== "list";
+    if ($("vault-change-pass")) {
+      var changeOpen = $("vault-change") && !$("vault-change").hidden;
+      $("vault-change-pass").hidden = view !== "list" || changeOpen;
+    }
     if ($("vault-note-actions")) $("vault-note-actions").hidden = view !== "note";
     if ($("vault-edit-actions")) $("vault-edit-actions").hidden = !editing;
     if ($("vault-lock")) $("vault-lock").hidden = false;
@@ -170,7 +174,7 @@
     if ($("vault-setup")) $("vault-setup").hidden = mode !== "setup";
     if ($("vault-unlock")) $("vault-unlock").hidden = mode !== "unlock";
     document.body.classList.remove("editor-page");
-    ["vault-new", "vault-note-actions", "vault-edit-actions", "vault-lock"].forEach(function (id) {
+    ["vault-new", "vault-change-pass", "vault-note-actions", "vault-edit-actions", "vault-lock"].forEach(function (id) {
       if ($(id)) $(id).hidden = true;
     });
   }
@@ -396,7 +400,6 @@
         ? (shown === state.list.length ? shown + " private notes" : shown + " of " + state.list.length + " private notes")
         : "";
     }
-    if ($("vault-count-sep")) $("vault-count-sep").hidden = shown === 0;
   }
 
   function renderNote(note) {
