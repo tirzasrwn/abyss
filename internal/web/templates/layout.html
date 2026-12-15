@@ -146,7 +146,9 @@
   {{end}}
   {{if and .Note (not .Editor)}}
   <div class="note-actions">
-    <a class="make-private" href="/vault?move={{.Rel}}">make private</a>
+    <a class="icon-btn make-private" href="/vault?move={{.Rel}}" aria-label="make private" title="make private">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+    </a>
     <a class="icon-btn icon-edit" href="{{authorURL (printf "/n/%s/edit" .Rel) .AuthorFilter}}" aria-label="edit note" title="edit note">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 5l4 4"/></svg>
     </a>
