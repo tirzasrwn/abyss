@@ -1,0 +1,7 @@
+{{define "content"}}
+<p class="back"><a href="{{authorURL (printf "/n/%s/history" .Rel) .AuthorFilter}}">← history</a></p>
+<h1>Diff · {{.Note.Title}}</h1>
+<p class="meta">{{.Rev}}</p>
+<pre class="diff">{{range .Diff}}<span class="{{.Class}}"><span class="diff-sign">{{.Sign}}</span>{{.Text}}
+</span>{{end}}</pre>
+{{end}}
