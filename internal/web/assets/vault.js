@@ -595,8 +595,8 @@
     var rel = state.moveRel;
     state.moveRel = "";
     if (window.history.replaceState) window.history.replaceState(null, "", "/vault");
-    var warning = "Moving a public note into the vault does not erase plaintext already in git history or on the remote. The old versions stay agent-readable. Continue?";
-    if (!confirm(warning)) return Promise.resolve();
+    var warning = "Moving into the vault keeps old plaintext in git history and on the remote.";
+    notice(warning);
 
     var id = randomID();
     var data;
