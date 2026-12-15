@@ -169,7 +169,14 @@
 
   function updateChrome(view) {
     var editing = view === "edit" || view === "new";
+    var noteView = view === "note";
     document.body.classList.toggle("editor-page", editing);
+    document.body.classList.toggle("note-page", noteView);
+    document.body.classList.toggle("toc-closed", noteView);
+    if (!noteView) {
+      var main = document.querySelector("main");
+      if (main) main.style.paddingTop = "";
+    }
     if ($("vault-new")) $("vault-new").hidden = view !== "list";
     if ($("vault-change-pass")) {
       var changeOpen = $("vault-change") && !$("vault-change").hidden;
@@ -186,7 +193,9 @@
     if ($("vault-auth")) $("vault-auth").hidden = false;
     if ($("vault-setup")) $("vault-setup").hidden = mode !== "setup";
     if ($("vault-unlock")) $("vault-unlock").hidden = mode !== "unlock";
-    document.body.classList.remove("editor-page");
+    document.body.classList.remove("editor-page", "note-page", "toc-closed");
+    var mainEl = document.querySelector("main");
+    if (mainEl) mainEl.style.paddingTop = "";
     ["vault-new", "vault-change-pass", "vault-note-actions", "vault-edit-actions", "vault-lock"].forEach(function (id) {
       if ($(id)) $(id).hidden = true;
     });
@@ -539,6 +548,7 @@
       body.innerHTML = html;
       if (window.abyssViewer && window.abyssViewer.enhance) window.abyssViewer.enhance(body);
       window.scrollTo(0, 0);
+      if (window.abyssViewer && window.abyssViewer.refreshNotePage) window.abyssViewer.refreshNotePage();
     });
   }
 

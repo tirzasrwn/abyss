@@ -1090,7 +1090,14 @@
     }
   }
 
-  window.abyssViewer = { enhance: enhance, retheme: rerenderMermaid, unmark: unmark, find: find, findStep: findStep };
+  function refreshNotePage() {
+    if (!document.body || !document.body.classList.contains("note-page")) return;
+    buildToc(document);
+    startPastTopGap();
+    updateProgress();
+  }
+
+  window.abyssViewer = { enhance: enhance, retheme: rerenderMermaid, unmark: unmark, find: find, findStep: findStep, refreshNotePage: refreshNotePage };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () { enhance(document); });
