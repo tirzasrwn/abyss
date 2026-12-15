@@ -112,18 +112,21 @@ func parseDiff(diff string) []diffLine {
 	diff = strings.TrimSuffix(diff, "\n")
 	lines := strings.Split(diff, "\n")
 	out := make([]diffLine, 0, len(lines))
+	inHunk := false
 	for _, line := range lines {
 		switch {
-		case strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++"):
-			out = append(out, diffLine{Class: "diff-add", Sign: "+", Text: line[1:]})
-		case strings.HasPrefix(line, "-") && !strings.HasPrefix(line, "---"):
-			out = append(out, diffLine{Class: "diff-del", Sign: "-", Text: line[1:]})
 		case strings.HasPrefix(line, "@@"):
+			inHunk = true
 			out = append(out, diffLine{Class: "diff-hunk", Text: line})
-		case strings.HasPrefix(line, "+++"):
+		case strings.HasPrefix(line, "diff --git"):
+			inHunk = false
 			out = append(out, diffLine{Class: "diff-meta", Text: line})
-		case strings.HasPrefix(line, "---"):
+		case !inHunk && (strings.HasPrefix(line, "+++") || strings.HasPrefix(line, "---")):
 			out = append(out, diffLine{Class: "diff-meta", Text: line})
+		case strings.HasPrefix(line, "+"):
+			out = append(out, diffLine{Class: "diff-add", Sign: "+", Text: line[1:]})
+		case strings.HasPrefix(line, "-"):
+			out = append(out, diffLine{Class: "diff-del", Sign: "-", Text: line[1:]})
 		default:
 			out = append(out, diffLine{Class: "diff-ctx", Sign: " ", Text: line})
 		}
@@ -163,10 +166,11 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request, rel strin
 		http.Error(w, "bad request: revision frontmatter is not parseable", http.StatusBadRequest)
 		return
 	}
-	opts := store.WriteOpts{Actor: store.Human, IfUpdated: updated}
-	if len(prev.Tags) > 0 {
-		opts.Tags = prev.Tags
+	if len(prev.Tags) == 0 {
+		http.Error(w, "bad request: revision has no tags to restore", http.StatusBadRequest)
+		return
 	}
+	opts := store.WriteOpts{Actor: store.Human, IfUpdated: updated, Tags: prev.Tags}
 	if strings.TrimSpace(prev.Title) != "" {
 		title := prev.Title
 		opts.Title = &title

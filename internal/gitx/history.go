@@ -21,7 +21,7 @@ func (r *Repo) History(rel string) ([]Commit, error) {
 	if _, err := r.run("rev-parse", "--verify", "--quiet", "HEAD"); err != nil {
 		return nil, nil
 	}
-	out, err := r.run("log", "--format=%H%x1f%h%x1f%an%x1f%cI%x1f%s%x1e", "--", rel)
+	out, err := r.run("log", "--abbrev=7", "--format=%H%x1f%h%x1f%an%x1f%cI%x1f%s%x1e", "--", rel)
 	if err != nil {
 		return nil, err
 	}

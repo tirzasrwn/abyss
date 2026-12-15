@@ -250,6 +250,97 @@ func TestHistoryLinkOnViewPage(t *testing.T) {
 	}
 }
 
+func TestNoteUnderHistoryDirectoryStillRenders(t *testing.T) {
+	rel := "human/history/2026-12-12-t.md"
+	h := newTestServer(testNote(rel, "alpha", "History Dir Note", "# T\n\nbody")).Handler()
+	rec := do(t, h, http.MethodGet, "/n/"+rel, "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "History Dir Note") {
+		t.Fatal("note under history/ directory did not render")
+	}
+}
+
+func TestParseDiffContentLinesStartingPlusMinus(t *testing.T) {
+	diff := "diff --git a/x b/x\n" +
+		"--- a/x\n" +
+		"+++ b/x\n" +
+		"@@ -1,2 +1,2 @@\n" +
+		"---bar\n" +
+		"+++foo\n"
+	lines := parseDiff(diff)
+	var add, del *diffLine
+	for i := range lines {
+		switch lines[i].Class {
+		case "diff-add":
+			add = &lines[i]
+		case "diff-del":
+			del = &lines[i]
+		}
+	}
+	if add == nil || add.Sign != "+" || add.Text != "++foo" {
+		t.Fatalf("add line = %+v, want sign + text ++foo", add)
+	}
+	if del == nil || del.Sign != "-" || del.Text != "--bar" {
+		t.Fatalf("del line = %+v, want sign - text --bar", del)
+	}
+	if lines[1].Class != "diff-meta" || lines[2].Class != "diff-meta" {
+		t.Fatalf("file headers should stay meta: %+v %+v", lines[1], lines[2])
+	}
+}
+
+func TestRestoreRejectsRevisionWithoutTags(t *testing.T) {
+	s, st, repo, dir := newHistoryServer(t)
+	rel := "human/2026/12/2026-12-12-legacy.md"
+	path := filepath.Join(dir, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("legacy body\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Commit([]string{rel}, "note: add legacy"); err != nil {
+		t.Fatal(err)
+	}
+	legacyRev := gitOut(t, dir, "rev-parse", "HEAD")
+	cur, err := st.ReadActor(store.Human, rel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	title := "Tagged"
+	cur, err = st.Update(store.WriteOpts{
+		Actor: store.Human, IfUpdated: cur.Updated, Tags: []string{"alpha"}, Title: &title,
+	}, rel, []byte("tagged body\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	headBefore := gitOut(t, dir, "rev-parse", "HEAD")
+
+	form := url.Values{
+		"rev":     {legacyRev},
+		"updated": {cur.Updated.Format(time.RFC3339)},
+	}
+	rec := do(t, s.Handler(), http.MethodPost, "/n/"+rel+"/restore", "",
+		strings.NewReader(form.Encode()), map[string]string{
+			"Origin":       "http://127.0.0.1:7777",
+			"Content-Type": "application/x-www-form-urlencoded",
+		})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status %d, want 400: %s", rec.Code, rec.Body.String())
+	}
+	if got := gitOut(t, dir, "rev-parse", "HEAD"); got != headBefore {
+		t.Fatal("rejected restore modified history")
+	}
+	got, err := st.ReadActor(store.Human, rel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != "Tagged" || len(got.Tags) != 1 || got.Tags[0] != "alpha" {
+		t.Fatalf("rejected restore changed note: %+v", got)
+	}
+}
+
 func TestHistoryMissingOrUnsafeNoteIs404(t *testing.T) {
 	s, st, _, _ := newHistoryServer(t)
 	n := historyNote(t, st, "Note", []string{"alpha"}, "body\n")

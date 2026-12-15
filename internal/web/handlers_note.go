@@ -34,11 +34,7 @@ func (s *Server) handleNote(w http.ResponseWriter, r *http.Request) {
 	}
 	if idx := strings.LastIndex(rel, "/history/"); idx > 0 {
 		noteRel, rev := rel[:idx], rel[idx+len("/history/"):]
-		if rev != "" && !strings.Contains(rev, "/") {
-			if !safeRef(noteRel) {
-				http.NotFound(w, r)
-				return
-			}
+		if rev != "" && !strings.Contains(rev, "/") && safeRef(noteRel) {
 			s.handleHistoryDiff(w, r, noteRel, rev)
 			return
 		}
