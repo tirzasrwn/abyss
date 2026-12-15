@@ -22,6 +22,7 @@ Commands:
   tags         list tags with note counts (alias: projects)
   search       fuzzy search over every note
   context      full notes for one tag
+  related      notes related by shared tags or terms
   sync         pull --rebase, then push
   serve        run the local web UI
   skill        print or install the agent skill
@@ -36,6 +37,7 @@ Examples:
   abyss tag agent/2026/12/x.md --add infra --rm draft
   abyss search cache --json
   abyss context abyss
+  abyss related agent/2026/12/x.md --limit 5
   abyss serve
 `
 
@@ -74,6 +76,11 @@ Tab rows: rel<TAB>score<TAB>snippet. --json returns
 	"context": `abyss context <tag> [--limit N] [--json]
 
 Markdown sections ("## rel" + body), newest first; --json adds the metadata.`,
+	"related": `abyss related <ref> [--limit N] [--json]
+
+Finds notes sharing tags or title/body terms with <ref>. Default limit is 5;
+--limit 0 returns all. Tab rows: rel<TAB>score<TAB>reason. --json is an array of
+{"rel","title","tags","score","shared_tags","shared_terms"}.`,
 	"sync": `abyss sync
 
 Refuses a dirty worktree, pulls --rebase, pushes, retries once, and reports a

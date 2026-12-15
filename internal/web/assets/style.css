@@ -1938,3 +1938,34 @@ body:has(#vault-tag-view:not([hidden])) #vault-tag-foot { margin-top: auto; }
 
 body:has(#vault-list-view:not([hidden])) main,
 body:has(#vault-tag-view:not([hidden])) main { padding-bottom: 0; }
+
+/* Backlinks and related notes below the article. */
+.note-related {
+  margin-top: 2.5rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--surface0);
+  display: grid;
+  gap: 1.2rem;
+}
+
+.related-group h2 {
+  margin: 0 0 0.4rem;
+  font-size: calc(0.85rem * var(--text-zoom));
+  color: var(--subtext0);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.related-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.related-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}

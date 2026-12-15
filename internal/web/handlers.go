@@ -181,6 +181,8 @@ type pageData struct {
 	Body       template.HTML
 	HasH1      bool
 	Hits       []search.Hit
+	Backlinks  []store.Note
+	Related    []search.RelatedHit
 
 	// Editor and form state.
 	Editor    bool

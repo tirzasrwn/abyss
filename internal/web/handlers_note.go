@@ -1,11 +1,13 @@
 package web
 
 import (
+	"abyss/internal/search"
 	"abyss/internal/store"
 	"errors"
 	"net/http"
 	"os"
 	"path"
+	"sort"
 	"strings"
 	"time"
 )
@@ -42,6 +44,18 @@ func (s *Server) handleNote(w http.ResponseWriter, r *http.Request) {
 	}
 	body := renderMarkdown(note.Rel, note.Body)
 	_, raw := parseAuthor(r)
+	notes, err := s.Store.List(store.Filter{})
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	var backlinks []store.Note
+	for _, n := range notes {
+		if n.Rel != note.Rel && strings.Contains(string(n.Body), note.Rel) {
+			backlinks = append(backlinks, n)
+		}
+	}
+	sort.Slice(backlinks, func(i, j int) bool { return backlinks[i].Rel < backlinks[j].Rel })
 	s.renderPage(w, r, s.view, pageData{
 		Title:        note.Title,
 		Note:         &note,
@@ -51,6 +65,8 @@ func (s *Server) handleNote(w http.ResponseWriter, r *http.Request) {
 		Rel:          note.Rel,
 		AuthorFilter: raw,
 		Nav:          "notes",
+		Backlinks:    backlinks,
+		Related:      search.Related(notes, note, 5),
 	})
 }
 
