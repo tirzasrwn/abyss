@@ -1924,3 +1924,10 @@ body:has(#vault-tag-view:not([hidden])) #vault-app,
 body:has(#vault-tag-view:not([hidden])) #vault-main,
 body:has(#vault-tag-view:not([hidden])) #vault-tag-view { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 body:has(#vault-tag-view:not([hidden])) #vault-tag-foot { margin-top: auto; }
+.vault-change-wrap { max-width: 360px; margin: 4rem auto 0; }
+.vault-change-warn { display: flex; gap: .6rem; align-items: flex-start; margin: .25rem 0 .5rem; color: var(--subtext0); font-size: .82rem; line-height: 1.45; }
+.vault-change-warn svg { flex: 0 0 auto; width: 18px; height: 18px; margin-top: .1rem; fill: none; stroke: var(--yellow); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.vault-change-actions { display: flex; gap: .6rem; margin-top: .85rem; }
+.vault-change-actions .vault-auth-submit { margin-top: 0; flex: 1; }
+.vault-change-cancel { height: 44px; padding: 0 1rem; border: 1px solid var(--surface1); border-radius: 10px; background: var(--base); color: var(--text); cursor: pointer; }
+.vault-change-cancel:hover { background: var(--mantle); }

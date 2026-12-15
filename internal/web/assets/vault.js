@@ -152,6 +152,7 @@
     if (p === "/vault/new") return { view: "new" };
     if (p === "/vault/tags") return { view: "tags" };
     if (p === "/vault/graph") return { view: "graph" };
+    if (p === "/vault/change-passphrase") return { view: "change" };
     var tm = p.match(/^\/vault\/tags\/(.+)$/);
     if (tm) return { view: "tag", tag: decodeURIComponent(tm[1]) };
     var m = p.match(/^\/vault\/n\/([0-9a-f]{32})(\/edit)?$/);
@@ -167,7 +168,7 @@
   }
 
   function hideAllViews() {
-    ["vault-list-view", "vault-note-view", "vault-edit-view", "vault-tags-view", "vault-tag-view", "vault-graph-view"].forEach(function (id) {
+    ["vault-list-view", "vault-note-view", "vault-edit-view", "vault-tags-view", "vault-tag-view", "vault-graph-view", "vault-change-view"].forEach(function (id) {
       if ($(id)) $(id).hidden = true;
     });
   }
@@ -183,10 +184,7 @@
       if (main) main.style.paddingTop = "";
     }
     if ($("vault-new")) $("vault-new").hidden = view !== "list";
-    if ($("vault-change-pass")) {
-      var changeOpen = $("vault-change") && !$("vault-change").hidden;
-      $("vault-change-pass").hidden = view !== "list" || changeOpen;
-    }
+    if ($("vault-change-pass")) $("vault-change-pass").hidden = view !== "list";
     if ($("vault-note-actions")) $("vault-note-actions").hidden = view !== "note";
     if ($("vault-edit-actions")) $("vault-edit-actions").hidden = !editing;
     Array.prototype.forEach.call(document.querySelectorAll(".side-nav a"), function (a) {
@@ -815,6 +813,10 @@
       }).catch(function (err) { if (seq === state.routeSeq) showError(err.message); });
       return;
     }
+    if (route.view === "change") {
+      showView("change", "change");
+      return;
+    }
     showView("edit", "edit");
     loadNote(route.id).then(function (note) {
       if (seq !== state.routeSeq) return;
@@ -1018,14 +1020,6 @@
     else go("/vault", true);
   }
 
-  function setChangeForm(open) {
-    if ($("vault-change")) $("vault-change").hidden = !open;
-    if ($("vault-change-pass")) $("vault-change-pass").hidden = open;
-    clearNotice();
-    showError("");
-    if (!open) clearPasswords();
-  }
-
   function changePassphrase(ev) {
     ev.preventDefault();
     showError("");
@@ -1077,9 +1071,9 @@
       state.key = newKey;
       state.cache = {};
       clearPasswords();
-      setChangeForm(false);
+      updateLockButton();
+      go("/vault");
       notice("passphrase changed");
-      return loadList().then(function () { renderTagStrip(); renderList(); });
     }).catch(function (err) {
       showError(err && err.name === "OperationError" ? "wrong current passphrase" : (err.message || "change failed"));
     });
@@ -1122,9 +1116,9 @@
     });
     if ($("vault-cancel")) $("vault-cancel").addEventListener("click", cancelEdit);
     if ($("vault-publish")) $("vault-publish").addEventListener("click", publishNote);
-    if ($("vault-change-pass")) $("vault-change-pass").addEventListener("click", function () { setChangeForm(true); });
-    if ($("vault-change-cancel")) $("vault-change-cancel").addEventListener("click", function () { setChangeForm(false); });
-    if ($("vault-change")) $("vault-change").addEventListener("submit", changePassphrase);
+    if ($("vault-change-pass")) $("vault-change-pass").addEventListener("click", function () { go("/vault/change-passphrase"); });
+    if ($("vault-change-cancel")) $("vault-change-cancel").addEventListener("click", function () { clearPasswords(); go("/vault"); });
+    if ($("vault-change-form")) $("vault-change-form").addEventListener("submit", changePassphrase);
     var syncForm = document.querySelector('.side-actions form[action="/sync"]');
     if (syncForm) syncForm.addEventListener("submit", function (ev) {
       ev.preventDefault();

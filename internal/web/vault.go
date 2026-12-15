@@ -87,6 +87,10 @@ func (s *Server) handleVaultGraphPage(w http.ResponseWriter, r *http.Request) {
 	s.renderVaultShell(w, r, "graph")
 }
 
+func (s *Server) handleVaultChangePage(w http.ResponseWriter, r *http.Request) {
+	s.renderVaultShell(w, r, "change")
+}
+
 func (s *Server) handleVaultNewPage(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
 	if s.Vault == nil {

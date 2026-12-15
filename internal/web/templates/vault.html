@@ -67,13 +67,6 @@
         <span id="vault-count" class="meta"></span>
         <nav id="vault-pager" class="pager" aria-label="pagination"></nav>
       </div>
-      <form id="vault-change" class="vault-auth" hidden>
-        <p class="meta">Changing the passphrase re-encrypts every private note. The old passphrase stops working afterwards.</p>
-        <div class="field"><label for="change-old">current</label><input id="change-old" type="password" autocomplete="current-password" required></div>
-        <div class="field"><label for="change-new">new</label><input id="change-new" type="password" autocomplete="new-password" minlength="8" required></div>
-        <div class="field"><label for="change-confirm">confirm</label><input id="change-confirm" type="password" autocomplete="new-password" minlength="8" required></div>
-        <div class="actions"><button type="submit">change passphrase</button><button type="button" id="vault-change-cancel">cancel</button></div>
-      </form>
     </div>
 
     <div id="vault-note-view" class="vault-view" hidden>
@@ -135,6 +128,48 @@
           </a>
           <button type="button" id="graph-save" class="graph-save" hidden>save png</button>
         </div>
+      </div>
+    </div>
+
+    <div id="vault-change-view" class="vault-view" hidden>
+      <div class="vault-change-wrap">
+        <div class="vault-auth-head">
+          <span class="vault-auth-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/></svg>
+          </span>
+          <h1 class="vault-auth-title">Change passphrase</h1>
+        </div>
+        <p class="vault-change-warn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>
+          <span>Changing the passphrase re-encrypts every private note. The old passphrase stops working afterwards.</span>
+        </p>
+        <form id="vault-change-form" class="vault-auth-form">
+          <label class="vault-auth-label" for="change-old">Current</label>
+          <div class="vault-pass-wrap">
+            <input id="change-old" type="password" autocomplete="current-password" required>
+            <button type="button" class="vault-eye" data-target="change-old" aria-label="show passphrase" title="show passphrase">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <label class="vault-auth-label" for="change-new">New</label>
+          <div class="vault-pass-wrap">
+            <input id="change-new" type="password" autocomplete="new-password" minlength="8" required>
+            <button type="button" class="vault-eye" data-target="change-new" aria-label="show passphrase" title="show passphrase">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <label class="vault-auth-label" for="change-confirm">Confirm new</label>
+          <div class="vault-pass-wrap">
+            <input id="change-confirm" type="password" autocomplete="new-password" minlength="8" required>
+            <button type="button" class="vault-eye" data-target="change-confirm" aria-label="show passphrase" title="show passphrase">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <div class="vault-change-actions">
+            <button type="submit" class="vault-auth-submit">Change passphrase</button>
+            <button type="button" id="vault-change-cancel" class="vault-change-cancel">Cancel</button>
+          </div>
+        </form>
       </div>
     </div>
 

@@ -169,6 +169,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /vault/tags", s.handleVaultTagsPage)
 	mux.HandleFunc("GET /vault/tags/{tag}", s.handleVaultTagPage)
 	mux.HandleFunc("GET /vault/graph", s.handleVaultGraphPage)
+	mux.HandleFunc("GET /vault/change-passphrase", s.handleVaultChangePage)
 	mux.HandleFunc("GET /vault/n/{id}", s.handleVaultNotePage)
 	mux.HandleFunc("GET /vault/n/{id}/edit", s.handleVaultNotePage)
 	mux.HandleFunc("GET /vault/meta", s.handleVaultMeta)

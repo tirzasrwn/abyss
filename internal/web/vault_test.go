@@ -548,9 +548,20 @@ func TestVaultChangePassphraseFormPresent(t *testing.T) {
 	s, _ := newVaultServer(t)
 	rec := do(t, s.Handler(), http.MethodGet, "/vault", "", nil, nil)
 	body := rec.Body.String()
-	for _, want := range []string{`id="vault-change-pass"`, `id="vault-change"`, `id="change-old"`, `id="change-new"`, `id="change-confirm"`} {
+	for _, want := range []string{`id="vault-change-pass"`, `id="vault-change-form"`, `id="change-old"`, `id="change-new"`, `id="change-confirm"`, `id="vault-change-cancel"`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q", want)
 		}
+	}
+}
+
+func TestVaultChangePassphrasePage(t *testing.T) {
+	s, _ := newVaultServer(t)
+	rec := do(t, s.Handler(), http.MethodGet, "/vault/change-passphrase", "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("Cache-Control = %q", got)
 	}
 }
