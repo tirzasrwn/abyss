@@ -280,6 +280,7 @@ function abyssSearchArticle(note, q, tokens) {
   'use strict';
 
   if (document.getElementById('search-live')) return;
+  if (document.getElementById('vault-app')) return;
 
   var home = document.getElementById('page-search');
   var browse = document.getElementById('page-browse');
