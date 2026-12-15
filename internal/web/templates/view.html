@@ -21,7 +21,6 @@
       {{range .Note.Tags}}<a class="tag" href="{{authorURL (printf "/tags/%s" .) $.AuthorFilter}}">{{.}}</a> {{end}}
       · {{.Note.Author}}
       · updated {{.Note.Updated.Format "2006-01-02 15:04"}}
-      · <a class="make-private" href="/vault?move={{.Note.Rel}}">make private</a>
     </p>
   </header>
   <div class="note-body">
