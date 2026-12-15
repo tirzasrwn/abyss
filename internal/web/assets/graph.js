@@ -5,6 +5,7 @@
 
   var canvas = document.getElementById("graph-canvas");
   if (!canvas) return;
+  var isVault = !!document.getElementById("vault-app");
   var status = document.getElementById("graph-status");
   var ctx = canvas.getContext("2d");
   var nodes = [];
@@ -49,38 +50,60 @@
   window.addEventListener("resize", resize);
   resize();
 
+  var frameStarted = false;
+  function startFrame() {
+    if (frameStarted) return;
+    frameStarted = true;
+    requestAnimationFrame(frame);
+  }
+
+  function setData(data) {
+    byId = {};
+    selected = null;
+    focusTag = new URLSearchParams(location.search).get("tag") || "";
+    resize();
+    if (data && data.truncated) {
+      nodes = [];
+      links = [];
+      status.textContent = "graph too large to render (more than 2000 nodes)";
+      return;
+    }
+    nodes = (data && data.nodes) || [];
+    links = (data && data.links) || [];
+    var w = canvas.clientWidth || 900;
+    var h = canvas.clientHeight || 600;
+    nodes.forEach(function (n, i) {
+      n.x = w / 2 + Math.cos(i) * Math.min(w, h) * 0.35;
+      n.y = h / 2 + Math.sin(i) * Math.min(w, h) * 0.35;
+      n.vx = 0;
+      n.vy = 0;
+      byId[n.id] = n;
+    });
+    scale = 1;
+    tx = 0;
+    ty = 0;
+    alpha = 1;
+    var noteCount = nodes.filter(function (n) { return n.kind === "note"; }).length;
+    var tagCount = nodes.length - noteCount;
+    status.textContent = noteCount + " notes · " + tagCount + " tags" +
+      (focusTag ? " · focusing " + focusTag : "");
+    if (focusTag && byId["tag:" + focusTag]) selected = byId["tag:" + focusTag];
+    updatePanel();
+    startFrame();
+  }
+
   function load() {
+    if (isVault) return;
     var author = document.body.getAttribute("data-author");
     fetch("/graph.json" + (author ? "?author=" + encodeURIComponent(author) : ""))
       .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error("http " + r.status)); })
-      .then(function (data) {
-        if (data.truncated) {
-          status.textContent = "graph too large to render (more than 2000 nodes)";
-          return;
-        }
-        nodes = data.nodes || [];
-        links = data.links || [];
-        var w = canvas.clientWidth || 900;
-        var h = canvas.clientHeight || 600;
-        nodes.forEach(function (n, i) {
-          n.x = w / 2 + Math.cos(i) * Math.min(w, h) * 0.35;
-          n.y = h / 2 + Math.sin(i) * Math.min(w, h) * 0.35;
-          n.vx = 0;
-          n.vy = 0;
-          byId[n.id] = n;
-        });
-        var noteCount = nodes.filter(function (n) { return n.kind === "note"; }).length;
-        var tagCount = nodes.length - noteCount;
-        status.textContent = noteCount + " notes · " + tagCount + " tags" +
-          (focusTag ? " · focusing " + focusTag : "");
-        if (focusTag && byId["tag:" + focusTag]) selected = byId["tag:" + focusTag];
-        updatePanel();
-        requestAnimationFrame(frame);
-      })
+      .then(setData)
       .catch(function (err) {
         status.textContent = "could not load graph: " + err.message;
       });
   }
+
+  window.abyssGraph = { setData: setData };
 
   function step() {
     var w = canvas.clientWidth || 900;
@@ -175,10 +198,10 @@
     }
     if (node.kind === "tag") {
       label.textContent = "tag " + node.label + " · " + (node.count || 0) + ((node.count || 0) === 1 ? " note" : " notes");
-      panel.href = "/tags/" + encodeURIComponent(node.label);
+      panel.href = isVault ? "/vault/tags/" + encodeURIComponent(node.label) : "/tags/" + encodeURIComponent(node.label);
     } else {
       label.textContent = node.label;
-      panel.href = "/n/" + node.rel + authorQS();
+      panel.href = isVault ? "/vault/n/" + node.rel : "/n/" + node.rel + authorQS();
     }
     panel.hidden = false;
   }
@@ -324,12 +347,13 @@
     var p = world(evt);
     var n = pick(p);
     selected = n || null;
+    var base = isVault ? "/vault/graph" : "/graph";
     if (selected && selected.kind === "tag") {
       var q = new URLSearchParams(location.search);
       q.set("tag", selected.label);
-      history.replaceState(null, "", "/graph?" + q.toString());
+      history.replaceState(null, "", base + "?" + q.toString());
     } else if (!selected) {
-      history.replaceState(null, "", "/graph");
+      history.replaceState(null, "", base);
     }
     updatePanel();
   });
@@ -338,14 +362,17 @@
     var p = world(evt);
     var n = pick(p);
     if (!n) return;
-    if (n.kind === "tag") location.href = "/tags/" + encodeURIComponent(n.label) + authorQS();
-    else location.href = "/n/" + n.rel + authorQS();
+    var target = n.kind === "tag"
+      ? (isVault ? "/vault/tags/" : "/tags/") + encodeURIComponent(n.label) + (isVault ? "" : authorQS())
+      : (isVault ? "/vault/n/" : "/n/") + n.rel + (isVault ? "" : authorQS());
+    if (isVault && window.abyssVaultGo) window.abyssVaultGo(target);
+    else location.href = target;
   });
 
   document.addEventListener("keydown", function (evt) {
     if (evt.key !== "Escape" || !selected) return;
     selected = null;
-    history.replaceState(null, "", "/graph");
+    history.replaceState(null, "", isVault ? "/vault/graph" : "/graph");
     updatePanel();
   });
 

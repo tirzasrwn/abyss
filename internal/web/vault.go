@@ -66,6 +66,27 @@ func (s *Server) handleVaultPage(w http.ResponseWriter, r *http.Request) {
 	s.renderPage(w, r, s.vault, pageData{Title: "private vault", Nav: "vault", Vault: true, VaultView: "list", Query: r.URL.Query().Get("q")})
 }
 
+func (s *Server) renderVaultShell(w http.ResponseWriter, r *http.Request, view string) {
+	noStore(w)
+	if s.Vault == nil {
+		http.NotFound(w, r)
+		return
+	}
+	s.renderPage(w, r, s.vault, pageData{Title: "private vault", Nav: "vault", Vault: true, VaultView: view, Query: r.URL.Query().Get("q")})
+}
+
+func (s *Server) handleVaultTagsPage(w http.ResponseWriter, r *http.Request) {
+	s.renderVaultShell(w, r, "tags")
+}
+
+func (s *Server) handleVaultTagPage(w http.ResponseWriter, r *http.Request) {
+	s.renderVaultShell(w, r, "tag")
+}
+
+func (s *Server) handleVaultGraphPage(w http.ResponseWriter, r *http.Request) {
+	s.renderVaultShell(w, r, "graph")
+}
+
 func (s *Server) handleVaultNewPage(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
 	if s.Vault == nil {

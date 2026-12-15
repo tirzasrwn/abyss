@@ -63,7 +63,10 @@
       </div>
       <ul id="vault-list" class="notes"></ul>
       <p id="vault-empty" class="empty" hidden>No private notes yet.</p>
-      <p class="meta"><span id="vault-count"></span></p>
+      <div class="list-foot" id="vault-list-foot">
+        <span id="vault-count" class="meta"></span>
+        <nav id="vault-pager" class="pager" aria-label="pagination"></nav>
+      </div>
       <form id="vault-change" class="vault-auth" hidden>
         <p class="meta">Changing the passphrase re-encrypts every private note. The old passphrase stops working afterwards.</p>
         <div class="field"><label for="change-old">current</label><input id="change-old" type="password" autocomplete="current-password" required></div>
@@ -96,6 +99,43 @@
         </header>
         <div id="vault-note-body" class="note-body"></div>
       </article>
+    </div>
+
+    <div id="vault-tags-view" class="vault-view" hidden>
+      <div class="tag-page-head">
+        <h1 class="page-title">All tags</h1>
+      </div>
+      <ul id="vault-tags-list" class="notes tag-list"></ul>
+      <p id="vault-tags-empty" class="empty" hidden>No tags yet.</p>
+    </div>
+
+    <div id="vault-tag-view" class="vault-view" hidden>
+      <div class="tag-page-head">
+        <h1 id="vault-tag-title">tag</h1>
+        <a id="vault-tag-graph" class="tag-graph" href="/vault/graph">graph →</a>
+      </div>
+      <ul id="vault-tag-list" class="notes"></ul>
+      <p id="vault-tag-empty" class="empty" hidden>No private notes with this tag.</p>
+      <div class="list-foot" id="vault-tag-foot">
+        <span id="vault-tag-count" class="meta"></span>
+        <nav id="vault-tag-pager" class="pager" aria-label="pagination"></nav>
+      </div>
+    </div>
+
+    <div id="vault-graph-view" class="vault-view" hidden>
+      <div class="graph-wrap">
+        <canvas id="graph-canvas" aria-label="note and tag graph"></canvas>
+        <div class="graph-overlay graph-info">
+          <strong>Graph</strong>
+          <span id="graph-status" class="meta">loading…</span>
+        </div>
+        <div class="graph-overlay graph-actions">
+          <a id="graph-panel" class="graph-panel" href="#" hidden>
+            <span id="graph-panel-label"></span>
+          </a>
+          <button type="button" id="graph-save" class="graph-save" hidden>save png</button>
+        </div>
+      </div>
     </div>
 
     <div id="vault-edit-view" class="vault-view" hidden>

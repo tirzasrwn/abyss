@@ -8,8 +8,9 @@
   var enc = new TextEncoder();
   var dec = new TextDecoder();
   var state = {
-    key: null, meta: null, list: [], cache: {}, filterTag: "",
-    current: null, viewing: null, moveRel: "", routeSeq: 0
+    key: null, meta: null, list: [], cache: {}, tag: "",
+    current: null, viewing: null, moveRel: "", routeSeq: 0,
+    per: 20, pages: {}
   };
 
   function $(id) { return document.getElementById(id); }
@@ -149,6 +150,10 @@
   function parsePath() {
     var p = window.location.pathname.replace(/\/+$/, "");
     if (p === "/vault/new") return { view: "new" };
+    if (p === "/vault/tags") return { view: "tags" };
+    if (p === "/vault/graph") return { view: "graph" };
+    var tm = p.match(/^\/vault\/tags\/(.+)$/);
+    if (tm) return { view: "tag", tag: decodeURIComponent(tm[1]) };
     var m = p.match(/^\/vault\/n\/([0-9a-f]{32})(\/edit)?$/);
     if (m) return { view: m[2] ? "edit" : "note", id: m[1] };
     return { view: "list" };
@@ -162,7 +167,7 @@
   }
 
   function hideAllViews() {
-    ["vault-list-view", "vault-note-view", "vault-edit-view"].forEach(function (id) {
+    ["vault-list-view", "vault-note-view", "vault-edit-view", "vault-tags-view", "vault-tag-view", "vault-graph-view"].forEach(function (id) {
       if ($(id)) $(id).hidden = true;
     });
   }
@@ -185,6 +190,15 @@
     if ($("vault-note-actions")) $("vault-note-actions").hidden = view !== "note";
     if ($("vault-edit-actions")) $("vault-edit-actions").hidden = !editing;
     if ($("vault-lock")) $("vault-lock").hidden = false;
+    Array.prototype.forEach.call(document.querySelectorAll(".side-nav a"), function (a) {
+      if (a.getAttribute("href") && a.getAttribute("href").indexOf("/vault") !== 0) return;
+      a.classList.remove("active");
+    });
+    var activeTitle = "private vault";
+    if (view === "tags" || view === "tag") activeTitle = "tags";
+    else if (view === "graph") activeTitle = "graph";
+    var activeLink = document.querySelector('.side-nav a[title="' + activeTitle + '"]');
+    if (activeLink) activeLink.classList.add("active");
   }
 
   function showAuth(mode) {
@@ -330,90 +344,250 @@
       return counts[b] - counts[a] || a.localeCompare(b);
     }).forEach(function (tag) {
       var a = document.createElement("a");
-      a.className = "tag" + (state.filterTag === tag ? " pinned" : "");
-      a.href = "#";
+      a.className = "tag";
+      a.href = "/vault/tags/" + encodeURIComponent(tag);
       a.textContent = tag + " ";
       var count = document.createElement("span");
       count.className = "count";
       count.textContent = counts[tag];
       a.appendChild(count);
-      a.addEventListener("click", function (ev) {
-        ev.preventDefault();
-        state.filterTag = state.filterTag === tag ? "" : tag;
-        renderTagStrip();
-        renderList();
-      });
       strip.appendChild(a);
     });
     var row = strip.parentElement;
     if (row) row.hidden = Object.keys(counts).length === 0;
   }
 
+  function noteRow(note) {
+    var li = document.createElement("li");
+    var a = document.createElement("a");
+    a.href = "/vault/n/" + note.id;
+    a.textContent = note.title;
+    a.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      if (note.broken) {
+        showError("This note cannot be decrypted (corrupt or wrong key).");
+        return;
+      }
+      go("/vault/n/" + note.id);
+    });
+    li.appendChild(a);
+
+    note.tags.forEach(function (tag) {
+      var chip = document.createElement("span");
+      chip.className = "tag";
+      chip.textContent = tag;
+      li.appendChild(chip);
+    });
+
+    var meta = document.createElement("span");
+    meta.className = "meta";
+    if (note.broken) {
+      meta.textContent = note.id + " · " + (note.size || 0) + " bytes · unreadable";
+      li.appendChild(meta);
+      if (note.prev) {
+        var del = document.createElement("button");
+        del.type = "button";
+        del.className = "tag";
+        del.textContent = "delete";
+        del.addEventListener("click", function (ev) {
+          ev.preventDefault();
+          if (!confirm("delete unreadable vault note " + note.id + "?")) return;
+          api("POST", "/vault/notes/" + note.id + "/delete", { prev: note.prev }).then(function () {
+            delete state.cache[note.id];
+            renderRoute();
+          }).catch(function (err) {
+            showError(err.message);
+          });
+        });
+        li.appendChild(del);
+      }
+    } else {
+      meta.textContent = "private · updated " + (note.updated || "").slice(0, 16).replace("T", " ");
+      li.appendChild(meta);
+    }
+    return li;
+  }
+
+  function pageSlice(notes, key) {
+    var per = state.per;
+    var total = notes.length;
+    var pageCount = Math.max(1, Math.ceil(total / per));
+    var page = Math.min(Math.max(1, state.pages[key] || 1), pageCount);
+    state.pages[key] = page;
+    return {
+      visible: notes.slice((page - 1) * per, page * per),
+      page: page, pageCount: pageCount, total: total, per: per
+    };
+  }
+
+  function renderPager(nav, info, key, rerender) {
+    if (!nav) return;
+    nav.textContent = "";
+    if (!info.total) return;
+    function link(cls, text, page, aria) {
+      var a = document.createElement("a");
+      a.className = cls;
+      a.href = "#";
+      if (aria) a.setAttribute("aria-label", aria);
+      a.textContent = text;
+      a.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        state.pages[key] = page;
+        rerender();
+      });
+      return a;
+    }
+    if (info.page > 1) nav.appendChild(link("pg-arrow", "\u2039", info.page - 1, "previous page"));
+    else {
+      var prev = document.createElement("span");
+      prev.className = "pg-arrow disabled";
+      prev.setAttribute("aria-hidden", "true");
+      prev.textContent = "\u2039";
+      nav.appendChild(prev);
+    }
+    var pages = [];
+    if (info.pageCount <= 7) {
+      for (var i = 1; i <= info.pageCount; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      if (info.page > 3) pages.push("gap");
+      for (var j = Math.max(2, info.page - 1); j <= Math.min(info.pageCount - 1, info.page + 1); j++) pages.push(j);
+      if (info.page < info.pageCount - 2) pages.push("gap");
+      pages.push(info.pageCount);
+    }
+    pages.forEach(function (n) {
+      if (n === "gap") {
+        var gap = document.createElement("span");
+        gap.className = "pg-gap";
+        gap.textContent = "\u2026";
+        nav.appendChild(gap);
+        return;
+      }
+      var a = link("pg" + (n === info.page ? " current" : ""), String(n), n);
+      if (n === info.page) a.setAttribute("aria-current", "page");
+      nav.appendChild(a);
+    });
+    if (info.page < info.pageCount) nav.appendChild(link("pg-arrow", "\u203a", info.page + 1, "next page"));
+    else {
+      var next = document.createElement("span");
+      next.className = "pg-arrow disabled";
+      next.setAttribute("aria-hidden", "true");
+      next.textContent = "\u203a";
+      nav.appendChild(next);
+    }
+    var divider = document.createElement("span");
+    divider.className = "pg-divider";
+    divider.setAttribute("aria-hidden", "true");
+    nav.appendChild(divider);
+    var form = document.createElement("form");
+    form.className = "per-page";
+    var label = document.createElement("label");
+    label.className = "per-page-label";
+    label.setAttribute("for", "per-page");
+    label.textContent = "per page";
+    form.appendChild(label);
+    var sel = document.createElement("select");
+    sel.id = "per-page";
+    [20, 50, 100].forEach(function (n) {
+      var opt = document.createElement("option");
+      opt.value = String(n);
+      opt.textContent = n + " / page";
+      if (n === info.per) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    sel.addEventListener("change", function () {
+      state.per = parseInt(sel.value, 10) || 20;
+      state.pages[key] = 1;
+      rerender();
+    });
+    form.appendChild(sel);
+    nav.appendChild(form);
+  }
+
   function renderList() {
     var list = $("vault-list");
     if (!list) return;
+    var notes = state.list;
+    var info = pageSlice(notes, "list");
     list.textContent = "";
-    var shown = 0;
-    state.list.forEach(function (note) {
-      if (state.filterTag && (!note.tags || note.tags.indexOf(state.filterTag) === -1)) return;
-      shown++;
-      var li = document.createElement("li");
-      var a = document.createElement("a");
-      a.href = "/vault/n/" + note.id;
-      a.textContent = note.title;
-      a.addEventListener("click", function (ev) {
-        ev.preventDefault();
-        if (note.broken) {
-          showError("This note cannot be decrypted (corrupt or wrong key).");
-          return;
-        }
-        go("/vault/n/" + note.id);
-      });
-      li.appendChild(a);
-
-      note.tags.forEach(function (tag) {
-        var chip = document.createElement("span");
-        chip.className = "tag";
-        chip.textContent = tag;
-        li.appendChild(chip);
-      });
-
-      var meta = document.createElement("span");
-      meta.className = "meta";
-      if (note.broken) {
-        meta.textContent = note.id + " · " + (note.size || 0) + " bytes · unreadable";
-        li.appendChild(meta);
-        if (note.prev) {
-          var del = document.createElement("button");
-          del.type = "button";
-          del.className = "tag";
-          del.textContent = "delete";
-          del.addEventListener("click", function (ev) {
-            ev.preventDefault();
-            if (!confirm("delete unreadable vault note " + note.id + "?")) return;
-            api("POST", "/vault/notes/" + note.id + "/delete", { prev: note.prev }).then(function () {
-              delete state.cache[note.id];
-              return loadList().then(function () { renderTagStrip(); renderList(); });
-            }).catch(function (err) {
-              showError(err.message);
-            });
-          });
-          li.appendChild(del);
-        }
-      } else {
-        meta.textContent = "private · updated " + (note.updated || "").slice(0, 16).replace("T", " ");
-        li.appendChild(meta);
-      }
-      list.appendChild(li);
-    });
+    info.visible.forEach(function (note) { list.appendChild(noteRow(note)); });
+    renderTagStrip();
     if ($("vault-empty")) {
-      $("vault-empty").hidden = shown !== 0;
-      $("vault-empty").textContent = state.filterTag ? "No matching private notes." : "No private notes yet.";
+      $("vault-empty").hidden = info.total !== 0;
+      $("vault-empty").textContent = "No private notes yet.";
     }
     if ($("vault-count")) {
-      $("vault-count").textContent = shown
-        ? (shown === state.list.length ? shown + " private notes" : shown + " of " + state.list.length + " private notes")
-        : "";
+      $("vault-count").textContent = info.total ? info.total + " notes" : "";
+    }
+    if ($("vault-list-foot")) $("vault-list-foot").hidden = info.total === 0;
+    renderPager($("vault-pager"), info, "list", renderList);
+  }
+
+  function renderTagsView() {
+    var ul = $("vault-tags-list");
+    if (!ul) return;
+    var counts = {};
+    state.list.forEach(function (note) {
+      if (note.broken) return;
+      note.tags.forEach(function (tag) { counts[tag] = (counts[tag] || 0) + 1; });
+    });
+    var tags = Object.keys(counts).sort(function (a, b) {
+      return counts[b] - counts[a] || a.localeCompare(b);
+    });
+    ul.textContent = "";
+    tags.forEach(function (tag) {
+      var li = document.createElement("li");
+      var a = document.createElement("a");
+      a.href = "/vault/tags/" + encodeURIComponent(tag);
+      a.textContent = tag;
+      li.appendChild(a);
+      var meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = counts[tag] + (counts[tag] === 1 ? " note" : " notes");
+      li.appendChild(meta);
+      ul.appendChild(li);
+    });
+    if ($("vault-tags-empty")) $("vault-tags-empty").hidden = tags.length !== 0;
+  }
+
+  function renderTagView(tag) {
+    state.tag = tag;
+    var ul = $("vault-tag-list");
+    if (!ul) return;
+    if ($("vault-tag-title")) $("vault-tag-title").textContent = "tag: " + tag;
+    if ($("vault-tag-graph")) $("vault-tag-graph").href = "/vault/graph?tag=" + encodeURIComponent(tag);
+    var notes = state.list.filter(function (n) {
+      return !n.broken && n.tags && n.tags.indexOf(tag) !== -1;
+    });
+    var info = pageSlice(notes, "tag");
+    ul.textContent = "";
+    info.visible.forEach(function (note) { ul.appendChild(noteRow(note)); });
+    if ($("vault-tag-empty")) $("vault-tag-empty").hidden = info.total !== 0;
+    if ($("vault-tag-count")) $("vault-tag-count").textContent = info.total ? info.total + " notes" : "";
+    if ($("vault-tag-foot")) $("vault-tag-foot").hidden = info.total === 0;
+    renderPager($("vault-tag-pager"), info, "tag", function () { renderTagView(tag); });
+  }
+
+  function renderGraphView() {
+    var notes = state.list.filter(function (n) { return !n.broken; });
+    var counts = {};
+    notes.forEach(function (note) {
+      note.tags.forEach(function (tag) { counts[tag] = (counts[tag] || 0) + 1; });
+    });
+    var nodes = notes.map(function (note) {
+      return { id: "note:" + note.id, kind: "note", label: note.title, rel: note.id };
+    });
+    Object.keys(counts).sort().forEach(function (tag) {
+      nodes.push({ id: "tag:" + tag, kind: "tag", label: tag, count: counts[tag] });
+    });
+    var links = [];
+    notes.forEach(function (note) {
+      note.tags.forEach(function (tag) {
+        links.push({ source: "note:" + note.id, target: "tag:" + tag });
+      });
+    });
+    if (window.abyssGraph && window.abyssGraph.setData) {
+      window.abyssGraph.setData({ nodes: nodes, links: links });
     }
   }
 
@@ -441,30 +615,23 @@
     var lines = body.split("\n");
     var matches = [];
     var totalHits = 0;
-    var phrase = tokens.join(" ");
-    var anyTitle = tokens.some(function (tok) { return title.toLowerCase().indexOf(tok) >= 0; });
-    var score = (anyTitle ? 10 : 0) + (haystack.indexOf(phrase) >= 0 ? 5 : 0);
     lines.forEach(function (line) {
       var l = line.toLowerCase();
-      var hit = tokens.some(function (tok) { return l.indexOf(tok) >= 0; });
-      if (!hit) return;
+      if (!tokens.some(function (tok) { return l.indexOf(tok) >= 0; })) return;
       tokens.forEach(function (tok) {
         var idx = 0;
         while ((idx = l.indexOf(tok, idx)) >= 0) { totalHits++; idx += tok.length; }
       });
-      if (matches.length < 10) {
-        matches.push({ line: matches.length + 1, snippet: snippetFor(line, tokens, 200) });
-      }
     });
-    // recompute real line numbers
-    matches = [];
     for (var i = 0; i < lines.length && matches.length < 10; i++) {
       var lineLower = lines[i].toLowerCase();
       if (tokens.some(function (tok) { return lineLower.indexOf(tok) >= 0; })) {
         matches.push({ line: i + 1, snippet: snippetFor(lines[i], tokens, 200) });
       }
     }
-    score += Math.min(totalHits * 2, 20);
+    var phrase = tokens.join(" ");
+    var anyTitle = tokens.some(function (tok) { return title.toLowerCase().indexOf(tok) >= 0; });
+    var score = (anyTitle ? 10 : 0) + (haystack.indexOf(phrase) >= 0 ? 5 : 0) + Math.min(totalHits * 2, 20);
     return [{ note: note, score: score, matches: matches }];
   }
 
@@ -611,6 +778,30 @@
     }
     if (route.view === "new") {
       openEditor({ id: randomID(), prev: "", title: "", tags: [], body: "", created: new Date().toISOString() });
+      return;
+    }
+    if (route.view === "tags") {
+      showView("tags", "tags");
+      loadList().then(function () {
+        if (seq !== state.routeSeq) return;
+        renderTagsView();
+      }).catch(function (err) { if (seq === state.routeSeq) showError(err.message); });
+      return;
+    }
+    if (route.view === "tag") {
+      showView("tag", "tag");
+      loadList().then(function () {
+        if (seq !== state.routeSeq) return;
+        renderTagView(route.tag);
+      }).catch(function (err) { if (seq === state.routeSeq) showError(err.message); });
+      return;
+    }
+    if (route.view === "graph") {
+      showView("graph", "graph");
+      loadList().then(function () {
+        if (seq !== state.routeSeq) return;
+        renderGraphView();
+      }).catch(function (err) { if (seq === state.routeSeq) showError(err.message); });
       return;
     }
     showView("edit", "edit");
@@ -921,11 +1112,20 @@
         .then(function (res) { if (!res.ok) throw new Error("sync failed (" + res.status + ")"); notice("synced"); })
         .catch(function (err) { notice(err.message); });
     });
-    var vaultNav = document.querySelector('.side-nav a[href="/vault"]');
-    if (vaultNav) vaultNav.addEventListener("click", function (ev) {
-      if (!state.key) return;
+    window.abyssVaultGo = function (path) {
+      if (!state.key) { window.location.href = path; return; }
+      restoreBrowse();
+      go(path);
+    };
+    document.addEventListener("click", function (ev) {
+      if (!state.key || ev.defaultPrevented) return;
+      var a = ev.target && ev.target.closest ? ev.target.closest("a") : null;
+      if (!a) return;
+      var href = a.getAttribute("href") || "";
+      if (href.indexOf("/vault") !== 0) return;
       ev.preventDefault();
-      go("/vault");
+      restoreBrowse();
+      go(href);
     });
     var headerForm = document.querySelector("header.site form.search");
     var headerInput = headerForm && headerForm.querySelector("input[name='q']");

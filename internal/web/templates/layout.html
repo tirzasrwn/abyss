@@ -60,19 +60,19 @@
     </button>
   </div>
   <nav class="side-nav" aria-label="sections">
-    <a{{if eq .Nav "notes"}} class="active"{{end}} href="{{authorURL "/" .AuthorFilter}}" title="notes">
+    <a{{if or (eq .Nav "notes") (and .Vault (eq .VaultView ""))}} class="active"{{end}} href="{{if .Vault}}/vault{{else}}{{authorURL "/" .AuthorFilter}}{{end}}" title="notes">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>
       <span class="nav-label">notes</span>
     </a>
-    <a{{if eq .Nav "tags"}} class="active"{{end}} href="{{authorURL "/tags" .AuthorFilter}}" title="tags">
+    <a{{if or (eq .Nav "tags") (and .Vault (or (eq .VaultView "tags") (eq .VaultView "tag")))}} class="active"{{end}} href="{{if .Vault}}/vault/tags{{else}}{{authorURL "/tags" .AuthorFilter}}{{end}}" title="tags">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l9 9-7 7z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>
       <span class="nav-label">tags</span>
     </a>
-    <a{{if eq .Nav "graph"}} class="active"{{end}} href="{{authorURL "/graph" .AuthorFilter}}" title="graph">
+    <a{{if or (eq .Nav "graph") (and .Vault (eq .VaultView "graph"))}} class="active"{{end}} href="{{if .Vault}}/vault/graph{{else}}{{authorURL "/graph" .AuthorFilter}}{{end}}" title="graph">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="8" r="2.2"/><circle cx="11" cy="18" r="2.2"/><path d="M8 7l8 0M7 8l3 8M16 10l-4 6"/></svg>
       <span class="nav-label">graph</span>
     </a>
-    <a{{if eq .Nav "vault"}} class="active"{{end}} href="/vault" title="private vault">
+    <a{{if and .Vault (not (or (eq .VaultView "tags") (eq .VaultView "tag") (eq .VaultView "graph")))}} class="active"{{end}} href="/vault" title="private vault">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
       <span class="nav-label">vault</span>
     </a>
