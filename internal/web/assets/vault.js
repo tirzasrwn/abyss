@@ -175,7 +175,6 @@
     if ($("vault-note-actions")) $("vault-note-actions").hidden = view !== "note";
     if ($("vault-edit-actions")) $("vault-edit-actions").hidden = !editing;
     if ($("vault-lock")) $("vault-lock").hidden = false;
-    if ($("vault-author")) $("vault-author").hidden = view !== "new";
   }
 
   function showAuth(mode) {
