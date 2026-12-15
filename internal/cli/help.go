@@ -14,7 +14,8 @@ Usage: abyss <command> [flags]
 Commands:
   init         configure the repo, remote and API key
   new          create a note (prints its repo path)
-  read         print a note as stored (frontmatter included)
+  read         print a note as stored, or a body section/line slice
+  outline      list headings with body line numbers
   edit         replace a note body
   append       add text to the end of a note body
   tag          change a note's tags, or merge tags (tag merge)
@@ -26,6 +27,8 @@ Commands:
   context      full notes for one tag
   brief        compact index: tags, summary, headings per note
   changes      notes changed since a timestamp or duration
+  tasks        extract markdown checkboxes across notes
+  backlinks    notes whose body references a note's rel
   related      notes related by shared tags or terms
   sync         pull --rebase, then push
   serve        run the local web UI
@@ -45,6 +48,10 @@ Examples:
   abyss search cache --json
   abyss brief --tag abyss --limit 10
   abyss changes --since 24h --json
+  abyss outline agent/2026/12/x.md
+  abyss read agent/2026/12/x.md --section "Detail"
+  abyss tasks --open --json
+  abyss backlinks agent/2026/12/x.md
   abyss context abyss
   abyss related agent/2026/12/x.md --limit 5
   abyss serve
@@ -61,9 +68,16 @@ Creates a note under agent/ (or human/ with --allow-human-write) and prints the
 repo-relative path. Never opens an editor; supply the body with --file or stdin.
 With --template NAME and --title, no body input is needed (and --file or piped
 stdin is rejected). Templates: insiden, laporan, cheatsheet, brd.`,
-	"read": `abyss read <ref>
+	"read": `abyss read <ref> [--lines A-B | --section "Heading"]
 
-Prints the raw file. <ref> is a repo path or any unique suffix.`,
+Prints the raw file (frontmatter included). <ref> is a repo path or any unique
+suffix. --lines slices 1-based body lines (frontmatter excluded), clamping B;
+--section prints that heading through before the next same-or-higher heading.`,
+	"outline": `abyss outline <ref> [--json]
+
+Lists ATX headings outside fenced code blocks with 1-based body line numbers,
+level, and text. TSV rows: line<TAB>level<TAB>text; --json is an array of
+{"level","text","line"}.`,
 	"edit": `abyss edit <ref> [--file -] [--tag ...] [--if-updated RFC3339] [--force]
 
 Replaces the body. Without --if-updated only the read/write window inside the
@@ -109,6 +123,16 @@ Lists note changes since the cutoff, newest commit first. Durations accept Go
 units plus d (24h) and w (7d), relative to now. TSV rows:
 status<TAB>rel<TAB>commit<TAB>date<TAB>subject; --json is an array of
 {"status","rel","commit","date","subject"}.`,
+	"tasks": `abyss tasks [--tag T] [--open | --done] [--json]
+
+Extracts Markdown checkbox lines (-, *, + with [ ] / [x]) outside fenced code
+blocks across notes. Default lists all; --open or --done filters state. TSV
+rows: state<TAB>rel<TAB>line<TAB>text; --json is an array of
+{"state","rel","line","text"}.`,
+	"backlinks": `abyss backlinks <ref> [--json]
+
+Lists other notes whose body contains <ref>'s repo path verbatim, sorted by rel.
+TSV rows: rel<TAB>tags<TAB>title; --json is an array of {"rel","title","tags"}.`,
 	"related": `abyss related <ref> [--limit N] [--json]
 
 Finds notes sharing tags or title/body terms with <ref>. Default limit is 5;

@@ -29,6 +29,12 @@ slug: lowercase `[a-z0-9._-]`, so `Web UI` and `web-ui` are the same tag.
 6. Before resuming work, `abyss changes --since <24h|7d|RFC3339|YYYY-MM-DD>`
    lists notes added/modified/deleted in git history since the cutoff, newest
    first (`--json` available).
+7. For a long note, `abyss outline <ref>` lists heading line numbers; read only
+   the needed slice with `abyss read <ref> --section "<heading>"` or
+   `abyss read <ref> --lines A-B` (1-based body lines, frontmatter excluded).
+8. Unfinished work across notes: `abyss tasks [--tag T] [--open|--done] [--json]`
+   extracts Markdown checkboxes. Incoming references: `abyss backlinks <ref> [--json]`
+   lists notes whose body mentions that rel.
 
 Tags are not a closed list: `abyss tags` shows what exists, and you may create
 a new tag when a note does not fit any of them. Prefer an existing tag when it
@@ -195,6 +201,15 @@ wc -l agent/2026/12/x.md                     # after the edit
   wipe a note.
 - Never delete a note unless the human asked. Untracked notes cannot be deleted
   at all.
+
+## Checkboxes and backlinks
+
+- `abyss tasks [--tag T] [--open|--done] [--json]` — checkbox lines (`-`, `*`,
+  `+` with `[ ]`, `[x]`, `[X]`) outside fences; TSV `state,rel,line,text`.
+- `abyss backlinks <ref> [--json]` — other notes whose body contains the target
+  rel verbatim. Check before changing or removing references.
+- `abyss outline <ref> [--json]` + `abyss read <ref> --section/--lines` —
+  progressive reading: headings first, then only the relevant body slice.
 
 ## Batch edits
 
