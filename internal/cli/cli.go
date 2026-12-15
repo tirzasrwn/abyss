@@ -12,7 +12,7 @@ import (
 	"abyss/internal/store"
 )
 
-const usageLine = "usage: abyss <init|new|read|edit|rm|tag|ls|tags|search|context|sync|serve|skill|askpass>"
+const usageLine = "usage: abyss <init|new|read|edit|rm|tag|ls|tags|lint|search|context|sync|serve|skill|askpass>"
 
 // stdin is swappable in tests so --file - and TTY detection can be exercised
 // without a terminal. A nil reader means "a TTY with nothing to read".
@@ -96,6 +96,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "abyss: projects is deprecated, use tags")
 		}
 		return cmdTags(rest, stdout, stderr)
+	case "lint":
+		return cmdLint(rest, stdout, stderr)
 	case "search":
 		return cmdSearch(rest, stdout, stderr)
 	case "context":

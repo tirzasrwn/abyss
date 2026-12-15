@@ -20,6 +20,7 @@ Commands:
   rm           delete a note (git-tracked only)
   ls           list notes
   tags         list tags with note counts (alias: projects)
+  lint         audit notes for hygiene problems
   search       fuzzy search over every note
   context      full notes for one tag
   sync         pull --rebase, then push
@@ -67,6 +68,10 @@ Prints rel<TAB>tags<TAB>title; --json is an array.`,
 	"tags": `abyss tags [--json]
 
 Prints tag<TAB>count. "projects" still works with a deprecation warning.`,
+	"lint": `abyss lint [--json]
+
+Audits notes for missing tags/H1, duplicate titles, single-use or too many tags,
+broken relative links, and mermaid hazards. Exits 1 when findings exist.`,
 	"search": `abyss search <terms...> [--tag T] [--limit N] [--json]
 
 Tab rows: rel<TAB>score<TAB>snippet. --json returns
