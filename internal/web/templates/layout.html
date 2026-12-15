@@ -50,7 +50,7 @@
 <link rel="stylesheet" href="{{asset "codemirror/catppuccin.css"}}">
 {{end}}
 </head>
-<body class="{{if or .Editor (and .Vault (or (eq .VaultView "edit") (eq .VaultView "new")))}}editor-page{{end}}{{if .Note}} toc-closed{{end}}{{if and .Note (not .Editor)}} note-page{{end}}" data-q="{{.Query}}" data-rel="{{.Rel}}" data-root="{{.Root}}" data-author="{{.AuthorFilter}}">
+<body class="{{if or .Editor (and .Vault (or (eq .VaultView "edit") (eq .VaultView "new")))}}editor-page{{end}}{{if .Note}} toc-closed{{end}}{{if and .Note (not .Editor)}} note-page{{end}}" data-q="{{.Query}}" data-rel="{{.Rel}}" data-root="{{.Root}}" data-author="{{.AuthorFilter}}" data-sync-at="{{.SyncAt}}" data-sync-state="{{.SyncState}}" data-sync-err="{{.SyncErr}}">
 <div class="app">
 <aside class="side" id="sidebar">
   <div class="side-head">
@@ -86,11 +86,6 @@
     </nav>
   </div>
   <div class="side-foot">
-    <div class="sync">
-      {{if ne .SyncState "idle"}}<span class="sync-state sync-{{.SyncState}}">{{.SyncState}}</span>{{end}}
-      {{if .SyncAt}}<span class="meta">synced {{.SyncAt}}</span>{{end}}
-      {{if .SyncErr}}<span class="sync-err" title="{{.SyncErr}}">{{.SyncErr}}</span>{{end}}
-    </div>
     <div class="side-actions">
       {{if .Vault}}
       <button type="button" id="vault-lock" class="icon-btn" aria-label="lock vault" title="lock vault">

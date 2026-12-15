@@ -1055,6 +1055,17 @@
     }
   }
 
+  function syncToast() {
+    var body = document.body;
+    if (!body) return;
+    var at = body.getAttribute("data-sync-at") || "";
+    var state = body.getAttribute("data-sync-state") || "";
+    var err = body.getAttribute("data-sync-err") || "";
+    if (err) toast("sync failed: " + err);
+    else if (at) toast("synced " + at);
+    else if (state && state !== "idle") toast("syncing…");
+  }
+
   function enhance(root) {
     if (root !== document && (!root || root.nodeType !== 1)) root = document;
     initGlobals();
@@ -1070,9 +1081,12 @@
     highlightCode(root);
     setupMermaid(root);
     highlightQuery(root);
-    if (root === document && document.body.classList.contains("note-page")) {
-      startPastTopGap();
-      updateProgress();
+    if (root === document) {
+      if (document.body && document.body.classList.contains("note-page")) {
+        startPastTopGap();
+        updateProgress();
+      }
+      syncToast();
     }
   }
 
