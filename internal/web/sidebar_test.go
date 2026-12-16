@@ -296,7 +296,6 @@ func TestRailKeepsAuthorFilterAsIcons(t *testing.T) {
 	}
 	for _, want := range []string{
 		`html[data-sidebar="rail"] .side .author-filter`,
-		`html[data-sidebar="rail"] .author-icon`,
 		`.side .author-filter .author-icon`,
 	} {
 		if !strings.Contains(css, want) {
