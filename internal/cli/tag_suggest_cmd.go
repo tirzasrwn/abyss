@@ -29,14 +29,19 @@ func cmdTagSuggest(args []string, stdout, stderr io.Writer) int {
 	if len(p.pos) > 1 {
 		return usage(stderr, "tag suggest needs at most one ref")
 	}
-	title := p.values["title"]
-	text := firstNonEmpty(p.values["text"], p.values["body"])
+	if _, hasTextFlag := p.values["text"]; hasTextFlag {
+		if _, hasBodyFlag := p.values["body"]; hasBodyFlag {
+			return usage(stderr, "tag suggest: --text and --body cannot be used together")
+		}
+	}
+	title := strings.TrimSpace(p.values["title"])
+	text := strings.TrimSpace(firstNonEmpty(p.values["text"], p.values["body"]))
 	hasText := title != "" || text != ""
 	if len(p.pos) == 1 && hasText {
-		return usage(stderr, "tag suggest: use <ref> or --title/--text, not both")
+		return usage(stderr, "tag suggest: use <ref> or --title/--text/--body, not both")
 	}
 	if len(p.pos) == 0 && !hasText {
-		return usage(stderr, "tag suggest needs a ref or --title/--text")
+		return usage(stderr, "tag suggest needs a ref or --title/--text/--body")
 	}
 	limit := defaultTagSuggestLimit
 	if v := p.values["limit"]; v != "" {
@@ -174,18 +179,29 @@ func tagTerms(text string) map[string]struct{} {
 }
 
 var tagSuggestStopwords = map[string]struct{}{
-	"about": {}, "after": {}, "again": {}, "all": {}, "also": {}, "and": {}, "any": {},
-	"are": {}, "atau": {}, "be": {}, "been": {}, "before": {}, "bisa": {}, "but": {},
-	"by": {}, "can": {}, "could": {}, "dalam": {}, "dan": {}, "dari": {}, "dengan": {},
-	"did": {}, "do": {}, "does": {}, "for": {}, "from": {}, "had": {}, "has": {}, "have": {},
-	"ini": {}, "into": {}, "is": {}, "it": {}, "its": {}, "jadi": {}, "juga": {}, "karena": {},
-	"lebih": {}, "more": {}, "most": {}, "not": {}, "now": {}, "of": {}, "on": {}, "only": {},
-	"or": {}, "other": {}, "our": {}, "out": {}, "over": {}, "own": {}, "pada": {}, "same": {},
-	"sebagai": {}, "should": {}, "so": {}, "some": {}, "such": {}, "sudah": {}, "than": {},
-	"that": {}, "the": {}, "their": {}, "them": {}, "then": {}, "there": {}, "these": {},
-	"they": {}, "this": {}, "those": {}, "through": {}, "tidak": {}, "to": {}, "too": {},
-	"under": {}, "until": {}, "untuk": {}, "up": {}, "very": {}, "via": {}, "was": {},
-	"we": {}, "were": {}, "what": {}, "when": {}, "where": {}, "which": {}, "while": {},
-	"who": {}, "why": {}, "will": {}, "with": {}, "would": {}, "yang": {}, "you": {},
-	"your": {},
+	"about": {}, "after": {}, "again": {}, "agar": {}, "akan": {}, "all": {},
+	"also": {}, "am": {}, "an": {}, "and": {}, "any": {}, "are": {}, "as": {},
+	"at": {}, "atau": {}, "be": {}, "because": {}, "been": {}, "before": {},
+	"being": {}, "between": {}, "bisa": {}, "both": {}, "but": {}, "by": {},
+	"can": {}, "could": {}, "dalam": {}, "dan": {}, "dari": {}, "dengan": {},
+	"di": {}, "did": {}, "do": {}, "does": {}, "doing": {}, "dont": {},
+	"down": {}, "during": {}, "each": {}, "few": {}, "for": {}, "from": {},
+	"further": {}, "had": {}, "has": {}, "have": {}, "having": {}, "he": {},
+	"her": {}, "here": {}, "hers": {}, "herself": {}, "him": {}, "himself": {},
+	"his": {}, "how": {}, "ia": {}, "if": {}, "in": {}, "ini": {}, "into": {},
+	"is": {}, "it": {}, "its": {}, "itself": {}, "jadi": {}, "juga": {},
+	"just": {}, "karena": {}, "ke": {}, "ku": {}, "lebih": {}, "me": {},
+	"more": {}, "most": {}, "mu": {}, "my": {}, "myself": {}, "no": {},
+	"nor": {}, "not": {}, "now": {}, "of": {}, "off": {}, "on": {}, "once": {},
+	"only": {}, "or": {}, "other": {}, "our": {}, "ours": {}, "ourselves": {},
+	"out": {}, "over": {}, "own": {}, "pada": {}, "para": {}, "per": {},
+	"same": {}, "sebagai": {}, "she": {}, "should": {}, "so": {}, "some": {},
+	"such": {}, "sudah": {}, "than": {}, "that": {}, "the": {}, "their": {},
+	"theirs": {}, "them": {}, "themselves": {}, "then": {}, "there": {},
+	"these": {}, "they": {}, "this": {}, "those": {}, "through": {},
+	"tidak": {}, "to": {}, "too": {}, "under": {}, "until": {}, "untuk": {},
+	"up": {}, "us": {}, "very": {}, "via": {}, "was": {}, "we": {}, "were": {},
+	"what": {}, "when": {}, "where": {}, "which": {}, "while": {}, "who": {},
+	"whom": {}, "why": {}, "will": {}, "with": {}, "ya": {}, "yang": {},
+	"you": {}, "your": {}, "yours": {}, "yourself": {}, "yourselves": {},
 }

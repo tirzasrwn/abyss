@@ -90,11 +90,11 @@ separator when needed. Rejects an empty addition; --force only bypasses stale ch
 	"tag": `abyss tag <ref> [--set a,b] [--add x]... [--rm y]... [--json]
        abyss tag merge <old> <new> [--dry-run] [--json] [--author agent|human] [--allow-human-write]
        abyss tag suggest <ref> [--limit N] [--json]
-       abyss tag suggest --title "T" [--text "B"] [--limit N] [--json]
+       abyss tag suggest --title "T" [--text "B" | --body "B"] [--limit N] [--json]
 
 Changes tags only; the body is untouched. At least one of --set/--add/--rm is required.
 tag merge replaces <old> with <new> across human/ and agent/ in one commit; --dry-run previews.
-tag suggest ranks existing tags from the note (or --title/--text/--body) by shared
+tag suggest ranks existing tags from the note (or --title plus --text/--body) by shared
 terms and tag frequency, excluding tags already on the note. Default limit 5; --limit 0
 returns all. TSV rows: tag<TAB>score<TAB>count<TAB>single-use|-; --json is an array of
 {"tag","score","count","single_use"}.`,
