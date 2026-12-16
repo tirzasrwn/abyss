@@ -92,10 +92,13 @@ blank lines/BOM); horizontal rules later in the body are fine. --tag replaces
 the whole tag list and prints a warning on stderr when tags change; --add-tag
 and --rm-tag modify existing tags and cannot be combined with --tag/--tags.
 Use "abyss read <ref> --body" to get a body safe to pass back here.`,
-	"append": `abyss append <ref> [--file -] [--if-updated RFC3339] [--force] [--author agent|human] [--allow-human-write]
+	"append": `abyss append <ref> [--file -] [--section "Judul"] [--link VALUE]... [--source VALUE]... [--if-updated RFC3339] [--force] [--author agent|human] [--allow-human-write]
 
 Appends text to the existing body without rewriting it, inserting a blank line
-separator when needed. Rejects an empty addition; --force only bypasses stale checks.`,
+separator when needed. --section puts the addition under a new "## Judul" heading.
+Repeatable --link/--source values add bullets under a "## Lihat juga" section in
+supplied order, merged into a trailing "## Lihat juga" section when present. Rejects an empty
+addition; --force only bypasses stale checks.`,
 	"tag": `abyss tag <ref> [--set a,b] [--add x]... [--rm y]... [--json]
        abyss tag merge <old> <new> [--dry-run] [--json] [--author agent|human] [--allow-human-write]
 
