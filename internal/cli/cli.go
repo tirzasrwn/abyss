@@ -12,7 +12,7 @@ import (
 	"abyss/internal/store"
 )
 
-const usageLine = "usage: abyss <init|new|read|outline|edit|append|rm|tag|ls|tags|lint|search|context|brief|changes|tasks|backlinks|related|sync|serve|skill|askpass>"
+const usageLine = "usage: abyss <init|new|read|outline|edit|append|rm|tag|ls|tags|lint|search|context|brief|changes|history|show|restore|tasks|backlinks|related|sync|serve|skill|askpass>"
 
 // stdin is swappable in tests so --file - and TTY detection can be exercised
 // without a terminal. A nil reader means "a TTY with nothing to read".
@@ -114,6 +114,12 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return cmdBrief(rest, stdout, stderr)
 	case "changes":
 		return cmdChanges(rest, stdout, stderr)
+	case "history":
+		return cmdHistory(rest, stdout, stderr)
+	case "show":
+		return cmdShow(rest, stdout, stderr)
+	case "restore":
+		return cmdRestore(rest, stdout, stderr)
 	case "tasks":
 		return cmdTasks(rest, stdout, stderr)
 	case "backlinks":
