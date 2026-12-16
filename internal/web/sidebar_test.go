@@ -274,11 +274,20 @@ func TestRailKeepsAuthorFilterAsIcons(t *testing.T) {
 	for _, want := range []string{
 		`class="author-filter"`,
 		`aria-label="all authors"`,
-		`class="author-label"`,
+		`aria-label="agent notes"`,
+		`aria-label="human notes"`,
 		`class="author-icon"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("author filter missing %q", want)
+		}
+	}
+	for _, banned := range []string{
+		`class="author-label"`,
+		`<div class="side-label">author</div>`,
+	} {
+		if strings.Contains(body, banned) {
+			t.Fatalf("author filter still renders text %q", banned)
 		}
 	}
 	css := stripCSSComments(readAsset(t, "assets/style.css"))
@@ -287,11 +296,11 @@ func TestRailKeepsAuthorFilterAsIcons(t *testing.T) {
 	}
 	for _, want := range []string{
 		`html[data-sidebar="rail"] .side .author-filter`,
-		`html[data-sidebar="rail"] .author-label`,
 		`html[data-sidebar="rail"] .author-icon`,
+		`.side .author-filter .author-icon`,
 	} {
 		if !strings.Contains(css, want) {
-			t.Fatalf("rail CSS missing %q", want)
+			t.Fatalf("CSS missing %q", want)
 		}
 	}
 }
