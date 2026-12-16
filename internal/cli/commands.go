@@ -758,6 +758,9 @@ func cmdTag(args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "merge" {
 		return cmdTagMerge(args[1:], stdout, stderr)
 	}
+	if len(args) > 0 && args[0] == "suggest" {
+		return cmdTagSuggest(args[1:], stdout, stderr)
+	}
 	p, err := parseArgs(args, []string{"set", "add", "rm", "author", "if-updated"}, []string{"allow-human-write", "json"})
 	if err != nil {
 		return usage(stderr, err.Error())

@@ -19,7 +19,7 @@ Commands:
   outline      list headings with body line numbers
   edit         replace a note body
   append       add text to the end of a note body
-  tag          change a note's tags, or merge tags (tag merge)
+  tag          change a note's tags, merge tags, or suggest tags (tag suggest)
   rm           delete a note (git-tracked only)
   ls           list notes
   tags         list tags with note counts (alias: projects)
@@ -106,9 +106,15 @@ supplied order, merged into a trailing "## Lihat juga" section when present. Rej
 addition; --force only bypasses stale checks.`,
 	"tag": `abyss tag <ref> [--set a,b] [--add x]... [--rm y]... [--json]
        abyss tag merge <old> <new> [--dry-run] [--json] [--author agent|human] [--allow-human-write]
+       abyss tag suggest <ref> [--limit N] [--json]
+       abyss tag suggest --title "T" [--text "B" | --body "B"] [--limit N] [--json]
 
 Changes tags only; the body is untouched. At least one of --set/--add/--rm is required.
-tag merge replaces <old> with <new> across human/ and agent/ in one commit; --dry-run previews.`,
+tag merge replaces <old> with <new> across human/ and agent/ in one commit; --dry-run previews.
+tag suggest ranks existing tags from the note (or --title plus --text/--body) by shared
+terms and tag frequency, excluding tags already on the note. Default limit 5; --limit 0
+returns all. TSV rows: tag<TAB>score<TAB>count<TAB>single-use|-; --json is an array of
+{"tag","score","count","single_use"}.`,
 	"rm": `abyss rm <ref> [--allow-human-write]
 
 Deletes a note only when git tracks it, so history keeps a copy.`,
