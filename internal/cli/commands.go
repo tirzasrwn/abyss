@@ -151,7 +151,7 @@ func remoteHasRefs(parent context.Context, remote string, env []string) (bool, e
 }
 
 func cmdNew(args []string, stdout, stderr io.Writer) int {
-	p, err := parseArgs(args, []string{"tag", "tags", "project", "title", "author", "file", "template"}, []string{"allow-human-write"})
+	p, err := parseArgs(args, []string{"tag", "tags", "project", "title", "author", "file", "template", "link", "source"}, []string{"allow-human-write"})
 	if err != nil {
 		return usage(stderr, err.Error())
 	}
@@ -161,6 +161,16 @@ func cmdNew(args []string, stdout, stderr io.Writer) int {
 	tags := tagsFromFlags(p)
 	if len(tags) == 0 {
 		return usage(stderr, "new requires at least one --tag")
+	}
+	for _, v := range p.lists["link"] {
+		if strings.TrimSpace(v) == "" {
+			return usage(stderr, "new: --link value cannot be empty")
+		}
+	}
+	for _, v := range p.lists["source"] {
+		if strings.TrimSpace(v) == "" {
+			return usage(stderr, "new: --source value cannot be empty")
+		}
 	}
 	warnProject(p, stderr)
 	actor, err := actorFlag(p)
@@ -198,6 +208,8 @@ func cmdNew(args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, err)
 		}
 	}
+	entries := append(append([]string(nil), p.lists["link"]...), p.lists["source"]...)
+	body = appendLinksSection(body, entries)
 	n, err := e.st.Create(store.CreateOpts{
 		Tags:       tags,
 		Title:      p.values["title"],
@@ -214,13 +226,14 @@ func cmdNew(args []string, stdout, stderr io.Writer) int {
 }
 
 func cmdRead(args []string, stdout, stderr io.Writer) int {
-	p, err := parseArgs(args, []string{"lines", "section"}, nil)
+	p, err := parseArgs(args, []string{"lines", "section"}, []string{"body", "no-frontmatter"})
 	if err != nil {
 		return usage(stderr, err.Error())
 	}
 	if len(p.pos) != 1 {
 		return usage(stderr, "read needs exactly one ref")
 	}
+	bodyOnly := p.bools["body"] || p.bools["no-frontmatter"]
 	hasLines := len(p.lists["lines"]) > 0
 	hasSection := len(p.lists["section"]) > 0
 	if hasLines && hasSection {
@@ -238,6 +251,16 @@ func cmdRead(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	if !hasLines && !hasSection {
+		if bodyOnly {
+			note, err := e.st.ReadActor(store.Agent, p.pos[0])
+			if err != nil {
+				return fail(stderr, err)
+			}
+			if _, err := stdout.Write(note.Body); err != nil {
+				return fail(stderr, err)
+			}
+			return 0
+		}
 		rel, err := store.Resolve(e.repo.Dir, p.pos[0])
 		if err != nil {
 			return fail(stderr, err)
@@ -273,7 +296,7 @@ func cmdRead(args []string, stdout, stderr io.Writer) int {
 }
 
 func cmdEdit(args []string, in io.Reader, stdout, stderr io.Writer) int {
-	p, err := parseArgs(args, []string{"tag", "tags", "project", "author", "file", "if-updated"}, []string{"allow-human-write", "force"})
+	p, err := parseArgs(args, []string{"tag", "tags", "project", "author", "file", "if-updated", "add-tag", "rm-tag"}, []string{"allow-human-write", "force"})
 	if err != nil {
 		return usage(stderr, err.Error())
 	}
@@ -281,6 +304,12 @@ func cmdEdit(args []string, in io.Reader, stdout, stderr io.Writer) int {
 		return usage(stderr, "edit needs exactly one ref")
 	}
 	warnProject(p, stderr)
+	hasAdd := len(p.lists["add-tag"]) > 0
+	hasRm := len(p.lists["rm-tag"]) > 0
+	hasReplaceFlag := len(p.lists["tag"]) > 0 || len(p.lists["tags"]) > 0 || len(p.lists["project"]) > 0
+	if hasReplaceFlag && (hasAdd || hasRm) {
+		return usage(stderr, "edit: --tag/--tags cannot be combined with --add-tag or --rm-tag")
+	}
 	var loaded time.Time
 	if v := p.values["if-updated"]; v != "" {
 		loaded, err = time.Parse(time.RFC3339, v)
@@ -304,25 +333,59 @@ func cmdEdit(args []string, in io.Reader, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	ref := p.pos[0]
+	cur, err := e.st.ReadActor(actor, ref)
+	if err != nil {
+		return fail(stderr, err)
+	}
 	ifUpdated := loaded
 	if ifUpdated.IsZero() {
-		cur, err := e.st.ReadActor(actor, ref)
-		if err != nil {
-			return fail(stderr, err)
-		}
 		ifUpdated = cur.Updated
 	}
 	body, err := readBody(p.values["file"], in)
 	if err != nil {
 		return fail(stderr, err)
 	}
+	if hasLeadingFrontmatter(body) {
+		return fail(stderr, errors.New("edit: refusing body with frontmatter; send only the body (use abyss read --body)"))
+	}
 	// A missing --file with an empty pipe used to wipe the note silently.
 	if len(bytes.TrimSpace(body)) == 0 && !p.bools["force"] {
 		return fail(stderr, errors.New("edit: refusing to write an empty body; pass --force to clear the note"))
 	}
 	var tags []string
-	if t := tagsFromFlags(p); len(t) > 0 {
-		tags = t
+	switch {
+	case hasAdd || hasRm:
+		merged := append([]string(nil), cur.Tags...)
+		merged = append(merged, splitTagList(p.lists["add-tag"])...)
+		for _, raw := range splitTagList(p.lists["rm-tag"]) {
+			want, err := store.CanonicalTag(raw)
+			if err != nil {
+				return fail(stderr, fmt.Errorf("edit: invalid tag %q", raw))
+			}
+			kept := merged[:0]
+			for _, t := range merged {
+				if t != want {
+					kept = append(kept, t)
+				}
+			}
+			merged = kept
+		}
+		canon, err := store.CanonicalTags(merged)
+		if err != nil {
+			return fail(stderr, err)
+		}
+		tags = canon
+	default:
+		if t := tagsFromFlags(p); len(t) > 0 {
+			canon, err := store.CanonicalTags(t)
+			if err != nil {
+				return fail(stderr, err)
+			}
+			if strings.Join(canon, ",") != strings.Join(cur.Tags, ",") {
+				fmt.Fprintf(stderr, "abyss: warning: --tag replaces note tags: %s -> %s\n", tagsLabel(cur.Tags), tagsLabel(canon))
+			}
+			tags = canon
+		}
 	}
 	if _, err := e.st.Update(store.WriteOpts{
 		Actor:      actor,
