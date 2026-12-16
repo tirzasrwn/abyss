@@ -1318,9 +1318,7 @@ ul.notes li a:first-child { font-size: calc(0.95rem * var(--text-zoom)); }
   display: block;
   width: 100%;
   height: calc(100dvh - 9.5rem);
-  border: 1px solid var(--surface0);
-  border-radius: 8px;
-  background: var(--base);
+  background: transparent;
   cursor: grab;
 }
 .graph-link { font-size: calc(0.85rem * var(--text-zoom)); color: var(--subtext0); }
@@ -1330,7 +1328,12 @@ ul.notes li a:first-child { font-size: calc(0.95rem * var(--text-zoom)); }
 .author-filter a.current { color: var(--text); font-weight: 600; }
 
 body:has(#graph-canvas):not(:has(#vault-graph-view[hidden])) { overflow: hidden; }
-body:has(#graph-canvas):not(:has(#vault-graph-view[hidden])) main { height: calc(100dvh - 3.35rem); display: flex; flex-direction: column; }
+body:has(#graph-canvas):not(:has(#vault-graph-view[hidden])) main {
+  height: calc(100dvh - 3.35rem);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
 
 .graph-panel {
   display: flex;
