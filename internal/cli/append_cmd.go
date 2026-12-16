@@ -32,15 +32,10 @@ func cmdAppend(args []string, in io.Reader, stdout, stderr io.Writer) int {
 			return usage(stderr, "append: --section cannot be empty")
 		}
 	}
-	links, err := appendFlagValues("link", p.lists["link"])
+	links, err := appendLinkSources(args)
 	if err != nil {
 		return usage(stderr, err.Error())
 	}
-	sources, err := appendFlagValues("source", p.lists["source"])
-	if err != nil {
-		return usage(stderr, err.Error())
-	}
-	links = append(links, sources...)
 	var loaded time.Time
 	if v := p.values["if-updated"]; v != "" {
 		loaded, err = time.Parse(time.RFC3339, v)
@@ -99,17 +94,44 @@ func cmdAppend(args []string, in io.Reader, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func appendFlagValues(name string, vals []string) ([]string, error) {
-	out := make([]string, 0, len(vals))
-	for _, v := range vals {
-		if strings.ContainsAny(v, "\r\n") {
+// appendLinkSources collects --link and --source values in the order they
+// appear on the command line, since parseArgs groups them into separate lists.
+func appendLinkSources(args []string) ([]string, error) {
+	var out []string
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			break
+		}
+		if !strings.HasPrefix(arg, "--") {
+			continue
+		}
+		name, val, hasVal := strings.Cut(strings.TrimPrefix(arg, "--"), "=")
+		switch name {
+		case "allow-human-write", "force":
+			continue
+		case "author", "file", "if-updated", "section", "link", "source":
+			if !hasVal {
+				i++
+				if i >= len(args) {
+					return nil, errors.New("--" + name + " needs a value")
+				}
+				val = args[i]
+			}
+		default:
+			continue
+		}
+		if name != "link" && name != "source" {
+			continue
+		}
+		if strings.ContainsAny(val, "\r\n") {
 			return nil, errors.New("append: --" + name + " must be a single line")
 		}
-		v = strings.TrimSpace(v)
-		if v == "" {
+		val = strings.TrimSpace(val)
+		if val == "" {
 			return nil, errors.New("append: --" + name + " cannot be empty")
 		}
-		out = append(out, v)
+		out = append(out, val)
 	}
 	return out, nil
 }
@@ -178,12 +200,7 @@ func seeAlsoTrailing(body []byte) bool {
 	if i < 0 {
 		return false
 	}
-	for _, h := range headings[i+1:] {
-		if h.Level <= 2 {
-			return false
-		}
-	}
-	return true
+	return i == len(headings)-1
 }
 
 func insertSeeAlso(text []byte, links []string) []byte {
@@ -216,7 +233,12 @@ func insertSeeAlso(text []byte, links []string) []byte {
 			out = append(out, lines[end:]...)
 		}
 	} else {
+		last := strings.TrimSpace(lines[insertAt-1])
+		blank := !strings.HasPrefix(last, "- ") && !strings.HasPrefix(last, "* ") && !strings.HasPrefix(last, "+ ")
 		out = append(out, lines[:insertAt]...)
+		if blank {
+			out = append(out, "")
+		}
 		out = append(out, bullets...)
 		out = append(out, lines[insertAt:]...)
 	}

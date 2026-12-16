@@ -86,8 +86,8 @@ command is guarded; pass the updated value the agent read to catch real stalenes
 
 Appends text to the existing body without rewriting it, inserting a blank line
 separator when needed. --section puts the addition under a new "## Judul" heading.
-Repeatable --link/--source values add bullets under a "## Lihat juga" section,
-merged into a trailing "## Lihat juga" section when present. Rejects an empty
+Repeatable --link/--source values add bullets under a "## Lihat juga" section in
+supplied order, merged into a trailing "## Lihat juga" section when present. Rejects an empty
 addition; --force only bypasses stale checks.`,
 	"tag": `abyss tag <ref> [--set a,b] [--add x]... [--rm y]... [--json]
        abyss tag merge <old> <new> [--dry-run] [--json] [--author agent|human] [--allow-human-write]

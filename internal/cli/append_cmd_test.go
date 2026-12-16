@@ -214,7 +214,7 @@ func TestAppendLinksAddsSeeAlsoSectionInOrder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	want := "old body\n\n## Lihat juga\n\n- agent/2026/12/a.md\n- b.md\n- https://example.com/report"
+	want := "old body\n\n## Lihat juga\n\n- agent/2026/12/a.md\n- https://example.com/report\n- b.md"
 	if string(parsed.Body) != want {
 		t.Fatalf("body = %q, want %q", parsed.Body, want)
 	}
@@ -288,6 +288,42 @@ func TestAppendLinksFallbackWhenSeeAlsoSectionNotTrailing(t *testing.T) {
 		t.Fatalf("Parse: %v", err)
 	}
 	want := body + "\n\n## Lihat juga\n\n- b"
+	if string(parsed.Body) != want {
+		t.Fatalf("body = %q, want %q", parsed.Body, want)
+	}
+}
+
+func TestAppendLinksFallbackWhenHeadingFollowsSeeAlso(t *testing.T) {
+	f := newFixture(t)
+	body := "## Lihat juga\n\n- a\n\n### Sub\n\nsub text"
+	n := f.create("demo", "hello", body, store.Agent, noteTime(2026, 12, 12))
+	code, _, errs := runAppend(t, nil, n.Rel, "--link", "b")
+	if code != 0 {
+		t.Fatalf("code %d, stderr %q", code, errs)
+	}
+	parsed, err := store.Parse(n.Rel, []byte(f.read(n.Rel)))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	want := body + "\n\n## Lihat juga\n\n- b"
+	if string(parsed.Body) != want {
+		t.Fatalf("body = %q, want %q", parsed.Body, want)
+	}
+}
+
+func TestAppendLinksBlankLineAfterParagraph(t *testing.T) {
+	f := newFixture(t)
+	n := f.create("demo", "hello", "old body", store.Agent, noteTime(2026, 12, 12))
+	addition := "## Lihat juga\n\nSee these\n"
+	code, _, errs := runAppend(t, strings.NewReader(addition), n.Rel, "--file", "-", "--link", "b")
+	if code != 0 {
+		t.Fatalf("code %d, stderr %q", code, errs)
+	}
+	parsed, err := store.Parse(n.Rel, []byte(f.read(n.Rel)))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	want := "old body\n\n## Lihat juga\n\nSee these\n\n- b\n"
 	if string(parsed.Body) != want {
 		t.Fatalf("body = %q, want %q", parsed.Body, want)
 	}
