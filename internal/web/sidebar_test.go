@@ -268,3 +268,30 @@ func TestNewNoteButtonIsTopBarOnlyOnListPages(t *testing.T) {
 		}
 	}
 }
+
+func TestRailKeepsAuthorFilterAsIcons(t *testing.T) {
+	body := getBody(t, "/")
+	for _, want := range []string{
+		`class="author-filter"`,
+		`aria-label="all authors"`,
+		`class="author-label"`,
+		`class="author-icon"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("author filter missing %q", want)
+		}
+	}
+	css := stripCSSComments(readAsset(t, "assets/style.css"))
+	if strings.Contains(css, `html[data-sidebar="rail"] .side-group { display: none; }`) {
+		t.Fatal("rail still hides the author filter group")
+	}
+	for _, want := range []string{
+		`html[data-sidebar="rail"] .side .author-filter`,
+		`html[data-sidebar="rail"] .author-label`,
+		`html[data-sidebar="rail"] .author-icon`,
+	} {
+		if !strings.Contains(css, want) {
+			t.Fatalf("rail CSS missing %q", want)
+		}
+	}
+}

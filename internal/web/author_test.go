@@ -106,10 +106,10 @@ func TestHeaderRendersAuthorFilter(t *testing.T) {
 	if !strings.Contains(body, `data-author="agent"`) {
 		t.Fatalf("body is missing data-author")
 	}
-	if !strings.Contains(body, `<a class="current" href="/?author=agent">`) {
+	if !strings.Contains(body, `<a class="current" href="/?author=agent" title="agent notes"`) {
 		t.Fatalf("agent link is not marked current")
 	}
-	if !strings.Contains(body, `<a href="/?author=human">`) {
+	if !strings.Contains(body, `<a href="/?author=human" title="human notes"`) {
 		t.Fatalf("human link is missing")
 	}
 	if !strings.Contains(body, `<input type="hidden" name="author" value="agent">`) {

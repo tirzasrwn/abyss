@@ -1403,12 +1403,16 @@ html[data-sidebar="hidden"] .side { display: none; }
 }
 .side .author-filter a {
   flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   text-align: center;
   padding: 0.22rem 0;
   border-radius: 6px;
   font-size: calc(0.8rem * var(--text-zoom));
   color: var(--subtext0);
 }
+.side .author-filter .author-icon { display: none; }
 .side .author-filter a:hover { color: var(--text); text-decoration: none; }
 .side .author-filter a.current {
   background: var(--base);
@@ -1775,7 +1779,7 @@ html[data-sidebar="rail"] .side {
 }
 html[data-sidebar="rail"] .nav-label,
 html[data-sidebar="rail"] .side-label,
-html[data-sidebar="rail"] .side-group,
+html[data-sidebar="rail"] .author-label,
 html[data-sidebar="rail"] .side-foot .sync { display: none; }
 html[data-sidebar="rail"] .side-head { flex-direction: column; gap: 0.4rem; }
 html[data-sidebar="rail"] .side-toggle { margin: 0; }
@@ -1785,6 +1789,34 @@ html[data-sidebar="rail"] .side-nav a {
   justify-content: center;
   width: 2.2rem;
   padding: 0.4rem 0;
+}
+html[data-sidebar="rail"] .side-group { width: 100%; margin-top: 0.6rem; }
+html[data-sidebar="rail"] .side .author-filter {
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0;
+  background: transparent;
+}
+html[data-sidebar="rail"] .side .author-filter a {
+  width: 2.2rem;
+  height: 1.9rem;
+  flex: 0 0 auto;
+  margin: 0 auto;
+  padding: 0;
+}
+html[data-sidebar="rail"] .side .author-filter a.current {
+  background: var(--surface0);
+  box-shadow: none;
+}
+html[data-sidebar="rail"] .author-icon {
+  display: block;
+  width: 1.05rem;
+  height: 1.05rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 html[data-sidebar="rail"] .side-foot { align-items: center; width: 100%; }
 html[data-sidebar="rail"] .side-actions { flex-direction: column; justify-content: center; gap: 0.3rem; }

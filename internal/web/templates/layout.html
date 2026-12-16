@@ -82,9 +82,18 @@
   <div class="side-group">
     <div class="side-label">author</div>
     <nav class="author-filter" aria-label="author filter">
-      <a{{if eq .AuthorFilter ""}} class="current"{{end}} href="{{authorURL .Self ""}}">all</a>
-      <a{{if eq .AuthorFilter "agent"}} class="current"{{end}} href="{{authorURL .Self "agent"}}">agent</a>
-      <a{{if eq .AuthorFilter "human"}} class="current"{{end}} href="{{authorURL .Self "human"}}">human</a>
+      <a{{if eq .AuthorFilter ""}} class="current"{{end}} href="{{authorURL .Self ""}}" title="all authors" aria-label="all authors">
+        <svg class="author-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>
+        <span class="author-label">all</span>
+      </a>
+      <a{{if eq .AuthorFilter "agent"}} class="current"{{end}} href="{{authorURL .Self "agent"}}" title="agent notes" aria-label="agent notes">
+        <svg class="author-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="7" width="14" height="10" rx="2"/><path d="M9 11h6M12 3v4"/><circle cx="9" cy="14" r=".8"/><circle cx="15" cy="14" r=".8"/></svg>
+        <span class="author-label">agent</span>
+      </a>
+      <a{{if eq .AuthorFilter "human"}} class="current"{{end}} href="{{authorURL .Self "human"}}" title="human notes" aria-label="human notes">
+        <svg class="author-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6"/></svg>
+        <span class="author-label">human</span>
+      </a>
     </nav>
   </div>
   <div class="side-foot">
