@@ -63,26 +63,35 @@ var commandHelp = map[string]string{
 
 Reads the API key from stdin, $ABYSS_API_KEY, or an existing config api_key.
 Clones the remote, or initialises and pushes when the remote is empty.`,
-	"new": `abyss new --tag a [--tag b] [--tags a,b] --title "T" [--file -] [--template NAME] [--author agent|human]
+	"new": `abyss new --tag a [--tag b] [--tags a,b] --title "T" [--file -] [--template NAME] [--link URL]... [--source REF]... [--author agent|human]
 
 Creates a note under agent/ (or human/ with --allow-human-write) and prints the
 repo-relative path. Never opens an editor; supply the body with --file or stdin.
 With --template NAME and --title, no body input is needed (and --file or piped
-stdin is rejected). Templates: insiden, laporan, cheatsheet, brd.`,
-	"read": `abyss read <ref> [--lines A-B | --section "Heading"]
+stdin is rejected). Templates: insiden, laporan, cheatsheet, brd.
+Repeatable --link and --source append a trailing "## Lihat juga" section with one
+"- <value>" bullet each, links first then sources; empty values are rejected.`,
+	"read": `abyss read <ref> [--body | --no-frontmatter] [--lines A-B | --section "Heading"]
 
 Prints the raw file (frontmatter included). <ref> is a repo path or any unique
-suffix. --lines slices 1-based body lines (frontmatter excluded), clamping B;
---section prints that heading through before the next same-or-higher heading.`,
+suffix. --body (alias --no-frontmatter) prints the note body only, without YAML
+frontmatter. --lines slices 1-based body lines (frontmatter excluded), clamping
+B; --section prints that heading through before the next same-or-higher heading.
+With --lines or --section, --body is harmless: both already print body only.`,
 	"outline": `abyss outline <ref> [--json]
 
 Lists ATX headings outside fenced code blocks with 1-based body line numbers,
 level, and text. TSV rows: line<TAB>level<TAB>text; --json is an array of
 {"level","text","line"}.`,
-	"edit": `abyss edit <ref> [--file -] [--tag ...] [--if-updated RFC3339] [--force]
+	"edit": `abyss edit <ref> [--file -] [--tag ... | --add-tag T... --rm-tag T...] [--if-updated RFC3339] [--force]
 
 Replaces the body. Without --if-updated only the read/write window inside the
-command is guarded; pass the updated value the agent read to catch real staleness.`,
+command is guarded; pass the updated value the agent read to catch real staleness.
+The body must not start with a frontmatter block (leading --- after optional
+blank lines/BOM); horizontal rules later in the body are fine. --tag replaces
+the whole tag list and prints a warning on stderr when tags change; --add-tag
+and --rm-tag modify existing tags and cannot be combined with --tag/--tags.
+Use "abyss read <ref> --body" to get a body safe to pass back here.`,
 	"append": `abyss append <ref> [--file -] [--if-updated RFC3339] [--force] [--author agent|human] [--allow-human-write]
 
 Appends text to the existing body without rewriting it, inserting a blank line
