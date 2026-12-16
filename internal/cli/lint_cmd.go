@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/url"
 	"os"
 	"path"
@@ -30,6 +32,7 @@ type lintOut struct {
 var (
 	lintSchemeRe   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
 	lintClockRe    = regexp.MustCompile(`\b\d{1,2}:\d{2}\b`)
+	lintFMKeyRe    = regexp.MustCompile(`^[A-Za-z0-9_.-]+\s*:`)
 	lintFileExts   = []string{".md", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".pdf", ".webp"}
 	lintFenceChars = "`~"
 )
@@ -55,11 +58,12 @@ func cmdLint(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
-	notes, err := e.st.List(store.Filter{})
+	notes, fmFindings, err := lintLoadNotes(e.repo.Dir)
 	if err != nil {
 		return fail(stderr, err)
 	}
-	findings := lintNotes(e.repo.Dir, notes)
+	findings := append(fmFindings, lintNotes(e.repo.Dir, notes)...)
+	sortLintFindings(findings)
 	if p.bools["json"] {
 		if err := writeJSON(stdout, lintOut{Findings: findings, Count: len(findings)}); err != nil {
 			return fail(stderr, err)
@@ -138,6 +142,11 @@ func lintNotes(root string, notes []store.Note) []lintFinding {
 		}
 	}
 
+	sortLintFindings(findings)
+	return findings
+}
+
+func sortLintFindings(findings []lintFinding) {
 	sort.Slice(findings, func(i, j int) bool {
 		if findings[i].Rel != findings[j].Rel {
 			return findings[i].Rel < findings[j].Rel
@@ -147,7 +156,124 @@ func lintNotes(root string, notes []store.Note) []lintFinding {
 		}
 		return findings[i].Message < findings[j].Message
 	})
-	return findings
+}
+
+func lintLoadNotes(root string) ([]store.Note, []lintFinding, error) {
+	rels, err := lintListRels(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	notes := make([]store.Note, 0, len(rels))
+	findings := make([]lintFinding, 0)
+	for _, rel := range rels {
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		if err != nil {
+			return nil, nil, err
+		}
+		if fm := lintFrontmatterFindings(rel, data); len(fm) > 0 {
+			findings = append(findings, fm...)
+			continue
+		}
+		n, err := store.Parse(rel, data)
+		if err != nil {
+			findings = append(findings, lintFinding{Rel: rel, Rule: "malformed-frontmatter", Message: err.Error()})
+			continue
+		}
+		notes = append(notes, n)
+	}
+	return notes, findings, nil
+}
+
+func lintListRels(root string) ([]string, error) {
+	var rels []string
+	for _, top := range []string{"human", "agent"} {
+		dir := filepath.Join(root, top)
+		err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				if errors.Is(err, os.ErrNotExist) {
+					return nil
+				}
+				return err
+			}
+			if d.IsDir() {
+				if p != dir && strings.HasPrefix(d.Name(), ".") {
+					return fs.SkipDir
+				}
+				return nil
+			}
+			if !strings.HasSuffix(d.Name(), ".md") {
+				return nil
+			}
+			rel, err := filepath.Rel(root, p)
+			if err != nil {
+				return err
+			}
+			rels = append(rels, filepath.ToSlash(rel))
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	sort.Strings(rels)
+	return rels, nil
+}
+
+func lintFrontmatterFindings(rel string, data []byte) []lintFinding {
+	raw := strings.ReplaceAll(string(data), "\r\n", "\n")
+	raw = strings.ReplaceAll(raw, "\r", "\n")
+	lines := strings.Split(raw, "\n")
+	if len(lines) == 0 || lines[0] != "---" {
+		return nil
+	}
+	closeIdx := -1
+	for i := 1; i < len(lines); i++ {
+		if lines[i] == "---" {
+			closeIdx = i
+			break
+		}
+	}
+	if closeIdx < 0 {
+		return []lintFinding{{Rel: rel, Rule: "unclosed-frontmatter", Message: "frontmatter opening delimiter has no closing ---"}}
+	}
+	i := closeIdx + 1
+	for i < len(lines) && strings.TrimSpace(lines[i]) == "" {
+		i++
+	}
+	if i < len(lines) && lines[i] == "---" {
+		end := -1
+		for k := i + 1; k < len(lines); k++ {
+			if lines[k] == "---" {
+				end = k
+				break
+			}
+		}
+		if end > i+1 && looksLikeFrontmatterBlock(lines[i+1:end]) {
+			return []lintFinding{{
+				Rel: rel, Rule: "duplicate-frontmatter",
+				Message: fmt.Sprintf("second frontmatter block starts at line %d", i+1),
+			}}
+		}
+	}
+	return nil
+}
+
+func looksLikeFrontmatterBlock(lines []string) bool {
+	matched := false
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		if strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") || strings.HasPrefix(trimmed, "-") {
+			continue
+		}
+		if !lintFMKeyRe.MatchString(trimmed) {
+			return false
+		}
+		matched = true
+	}
+	return matched
 }
 
 func normalizeLintTitle(title string) string {

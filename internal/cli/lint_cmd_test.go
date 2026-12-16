@@ -419,6 +419,101 @@ title: Links
 	}
 }
 
+func TestLintFrontmatterUnclosed(t *testing.T) {
+	f := newFixture(t)
+	rel := "agent/2026/12/unclosed.md"
+	f.rawNote(rel, `---
+tags: [demo]
+title: Unclosed
+# Heading without closing delimiter
+`)
+
+	code, out, errs := runCLI(t, nil, "lint")
+	if code != 1 || errs != "" {
+		t.Fatalf("lint: code=%d out=%q err=%q", code, out, errs)
+	}
+	findings := parseLintLines(t, out)
+	if len(findings) != 1 || findings[0].Rel != rel || findings[0].Rule != "unclosed-frontmatter" {
+		t.Fatalf("findings = %+v", findings)
+	}
+}
+
+func TestLintFrontmatterMalformed(t *testing.T) {
+	f := newFixture(t)
+	rel := "agent/2026/12/malformed.md"
+	f.rawNote(rel, `---
+tags: [demo
+title: Malformed
+---
+# Malformed
+`)
+
+	code, out, errs := runCLI(t, nil, "lint")
+	if code != 1 || errs != "" {
+		t.Fatalf("lint: code=%d out=%q err=%q", code, out, errs)
+	}
+	findings := parseLintLines(t, out)
+	if len(findings) != 1 || findings[0].Rel != rel || findings[0].Rule != "malformed-frontmatter" {
+		t.Fatalf("findings = %+v", findings)
+	}
+}
+
+func TestLintFrontmatterDuplicate(t *testing.T) {
+	f := newFixture(t)
+	rel := "agent/2026/12/duplicate.md"
+	f.rawNote(rel, `---
+tags: [demo]
+title: Duplicate
+---
+
+---
+tags: [other]
+title: Duplicate again
+---
+# Duplicate
+`)
+
+	code, out, errs := runCLI(t, nil, "lint")
+	if code != 1 || errs != "" {
+		t.Fatalf("lint: code=%d out=%q err=%q", code, out, errs)
+	}
+	findings := parseLintLines(t, out)
+	if len(findings) != 1 || findings[0].Rel != rel || findings[0].Rule != "duplicate-frontmatter" {
+		t.Fatalf("findings = %+v", findings)
+	}
+}
+
+func TestLintFrontmatterLegalHorizontalRule(t *testing.T) {
+	f := newFixture(t)
+	f.rawNote("agent/2026/12/a-rule.md", `---
+tags: [demo]
+title: Rule A
+---
+# Rule A
+
+Before rule.
+
+---
+
+After rule.
+`)
+	f.rawNote("agent/2026/12/b-rule.md", `---
+tags: [demo]
+title: Rule B
+---
+# Rule B
+
+---
+
+Body after rule.
+`)
+
+	code, out, errs := runCLI(t, nil, "lint")
+	if code != 0 || out != "ok\n" || errs != "" {
+		t.Fatalf("lint: code=%d out=%q err=%q", code, out, errs)
+	}
+}
+
 func TestLintJSONShapeAndCount(t *testing.T) {
 	f := newFixture(t)
 	rel := "agent/2026/12/bare.md"
@@ -501,7 +596,7 @@ title: Bare
 func TestLintHelp(t *testing.T) {
 	newFixture(t)
 	code, out, _ := runCLI(t, nil, "help", "lint")
-	if code != 0 || !strings.Contains(out, "abyss lint") || !strings.Contains(out, "--json") {
+	if code != 0 || !strings.Contains(out, "abyss lint") || !strings.Contains(out, "--json") || !strings.Contains(out, "frontmatter") {
 		t.Fatalf("help lint: code=%d out=%q", code, out)
 	}
 	code, out, _ = runCLI(t, nil, "-h")
