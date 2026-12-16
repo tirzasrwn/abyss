@@ -20,6 +20,13 @@ func TestLayoutHasSidebar(t *testing.T) {
 	}
 }
 
+func TestSidebarDefaultsToIconRail(t *testing.T) {
+	body := getBody(t, "/")
+	if !strings.Contains(body, `s !== "shown"`) {
+		t.Fatalf("sidebar boot should default to the icon rail unless the user chose shown")
+	}
+}
+
 func TestLayoutShipsSidebarScript(t *testing.T) {
 	body := getBody(t, "/")
 	for _, want := range []string{

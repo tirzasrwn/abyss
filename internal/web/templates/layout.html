@@ -10,9 +10,7 @@
       if (t === "dark") root.setAttribute("data-theme", "macchiato");
       else if (t === "light") root.setAttribute("data-theme", "latte");
       var s = localStorage.getItem("abyss-sidebar");
-      if (s === "rail" || (!s && window.matchMedia("(max-width: 900px)").matches)) {
-        root.setAttribute("data-sidebar", "rail");
-      }
+      if (s !== "shown") root.setAttribute("data-sidebar", "rail");
     } catch (e) {}
     var explicit = root.getAttribute("data-theme");
     var dark = explicit ? explicit === "macchiato"
