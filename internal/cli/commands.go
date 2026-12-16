@@ -250,6 +250,17 @@ func cmdRead(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
+	readRel, err := store.Resolve(e.repo.Dir, p.pos[0])
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if data, err := os.ReadFile(filepath.Join(e.repo.Dir, filepath.FromSlash(readRel))); err == nil {
+		for _, f := range lintFrontmatterFindings(readRel, data) {
+			if f.Rule == "duplicate-frontmatter" {
+				return fail(stderr, fmt.Errorf("read: duplicate frontmatter (%s); run abyss lint --fix to repair it", f.Message))
+			}
+		}
+	}
 	if !hasLines && !hasSection {
 		if bodyOnly {
 			note, err := e.st.ReadActor(store.Agent, p.pos[0])

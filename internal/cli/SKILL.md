@@ -181,7 +181,8 @@ abyss edit <ref> --add-tag infra --rm-tag draft --file body.md
 ```bash
 abyss read agent/2026/12/x.md --body > body.md
 abyss edit agent/2026/12/x.md --file body.md
-abyss lint   # flags unclosed/malformed/duplicate frontmatter
+abyss lint            # flags unclosed/malformed/duplicate frontmatter
+abyss lint --fix      # one commit: add missing H1 + drop duplicate frontmatter block
 ```
 
 - `abyss edit <ref> --section "Judul" --file -` replaces only that uniquely

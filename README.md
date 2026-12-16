@@ -58,7 +58,7 @@ abyss restore <ref> <rev> [--if-updated RFC3339] [--force] [--allow-human-write]
 abyss rm <ref> [--allow-human-write]
 abyss ls [--tag T] [--author agent|human] [--json]
 abyss tags [--json]
-abyss lint [--json]
+abyss lint [--json] [--fix [--allow-human-write]]
 abyss search <query...> [--tag T] [--limit N] [--json]
 abyss context <tag> [--limit N] [--json]
 abyss brief [--tag T] [--limit N] [--json] [query...]
@@ -76,7 +76,7 @@ stdin when it is not a TTY. `append` adds a section without rewriting the body;
 since a cutoff. `outline` and `read --section/--lines` slice large notes by
 body line; `read --body` prints frontmatter-free body; `edit` refuses bodies
 that still start with frontmatter; `lint` checks frontmatter blocks.
-`edit --section` replaces one uniquely named section and prints `rel<TAB>start-end`; `append --section` refuses an existing heading and also prints that summary range. `tasks` extracts Markdown checkboxes and `task` toggles one atomically;
+`edit --section` replaces one uniquely named section and prints `rel<TAB>start-end`; `append --section` refuses an existing heading and also prints that summary range. `lint --fix` repairs missing H1 and duplicate frontmatter in one commit; `tasks` extracts Markdown checkboxes and `task` toggles one atomically;
 `history`/`show`/`restore` mirror the web history UI; `tag suggest` ranks
 existing tags; `backlinks` lists notes referencing a rel. `projects` and
 `--project` still work as deprecated aliases for `tags` and `--tag`.

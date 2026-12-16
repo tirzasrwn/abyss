@@ -13,6 +13,8 @@ import (
 	"sort"
 	"strings"
 
+	"gopkg.in/yaml.v3"
+
 	"abyss/internal/store"
 )
 
@@ -47,7 +49,7 @@ type mdLine struct {
 }
 
 func cmdLint(args []string, stdout, stderr io.Writer) int {
-	p, err := parseArgs(args, nil, []string{"json"})
+	p, err := parseArgs(args, nil, []string{"json", "fix", "allow-human-write"})
 	if err != nil {
 		return usage(stderr, err.Error())
 	}
@@ -57,6 +59,22 @@ func cmdLint(args []string, stdout, stderr io.Writer) int {
 	e, err := openEnv()
 	if err != nil {
 		return fail(stderr, err)
+	}
+	if p.bools["fix"] {
+		edits, human, err := lintFixEdits(e.repo.Dir)
+		if err != nil {
+			return fail(stderr, err)
+		}
+		if len(human) > 0 && !p.bools["allow-human-write"] {
+			return fail(stderr, errors.New("lint --fix: refusing to edit human/ notes without --allow-human-write"))
+		}
+		if len(edits) > 0 {
+			msg := fmt.Sprintf("lint: fix %d note(s)", len(edits))
+			if _, err := e.st.UpdateMany(store.Agent, p.bools["allow-human-write"], edits, msg); err != nil {
+				return fail(stderr, err)
+			}
+			fmt.Fprintf(stderr, "lint: fixed %d note(s)\n", len(edits))
+		}
 	}
 	notes, fmFindings, err := lintLoadNotes(e.repo.Dir)
 	if err != nil {
@@ -217,6 +235,123 @@ func lintListRels(root string) ([]string, error) {
 	}
 	sort.Strings(rels)
 	return rels, nil
+}
+
+// lintFixEdits computes mechanical fixes on disk: missing-h1 (from frontmatter
+// title) and duplicate-frontmatter (drop the second block). It returns the
+// edits and any human/ rels among them so the caller can enforce permission.
+func lintFixEdits(root string) ([]store.BatchEdit, []string, error) {
+	rels, err := lintListRels(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	var edits []store.BatchEdit
+	var human []string
+	for _, rel := range rels {
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		if err != nil {
+			return nil, nil, err
+		}
+		original, err := store.Parse(rel, data)
+		if err != nil {
+			continue
+		}
+		raw := data
+		changed := false
+		if fixed, ok := fixDuplicateFrontmatter(raw); ok {
+			raw = fixed
+			changed = true
+		}
+		n, err := store.Parse(rel, raw)
+		if err != nil {
+			continue
+		}
+		if !hasH1(scanMarkdownLines(n.Body)) {
+			if title := lintFrontmatterTitle(raw); title != "" {
+				heading := "# " + title
+				if len(n.Body) == 0 {
+					n.Body = []byte(heading + "\n")
+				} else {
+					n.Body = append([]byte(heading+"\n\n"), n.Body...)
+				}
+				changed = true
+			}
+		}
+		if !changed {
+			continue
+		}
+		edits = append(edits, store.BatchEdit{Rel: rel, Body: n.Body, IfUpdated: original.Updated})
+		if strings.HasPrefix(rel, "human/") {
+			human = append(human, rel)
+		}
+	}
+	return edits, human, nil
+}
+
+func lintFrontmatterTitle(data []byte) string {
+	raw := strings.ReplaceAll(string(data), "\r\n", "\n")
+	raw = strings.ReplaceAll(raw, "\r", "\n")
+	lines := strings.Split(raw, "\n")
+	if len(lines) == 0 || lines[0] != "---" {
+		return ""
+	}
+	closeIdx := -1
+	for i := 1; i < len(lines); i++ {
+		if lines[i] == "---" {
+			closeIdx = i
+			break
+		}
+	}
+	if closeIdx < 0 {
+		return ""
+	}
+	var meta struct {
+		Title string `yaml:"title"`
+	}
+	if err := yaml.Unmarshal([]byte(strings.Join(lines[1:closeIdx], "\n")), &meta); err != nil {
+		return ""
+	}
+	return strings.TrimSpace(meta.Title)
+}
+
+// fixDuplicateFrontmatter removes the second leading frontmatter block from a
+// note body, keeping the first (active) block and the remaining body.
+func fixDuplicateFrontmatter(data []byte) ([]byte, bool) {
+	raw := strings.ReplaceAll(string(data), "\r\n", "\n")
+	raw = strings.ReplaceAll(raw, "\r", "\n")
+	lines := strings.Split(raw, "\n")
+	if len(lines) == 0 || lines[0] != "---" {
+		return data, false
+	}
+	closeIdx := -1
+	for i := 1; i < len(lines); i++ {
+		if lines[i] == "---" {
+			closeIdx = i
+			break
+		}
+	}
+	if closeIdx < 0 {
+		return data, false
+	}
+	i := closeIdx + 1
+	for i < len(lines) && strings.TrimSpace(lines[i]) == "" {
+		i++
+	}
+	if i >= len(lines) || lines[i] != "---" {
+		return data, false
+	}
+	end := -1
+	for k := i + 1; k < len(lines); k++ {
+		if lines[k] == "---" {
+			end = k
+			break
+		}
+	}
+	if end <= i+1 || !looksLikeFrontmatterBlock(lines[i+1:end]) {
+		return data, false
+	}
+	out := append(append([]string{}, lines[:i]...), lines[end+1:]...)
+	return []byte(strings.Join(out, "\n")), true
 }
 
 func lintFrontmatterFindings(rel string, data []byte) []lintFinding {

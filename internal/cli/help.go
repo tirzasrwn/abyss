@@ -129,11 +129,15 @@ Prints rel<TAB>tags<TAB>title; --json is an array.`,
 	"tags": `abyss tags [--json]
 
 Prints tag<TAB>count. "projects" still works with a deprecation warning.`,
-	"lint": `abyss lint [--json]
+	"lint": `abyss lint [--json] [--fix [--allow-human-write]]
 
 Audits notes for frontmatter problems (unclosed, malformed, or duplicate blocks),
 missing tags/H1, duplicate titles, single-use or too many tags, broken relative
-links, and mermaid hazards. Exits 1 when findings exist.`,
+links, and mermaid hazards. --json returns {"findings":[{rel,rule,message}],"count":N}.
+--fix commits mechanical repairs in one commit: prepends "# <title>" from
+frontmatter when H1 is missing and drops a second duplicate frontmatter block;
+manual rules remain reported. Human/ notes need --allow-human-write. Exits 1
+when remaining findings exist.`,
 	"search": `abyss search <terms...> [--tag T] [--limit N] [--json]
 
 Tab rows: rel<TAB>score<TAB>snippet. --json returns

@@ -214,6 +214,101 @@ func (s *Store) MergeTag(old, new string, w WriteOpts) ([]string, error) {
 	return rels, nil
 }
 
+// BatchEdit is one body replacement in a multi-note commit.
+type BatchEdit struct {
+	Rel       string
+	Body      []byte
+	IfUpdated time.Time
+}
+
+// UpdateMany replaces the bodies of several notes and commits them together.
+// Every note is authorized and stale-checked before any file is written; a
+// failed write or commit restores the original files and index.
+func (s *Store) UpdateMany(actor Actor, allowHuman bool, edits []BatchEdit, message string) ([]Note, error) {
+	if actor != Agent && actor != Human {
+		return nil, fmt.Errorf("%w: unknown actor %q", ErrNotAllowed, actor)
+	}
+	if len(edits) == 0 {
+		return nil, nil
+	}
+	if message == "" {
+		message = "note: update"
+	}
+	unlock, err := s.git.Lock()
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+
+	seen := make(map[string]bool, len(edits))
+	rels := make([]string, 0, len(edits))
+	plans := make([]mergePlan, 0, len(edits))
+	notes := make([]Note, 0, len(edits))
+	now := time.Now().UTC()
+	for _, e := range edits {
+		rel, err := Resolve(s.repo, e.Rel)
+		if err != nil {
+			return nil, err
+		}
+		if seen[rel] {
+			return nil, fmt.Errorf("store: duplicate batch edit for %s", rel)
+		}
+		seen[rel] = true
+		if err := authorize(actor, rel, allowHuman); err != nil {
+			return nil, err
+		}
+		n, err := s.readRel(rel)
+		if err != nil {
+			return nil, err
+		}
+		if err := staleErr(n, WriteOpts{IfUpdated: e.IfUpdated}); err != nil {
+			return nil, err
+		}
+		path := filepath.Join(s.repo, filepath.FromSlash(rel))
+		fi, err := os.Stat(path)
+		if err != nil {
+			return nil, err
+		}
+		orig, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		n.Body = e.Body
+		n.Updated = now
+		rels = append(rels, rel)
+		notes = append(notes, n)
+		plans = append(plans, mergePlan{rel: rel, note: n, orig: orig, mode: fi.Mode().Perm()})
+	}
+	indexSnapshot, err := snapshotMergeIndex(s.repo, rels)
+	if err != nil {
+		return nil, err
+	}
+	for i := range plans {
+		if err := s.write(plans[i].note); err != nil {
+			if rerr := restoreMergeFiles(s.repo, plans[:i]); rerr != nil {
+				return nil, fmt.Errorf("%w (restore failed: %v)", err, rerr)
+			}
+			return nil, err
+		}
+	}
+	if err := s.git.Commit(rels, message); err != nil {
+		ferr := restoreMergeFiles(s.repo, plans)
+		ierr := restoreMergeIndex(s.repo, rels, indexSnapshot)
+		if ferr != nil || ierr != nil {
+			var parts []string
+			if ferr != nil {
+				parts = append(parts, "files: "+ferr.Error())
+			}
+			if ierr != nil {
+				parts = append(parts, "index: "+ierr.Error())
+			}
+			return nil, fmt.Errorf("%w (restore failed: %s)", err, strings.Join(parts, "; "))
+		}
+		return nil, err
+	}
+	return notes, nil
+}
+
 func restoreMergeFiles(repo string, plans []mergePlan) error {
 	var first error
 	for _, p := range plans {
