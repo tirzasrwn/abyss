@@ -57,6 +57,10 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		printHelp(stdout, "")
 		return 0
 	}
+	if args[0] == "--version" || args[0] == "-version" {
+		fmt.Fprintf(stdout, "abyss %s\n", Version)
+		return 0
+	}
 	if args[0] == "help" {
 		if len(args) > 1 {
 			if !printHelp(stdout, args[1]) {

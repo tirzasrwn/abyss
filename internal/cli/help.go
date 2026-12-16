@@ -10,6 +10,7 @@ import (
 const globalHelp = `abyss — markdown notes in a git repo, shared by a human and an agent.
 
 Usage: abyss <command> [flags]
+       abyss --version
 
 Commands:
   init         configure the repo, remote and API key
