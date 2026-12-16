@@ -167,6 +167,7 @@ type pageData struct {
 	// Home strip pins, in pin order; TagCounts is already ordered
 	// pinned-first and capped to MaxHomeTags.
 	PinnedTags []string
+	PinnedRels []string
 	PinLimit   int
 	TagCounts  []store.TagCount
 	Page       int
@@ -228,6 +229,16 @@ type pageData struct {
 func (p pageData) HasPin(tag string) bool {
 	for _, t := range p.PinnedTags {
 		if t == tag {
+			return true
+		}
+	}
+	return false
+}
+
+// HasNotePin reports whether the note row is currently pinned.
+func (p pageData) HasNotePin(rel string) bool {
+	for _, r := range p.PinnedRels {
+		if r == rel {
 			return true
 		}
 	}
@@ -367,6 +378,9 @@ func (s *Server) renderPage(w http.ResponseWriter, r *http.Request, tmpl *templa
 func (s *Server) renderPageStatus(w http.ResponseWriter, r *http.Request, tmpl *template.Template, data pageData, status int) {
 	data.Self = r.URL.RequestURI()
 	data.Root = s.Cfg.Clone
+	if data.PinnedRels == nil {
+		data.PinnedRels = s.readNotePins()
+	}
 	at, state, errText := s.syncStatus()
 	if !at.IsZero() {
 		data.SyncAt = at.Format("2006-01-02 15:04")

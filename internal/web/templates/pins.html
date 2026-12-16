@@ -1,0 +1,6 @@
+{{define "content"}}
+<div class="tag-page-head">
+  <h1 class="page-title">Pinned notes</h1>
+</div>
+{{if .Notes}}{{template "note-list" .}}{{else}}<p class="empty">No pinned notes yet.</p>{{end}}
+{{end}}

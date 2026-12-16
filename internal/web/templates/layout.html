@@ -64,6 +64,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>
       <span class="nav-label">notes</span>
     </a>
+    <a{{if and (not .Vault) (eq .Nav "pins")}} class="active"{{end}} href="{{authorURL "/pins" .AuthorFilter}}" title="pinned notes">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a4 4 0 0 1 4 4c0 1.5-.8 2.6-1.6 3.4L15 12h3v2h-5v7l-1 1-1-1v-7H6v-2h3l.6-2.6C8.8 8.6 8 7.5 8 6a4 4 0 0 1 4-4z"/></svg>
+      <span class="nav-label">pins</span>
+    </a>
     <a{{if or (eq .Nav "tags") (and .Vault (or (eq .VaultView "tags") (eq .VaultView "tag")))}} class="active"{{end}} href="{{if .Vault}}/vault/tags{{else}}{{authorURL "/tags" .AuthorFilter}}{{end}}" title="tags">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l9 9-7 7z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>
       <span class="nav-label">tags</span>
@@ -235,10 +239,19 @@
 {{define "note-list"}}
 <ul class="notes">
 {{range .Notes}}
-  <li>
+  {{$pinned := $.HasNotePin .Rel}}
+  <li{{if $pinned}} class="pinned"{{end}}>
     <a href="{{authorURL (printf "/n/%s" .Rel) $.AuthorFilter}}">{{.Title}}</a>
     <span class="meta">{{.Author}} · {{.Updated.Format "2006-01-02 15:04"}}</span>
     {{range .Tags}}<a class="tag" href="{{authorURL (printf "/tags/%s" .) $.AuthorFilter}}">{{.}}</a> {{end}}
+    <form method="post" action="/pin-note" class="pin-form note-pin-form">
+      <input type="hidden" name="rel" value="{{.Rel}}">
+      <input type="hidden" name="action" value="{{if $pinned}}unpin{{else}}pin{{end}}">
+      <input type="hidden" name="next" value="{{$.Self}}">
+      <button type="submit" class="pin-btn" aria-pressed="{{if $pinned}}true{{else}}false{{end}}" title="{{if $pinned}}unpin note{{else}}pin note{{end}}" aria-label="{{if $pinned}}unpin note{{else}}pin note{{end}}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a4 4 0 0 1 4 4c0 1.5-.8 2.6-1.6 3.4L15 12h3v2h-5v7l-1 1-1-1v-7H6v-2h3l.6-2.6C8.8 8.6 8 7.5 8 6a4 4 0 0 1 4-4z"/></svg>
+      </button>
+    </form>
   </li>
 {{end}}
 </ul>

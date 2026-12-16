@@ -56,6 +56,7 @@ type Server struct {
 	view           *template.Template
 	tag            *template.Template
 	tags           *template.Template
+	pins           *template.Template
 	graph          *template.Template
 	search         *template.Template
 	editor         *template.Template
@@ -99,6 +100,7 @@ func New(cfg config.Config, notes Notes, repo *gitx.Repo, syncFn func(context.Co
 		view:           mustPage("view.html"),
 		tag:            mustPage("tag.html"),
 		tags:           mustPage("tags.html"),
+		pins:           mustPage("pins.html"),
 		graph:          mustPage("graph.html"),
 		search:         mustPage("search.html"),
 		editor:         mustPage("editor.html"),
@@ -160,11 +162,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /graph.json", s.handleGraphJSON)
 	mux.HandleFunc("GET /tags", s.handleTags)
 	mux.HandleFunc("GET /tags/{tag}", s.handleTag)
+	mux.HandleFunc("GET /pins", s.handlePins)
 	mux.HandleFunc("GET /new", s.handleNewForm)
 	mux.HandleFunc("POST /new", s.handleCreate)
 	mux.HandleFunc("POST /preview", s.handlePreview)
 	mux.HandleFunc("POST /sync", s.handleSync)
 	mux.HandleFunc("POST /pin", s.handlePin)
+	mux.HandleFunc("POST /pin-note", s.handlePinNote)
 	mux.HandleFunc("GET /n/{path...}", s.handleNote)
 	mux.HandleFunc("POST /n/{path...}", s.handleNotePost)
 	mux.HandleFunc("GET /files/{path...}", s.handleFiles)
