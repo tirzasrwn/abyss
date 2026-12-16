@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"time"
@@ -61,7 +62,7 @@ func cmdAppend(args []string, in io.Reader, stdout, stderr io.Writer) int {
 	ref := p.pos[0]
 	ifUpdated := loaded
 	var existing []byte
-	if ifUpdated.IsZero() || len(links) > 0 {
+	if ifUpdated.IsZero() || len(links) > 0 || section != "" {
 		cur, err := e.st.ReadActor(actor, ref)
 		if err != nil {
 			return fail(stderr, err)
@@ -70,6 +71,9 @@ func cmdAppend(args []string, in io.Reader, stdout, stderr io.Writer) int {
 			ifUpdated = cur.Updated
 		}
 		existing = cur.Body
+	}
+	if section != "" && countSectionHeadings(existing, section) > 0 {
+		return fail(stderr, fmt.Errorf("append: section %q already exists; use abyss edit %s --section %q to update it", section, ref, section))
 	}
 	body, err := readBody(p.values["file"], in)
 	if err != nil {
@@ -83,13 +87,21 @@ func cmdAppend(args []string, in io.Reader, stdout, stderr io.Writer) int {
 		body = nil
 	}
 	addition := buildAppendAddition(body, section, links, existing)
-	if _, err := e.st.Append(store.WriteOpts{
+	updated, err := e.st.Append(store.WriteOpts{
 		Actor:      actor,
 		AllowHuman: allow,
 		IfUpdated:  ifUpdated,
 		Force:      p.bools["force"],
-	}, ref, addition); err != nil {
+	}, ref, addition)
+	if err != nil {
 		return fail(stderr, err)
+	}
+	if section != "" {
+		span, err := findSectionSpan(updated.Body, section)
+		if err != nil {
+			return fail(stderr, err)
+		}
+		fmt.Fprintf(stdout, "%s\t%d-%d\n", updated.Rel, span.Start+1, span.End)
 	}
 	return 0
 }

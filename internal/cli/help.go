@@ -88,7 +88,7 @@ With --lines or --section, --body is harmless: both already print body only.`,
 Lists ATX headings outside fenced code blocks with 1-based body line numbers,
 level, and text. TSV rows: line<TAB>level<TAB>text; --json is an array of
 {"level","text","line"}.`,
-	"edit": `abyss edit <ref> [--file -] [--tag ... | --add-tag T... --rm-tag T...] [--if-updated RFC3339] [--force]
+	"edit": `abyss edit <ref> [--section "Judul"] [--file -] [--tag ... | --add-tag T... --rm-tag T...] [--if-updated RFC3339] [--force]
 
 Replaces the body. Without --if-updated only the read/write window inside the
 command is guarded; pass the updated value the agent read to catch real staleness.
@@ -96,14 +96,19 @@ The body must not start with a frontmatter block (leading --- after optional
 blank lines/BOM); horizontal rules later in the body are fine. --tag replaces
 the whole tag list and prints a warning on stderr when tags change; --add-tag
 and --rm-tag modify existing tags and cannot be combined with --tag/--tags.
-Use "abyss read <ref> --body" to get a body safe to pass back here.`,
+With --section "Judul", replaces only that uniquely named section through
+before the next same-or-higher heading; if the input does not start with a
+heading, the original heading is prepended. Prints rel<TAB>start-end for the
+changed section. Use "abyss read <ref> --body" to get a body safe to pass back here.`,
 	"append": `abyss append <ref> [--file -] [--section "Judul"] [--link VALUE]... [--source VALUE]... [--if-updated RFC3339] [--force] [--author agent|human] [--allow-human-write]
 
 Appends text to the existing body without rewriting it, inserting a blank line
-separator when needed. --section puts the addition under a new "## Judul" heading.
-Repeatable --link/--source values add bullets under a "## Lihat juga" section in
-supplied order, merged into a trailing "## Lihat juga" section when present. Rejects an empty
-addition; --force only bypasses stale checks.`,
+separator when needed. --section puts the addition under a new "## Judul" heading,
+rejects a heading title that already exists (use abyss edit --section to update),
+and prints rel<TAB>start-end for the changed section. Repeatable --link/--source
+values add bullets under a "## Lihat juga" section in supplied order, merged into
+a trailing "## Lihat juga" section when present. Rejects an empty addition;
+--force only bypasses stale checks.`,
 	"tag": `abyss tag <ref> [--set a,b] [--add x]... [--rm y]... [--json]
        abyss tag merge <old> <new> [--dry-run] [--json] [--author agent|human] [--allow-human-write]
        abyss tag suggest <ref> [--limit N] [--json]

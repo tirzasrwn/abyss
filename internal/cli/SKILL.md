@@ -149,7 +149,9 @@ printf '%s\n' "## Finding" "" "What I learned..." \
   those bullets automatically. Prefer `abyss append <ref> --file -` for
   additions: it keeps the existing body, inserts a blank line separator when
   needed, rejects empty input, and commits `note: append <rel>`.
-  `append --section "Judul"` adds a new `## Judul` heading. Pass
+  `append --section "Judul"` adds a new `## Judul` heading (duplicate title is
+  refused; update one section in place with `abyss edit <ref> --section "Judul"
+  --file -`), and both print `rel<TAB>start-end` for the changed section. Pass
   `--if-updated <updated>` when you read the note first (`--force` only
   bypasses stale checks). Merging or deleting notes is the human's decision,
   not yours. `abyss tag suggest <ref>` ranks existing tags before inventing a
@@ -182,6 +184,11 @@ abyss edit agent/2026/12/x.md --file body.md
 abyss lint   # flags unclosed/malformed/duplicate frontmatter
 ```
 
+- `abyss edit <ref> --section "Judul" --file -` replaces only that uniquely
+  named section through before the next same-or-higher heading, with guard
+  section ada dan tidak duplikat; input without its heading gets the original
+  heading prepended. It prints `rel<TAB>start-end`. `read --section "Judul"`
+  round-trips into it.
 - Recover by restoring the last good revision with
   `abyss history <ref>` + `abyss restore <ref> <rev>` (a new commit, history
   untouched), or inspect a diff with `abyss show <ref> <rev>`.

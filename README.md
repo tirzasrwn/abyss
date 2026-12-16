@@ -47,7 +47,7 @@ abyss --version
 abyss new --tag T [--tag T2] [--tags a,b] [--title T] [--author agent|human] [--file -] [--link VALUE]... [--source VALUE]... [--allow-human-write]
 abyss read <ref> [--body | --no-frontmatter] [--lines A-B | --section "Heading"]
 abyss outline <ref> [--json]
-abyss edit <ref> [--file -] [--tag ... | --add-tag T... --rm-tag T...] [--if-updated RFC3339] [--allow-human-write] [--force]
+abyss edit <ref> [--section "Judul"] [--file -] [--tag ... | --add-tag T... --rm-tag T...] [--if-updated RFC3339] [--allow-human-write] [--force]
 abyss append <ref> [--file -] [--section "Judul"] [--link VALUE]... [--source VALUE]... [--if-updated RFC3339] [--force] [--allow-human-write]
 abyss tag <ref> [--set a,b] [--add x] [--rm y] [--json]
 abyss tag suggest [<ref> | --title T [--text B | --body B]] [--limit N] [--json]
@@ -76,7 +76,7 @@ stdin when it is not a TTY. `append` adds a section without rewriting the body;
 since a cutoff. `outline` and `read --section/--lines` slice large notes by
 body line; `read --body` prints frontmatter-free body; `edit` refuses bodies
 that still start with frontmatter; `lint` checks frontmatter blocks.
-`tasks` extracts Markdown checkboxes and `task` toggles one atomically;
+`edit --section` replaces one uniquely named section and prints `rel<TAB>start-end`; `append --section` refuses an existing heading and also prints that summary range. `tasks` extracts Markdown checkboxes and `task` toggles one atomically;
 `history`/`show`/`restore` mirror the web history UI; `tag suggest` ranks
 existing tags; `backlinks` lists notes referencing a rel. `projects` and
 `--project` still work as deprecated aliases for `tags` and `--tag`.

@@ -296,12 +296,20 @@ func cmdRead(args []string, stdout, stderr io.Writer) int {
 }
 
 func cmdEdit(args []string, in io.Reader, stdout, stderr io.Writer) int {
-	p, err := parseArgs(args, []string{"tag", "tags", "project", "author", "file", "if-updated", "add-tag", "rm-tag"}, []string{"allow-human-write", "force"})
+	p, err := parseArgs(args, []string{"tag", "tags", "project", "author", "file", "if-updated", "add-tag", "rm-tag", "section"}, []string{"allow-human-write", "force"})
 	if err != nil {
 		return usage(stderr, err.Error())
 	}
 	if len(p.pos) != 1 {
 		return usage(stderr, "edit needs exactly one ref")
+	}
+	section := ""
+	hasSection := len(p.lists["section"]) > 0
+	if hasSection {
+		section = strings.TrimSpace(p.values["section"])
+		if section == "" || strings.ContainsAny(section, "\r\n") {
+			return usage(stderr, "edit: --section must be a non-empty single-line heading")
+		}
 	}
 	warnProject(p, stderr)
 	hasAdd := len(p.lists["add-tag"]) > 0
@@ -352,6 +360,15 @@ func cmdEdit(args []string, in io.Reader, stdout, stderr io.Writer) int {
 	if len(bytes.TrimSpace(body)) == 0 && !p.bools["force"] {
 		return fail(stderr, errors.New("edit: refusing to write an empty body; pass --force to clear the note"))
 	}
+	var newSpan sectionSpan
+	if hasSection {
+		newBody, span, err := replaceSection(cur.Body, section, body)
+		if err != nil {
+			return fail(stderr, fmt.Errorf("edit: %v", err))
+		}
+		body = newBody
+		newSpan = span
+	}
 	var tags []string
 	switch {
 	case hasAdd || hasRm:
@@ -387,14 +404,18 @@ func cmdEdit(args []string, in io.Reader, stdout, stderr io.Writer) int {
 			tags = canon
 		}
 	}
-	if _, err := e.st.Update(store.WriteOpts{
+	updated, err := e.st.Update(store.WriteOpts{
 		Actor:      actor,
 		AllowHuman: allow,
 		IfUpdated:  ifUpdated,
 		Force:      p.bools["force"],
 		Tags:       tags,
-	}, ref, body); err != nil {
+	}, ref, body)
+	if err != nil {
 		return fail(stderr, err)
+	}
+	if hasSection {
+		fmt.Fprintf(stdout, "%s\t%d-%d\n", updated.Rel, newSpan.Start+1, newSpan.End)
 	}
 	return 0
 }
