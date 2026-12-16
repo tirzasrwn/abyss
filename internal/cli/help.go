@@ -102,8 +102,9 @@ Prints rel<TAB>tags<TAB>title; --json is an array.`,
 Prints tag<TAB>count. "projects" still works with a deprecation warning.`,
 	"lint": `abyss lint [--json]
 
-Audits notes for missing tags/H1, duplicate titles, single-use or too many tags,
-broken relative links, and mermaid hazards. Exits 1 when findings exist.`,
+Audits notes for frontmatter problems (unclosed, malformed, or duplicate blocks),
+missing tags/H1, duplicate titles, single-use or too many tags, broken relative
+links, and mermaid hazards. Exits 1 when findings exist.`,
 	"search": `abyss search <terms...> [--tag T] [--limit N] [--json]
 
 Tab rows: rel<TAB>score<TAB>snippet. --json returns
