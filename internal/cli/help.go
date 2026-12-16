@@ -28,6 +28,9 @@ Commands:
   context      full notes for one tag
   brief        compact index: tags, summary, headings per note
   changes      notes changed since a timestamp or duration
+  history      commits touching one note, newest first
+  show         unified diff for one note at a commit
+  restore      restore a note's older version as a new commit
   tasks        extract markdown checkboxes across notes
   task         toggle one markdown checkbox by body line
   backlinks    notes whose body references a note's rel
@@ -139,6 +142,19 @@ Lists note changes since the cutoff, newest commit first. Durations accept Go
 units plus d (24h) and w (7d), relative to now. TSV rows:
 status<TAB>rel<TAB>commit<TAB>date<TAB>subject; --json is an array of
 {"status","rel","commit","date","subject"}.`,
+	"history": `abyss history <ref> [--limit N] [--json]
+
+Lists commits touching <ref>, newest first. TSV rows:
+short<TAB>date<TAB>author<TAB>subject; --json is an array of
+{"hash","short","author","date","subject"}. --limit 0 returns all.`,
+	"show": `abyss show <ref> <rev> [--json]
+
+Prints the unified diff for <rev> restricted to <ref>. --json returns
+{"rel","rev","diff"}. <rev> is a 4-40 hex commit hash or prefix.`,
+	"restore": `abyss restore <ref> <rev> [--if-updated RFC3339] [--force] [--author agent|human] [--allow-human-write]
+
+Restores <ref>'s body, tags and title from <rev> as a new commit; history is
+never rewritten. Same actor and stale guards as edit.`,
 	"tasks": `abyss tasks [--tag T] [--open | --done] [--json]
 
 Extracts Markdown checkbox lines (-, *, + with [ ] / [x]) outside fenced code
