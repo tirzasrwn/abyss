@@ -1643,6 +1643,9 @@ body:not(:has(#vault-app)):has(.list-foot) main { padding-bottom: 0; }
 }
 .icon-btn:hover { background: var(--surface0); text-decoration: none; }
 .icon-edit { color: var(--blue); }
+.icon-pin { color: var(--subtext0); }
+.icon-pin svg { fill: currentColor; stroke: none; }
+.icon-pin[aria-pressed="true"] { color: var(--lavender); }
 .icon-history { color: var(--lavender); }
 .icon-delete { color: var(--red); }
 .icon-toc { color: var(--lavender); }

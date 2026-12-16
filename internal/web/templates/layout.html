@@ -151,6 +151,15 @@
   {{end}}
   {{if and .Note (not .Editor)}}
   <div class="note-actions">
+    {{$pinned := .HasNotePin .Rel}}
+    <form method="post" action="/pin-note" class="pin-form">
+      <input type="hidden" name="rel" value="{{.Rel}}">
+      <input type="hidden" name="action" value="{{if $pinned}}unpin{{else}}pin{{end}}">
+      <input type="hidden" name="next" value="{{.Self}}">
+      <button type="submit" class="icon-btn icon-pin" aria-pressed="{{if $pinned}}true{{else}}false{{end}}" aria-label="{{if $pinned}}unpin note{{else}}pin note{{end}}" title="{{if $pinned}}unpin note{{else}}pin note{{end}}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a4 4 0 0 1 4 4c0 1.5-.8 2.6-1.6 3.4L15 12h3v2h-5v7l-1 1-1-1v-7H6v-2h3l.6-2.6C8.8 8.6 8 7.5 8 6a4 4 0 0 1 4-4z"/></svg>
+      </button>
+    </form>
     <a class="icon-btn icon-history" href="{{authorURL (printf "/n/%s/history" .Rel) .AuthorFilter}}" aria-label="note history" title="history">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
     </a>

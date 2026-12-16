@@ -244,6 +244,24 @@ func TestHomeShowsNotePinToggleState(t *testing.T) {
 	}
 }
 
+func TestNotePageHeaderShowsPinToggle(t *testing.T) {
+	s, path := pinnedServer(t, testNote("human/2026/12/a.md", "alpha", "A note", "x"))
+	if err := os.WriteFile(path, []byte(`{"tags":["alpha"],"notes":["human/2026/12/a.md"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h := s.Handler()
+	rec := do(t, h, http.MethodGet, "/n/human/2026/12/a.md", "", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{`action="/pin-note"`, `name="action" value="unpin"`, `class="icon-btn icon-pin"`, `aria-pressed="true"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("note page missing %q", want)
+		}
+	}
+}
+
 func TestNotePinKeepsTagPinsAndRejectsBadInput(t *testing.T) {
 	s, path := pinnedServer(t, testNote("human/2026/12/a.md", "alpha", "A note", "x"))
 	h := s.Handler()
