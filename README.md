@@ -42,15 +42,22 @@ log line. A config readable by others is refused.
 ## CLI
 
 ```
-abyss new --tag T [--tag T2] [--tags a,b] [--title T] [--author agent|human] [--file -] [--allow-human-write]
-abyss read <ref> [--lines A-B | --section "Heading"]
+abyss --version
+abyss new --tag T [--tag T2] [--tags a,b] [--title T] [--author agent|human] [--file -] [--link VALUE]... [--source VALUE]... [--allow-human-write]
+abyss read <ref> [--body | --no-frontmatter] [--lines A-B | --section "Heading"]
 abyss outline <ref> [--json]
-abyss edit <ref> [--file -] [--tag ...] [--if-updated RFC3339] [--allow-human-write] [--force]
-abyss append <ref> [--file -] [--if-updated RFC3339] [--force] [--allow-human-write]
+abyss edit <ref> [--file -] [--tag ... | --add-tag T... --rm-tag T...] [--if-updated RFC3339] [--allow-human-write] [--force]
+abyss append <ref> [--file -] [--section "Judul"] [--link VALUE]... [--source VALUE]... [--if-updated RFC3339] [--force] [--allow-human-write]
 abyss tag <ref> [--set a,b] [--add x] [--rm y] [--json]
+abyss tag suggest [<ref> | --title T [--text B | --body B]] [--limit N] [--json]
+abyss task <ref> --line N (--done | --open) [--if-updated RFC3339] [--force] [--allow-human-write]
+abyss history <ref> [--limit N] [--json]
+abyss show <ref> <rev> [--json]
+abyss restore <ref> <rev> [--if-updated RFC3339] [--force] [--allow-human-write]
 abyss rm <ref> [--allow-human-write]
 abyss ls [--tag T] [--author agent|human] [--json]
 abyss tags [--json]
+abyss lint [--json]
 abyss search <query...> [--tag T] [--limit N] [--json]
 abyss context <tag> [--limit N] [--json]
 abyss brief [--tag T] [--limit N] [--json] [query...]
@@ -66,9 +73,12 @@ abyss skill [--install PATH]
 stdin when it is not a TTY. `append` adds a section without rewriting the body;
 `brief` prints a compact note index for agents; `changes` lists note commits
 since a cutoff. `outline` and `read --section/--lines` slice large notes by
-body line; `tasks` extracts Markdown checkboxes; `backlinks` lists notes
-referencing a rel. `projects` and `--project` still work as deprecated aliases
-for `tags` and `--tag`.
+body line; `read --body` prints frontmatter-free body; `edit` refuses bodies
+that still start with frontmatter; `lint` checks frontmatter blocks.
+`tasks` extracts Markdown checkboxes and `task` toggles one atomically;
+`history`/`show`/`restore` mirror the web history UI; `tag suggest` ranks
+existing tags; `backlinks` lists notes referencing a rel. `projects` and
+`--project` still work as deprecated aliases for `tags` and `--tag`.
 
 ## Permissions
 
