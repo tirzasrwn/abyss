@@ -28,6 +28,7 @@ Commands:
   brief        compact index: tags, summary, headings per note
   changes      notes changed since a timestamp or duration
   tasks        extract markdown checkboxes across notes
+  task         toggle one markdown checkbox by body line
   backlinks    notes whose body references a note's rel
   related      notes related by shared tags or terms
   sync         pull --rebase, then push
@@ -51,6 +52,7 @@ Examples:
   abyss outline agent/2026/12/x.md
   abyss read agent/2026/12/x.md --section "Detail"
   abyss tasks --open --json
+  abyss task agent/2026/12/x.md --line 6 --done
   abyss backlinks agent/2026/12/x.md
   abyss context abyss
   abyss related agent/2026/12/x.md --limit 5
@@ -129,6 +131,13 @@ Extracts Markdown checkbox lines (-, *, + with [ ] / [x]) outside fenced code
 blocks across notes. Default lists all; --open or --done filters state. TSV
 rows: state<TAB>rel<TAB>line<TAB>text; --json is an array of
 {"state","rel","line","text"}.`,
+	"task": `abyss task <ref> --line N (--done | --open) [--if-updated RFC3339] [--force] [--author agent|human] [--allow-human-write]
+
+Toggles one Markdown checkbox on 1-based body line N (same numbering as
+abyss tasks), preserving indentation, bullet marker, and the rest of the line.
+The line must be a checkbox outside fenced code blocks; already in the requested
+state is a no-op without a commit. Writes through the store with the usual
+stale guard and human/ protection.`,
 	"backlinks": `abyss backlinks <ref> [--json]
 
 Lists other notes whose body contains <ref>'s repo path verbatim, sorted by rel.

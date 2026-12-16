@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"abyss/internal/store"
 )
@@ -160,5 +161,196 @@ func TestTasksCLIUsageErrors(t *testing.T) {
 		if out.Len() != 0 {
 			t.Fatalf("args %v wrote stdout %q", args, out.String())
 		}
+	}
+}
+
+func taskBody(t *testing.T, f *fixture, rel string) string {
+	t.Helper()
+	n, err := store.Parse(rel, []byte(f.read(rel)))
+	if err != nil {
+		t.Fatalf("Parse %s: %v", rel, err)
+	}
+	return string(n.Body)
+}
+
+func TestTaskCLITogglesLinePreservingFormat(t *testing.T) {
+	f := newFixture(t)
+	body := "# List\n- [ ] first  two  spaces\n  * [ ] second\n\t+ [ ] third\n- [X] upper\n- [x] lower\nplain text\n```\n- [ ] fenced\n```\n"
+	n := f.create("demo", "list", body, store.Agent, noteTime(2026, 12, 10))
+	beforeHead := gitOutLocal(t, f.repoDir, "rev-parse", "HEAD")
+
+	for _, tc := range []struct {
+		line, state string
+	}{
+		{"2", "--done"},
+		{"3", "--done"},
+		{"4", "--done"},
+		{"5", "--open"},
+		{"6", "--open"},
+	} {
+		code, out, errs := runCLI(t, nil, "task", n.Rel, "--line", tc.line, tc.state)
+		if code != 0 || out != "" {
+			t.Fatalf("line %s %s: code=%d out=%q stderr=%q", tc.line, tc.state, code, out, errs)
+		}
+	}
+
+	want := "# List\n- [x] first  two  spaces\n  * [x] second\n\t+ [x] third\n- [ ] upper\n- [ ] lower\nplain text\n```\n- [ ] fenced\n```\n"
+	if got := taskBody(t, f, n.Rel); got != want {
+		t.Fatalf("body = %q, want %q", got, want)
+	}
+	if got := gitOutLocal(t, f.repoDir, "rev-parse", "HEAD"); got == beforeHead {
+		t.Fatal("toggle did not commit")
+	}
+	if got := gitOutLocal(t, f.repoDir, "log", "-1", "--format=%s"); got != "note: update "+n.Rel+"\n" {
+		t.Fatalf("commit subject = %q", got)
+	}
+}
+
+func TestTaskCLINoOpWhenAlreadyInState(t *testing.T) {
+	f := newFixture(t)
+	n := f.create("demo", "list", "- [x] done\n- [ ] open\n", store.Agent, noteTime(2026, 12, 10))
+	before := f.read(n.Rel)
+	beforeHead := gitOutLocal(t, f.repoDir, "rev-parse", "HEAD")
+
+	for _, args := range [][]string{
+		{"task", n.Rel, "--line", "1", "--done"},
+		{"task", n.Rel, "--line", "2", "--open"},
+	} {
+		code, out, errs := runCLI(t, nil, args...)
+		if code != 0 || out != "" || errs != "" {
+			t.Fatalf("args %v: code=%d out=%q stderr=%q", args, code, out, errs)
+		}
+	}
+	if f.read(n.Rel) != before {
+		t.Fatal("no-op changed note")
+	}
+	if got := gitOutLocal(t, f.repoDir, "rev-parse", "HEAD"); got != beforeHead {
+		t.Fatalf("no-op moved HEAD: %s -> %s", beforeHead, got)
+	}
+}
+
+func TestTaskCLIRejectsBadFlagsLineAndNonCheckbox(t *testing.T) {
+	f := newFixture(t)
+	n := f.create("demo", "list", "text\n- [ ] open\n```\n- [ ] fenced\n```\n", store.Agent, noteTime(2026, 12, 10))
+	before := f.read(n.Rel)
+	beforeHead := gitOutLocal(t, f.repoDir, "rev-parse", "HEAD")
+
+	usageCases := [][]string{
+		{"task"},
+		{"task", n.Rel, "other", "--line", "2", "--done"},
+		{"task", n.Rel, "--line", "2"},
+		{"task", n.Rel, "--line", "2", "--done", "--open"},
+		{"task", n.Rel, "--done"},
+		{"task", n.Rel, "--line", "0", "--done"},
+		{"task", n.Rel, "--line", "-1", "--done"},
+		{"task", n.Rel, "--line", "abc", "--done"},
+		{"task", n.Rel, "--line", "2", "--done", "--if-updated", "nope"},
+		{"task", n.Rel, "--line", "2", "--done", "--author", "robot"},
+		{"task", n.Rel, "--line", "2", "--done", "--unknown"},
+	}
+	for _, args := range usageCases {
+		code, out, errs := runCLI(t, nil, args...)
+		if code != 2 || out != "" || errs == "" {
+			t.Fatalf("args %v: code=%d out=%q stderr=%q, want usage error 2", args, code, out, errs)
+		}
+	}
+
+	for _, line := range []string{"1", "99", "4"} {
+		code, out, errs := runCLI(t, nil, "task", n.Rel, "--line", line, "--done")
+		if code != 1 || out != "" || !strings.Contains(errs, "line") {
+			t.Fatalf("line %s: code=%d out=%q stderr=%q, want line error", line, code, out, errs)
+		}
+	}
+
+	if f.read(n.Rel) != before {
+		t.Fatal("rejected task changed note")
+	}
+	if got := gitOutLocal(t, f.repoDir, "rev-parse", "HEAD"); got != beforeHead {
+		t.Fatalf("rejected task moved HEAD: %s -> %s", beforeHead, got)
+	}
+}
+
+func TestTaskCLIStaleGuardAndForce(t *testing.T) {
+	f := newFixture(t)
+	n := f.create("demo", "list", "- [ ] open\n", store.Agent, noteTime(2020, 1, 2))
+	before := f.read(n.Rel)
+	beforeHead := gitOutLocal(t, f.repoDir, "rev-parse", "HEAD")
+	old := n.Updated.Add(-time.Hour).Format(time.RFC3339)
+
+	code, out, errs := runCLI(t, nil, "task", n.Rel, "--line", "1", "--done", "--if-updated", old)
+	if code != 1 || out != "" || !strings.Contains(errs, "changed") {
+		t.Fatalf("stale: code=%d out=%q stderr=%q", code, out, errs)
+	}
+	if f.read(n.Rel) != before {
+		t.Fatal("stale task changed note")
+	}
+	if got := gitOutLocal(t, f.repoDir, "rev-parse", "HEAD"); got != beforeHead {
+		t.Fatalf("stale task moved HEAD: %s -> %s", beforeHead, got)
+	}
+
+	code, out, errs = runCLI(t, nil, "task", n.Rel, "--line", "1", "--done", "--if-updated", old, "--force")
+	if code != 0 || out != "" {
+		t.Fatalf("force: code=%d out=%q stderr=%q", code, out, errs)
+	}
+	if got := taskBody(t, f, n.Rel); got != "- [x] open\n" {
+		t.Fatalf("body after force = %q", got)
+	}
+}
+
+func TestTaskCLIHumanProtection(t *testing.T) {
+	f := newFixture(t)
+	n := f.create("demo", "human note", "- [ ] human task\n", store.Human, noteTime(2026, 12, 10))
+	before := f.read(n.Rel)
+	beforeHead := gitOutLocal(t, f.repoDir, "rev-parse", "HEAD")
+
+	for _, args := range [][]string{
+		{"task", n.Rel, "--line", "1", "--done"},
+		{"task", n.Rel, "--line", "1", "--done", "--author", "human"},
+	} {
+		code, out, errs := runCLI(t, nil, args...)
+		if code != 1 || out != "" || !strings.Contains(errs, "--allow-human-write") {
+			t.Fatalf("args %v: code=%d out=%q stderr=%q", args, code, out, errs)
+		}
+		if f.read(n.Rel) != before {
+			t.Fatalf("args %v changed note", args)
+		}
+		if got := gitOutLocal(t, f.repoDir, "rev-parse", "HEAD"); got != beforeHead {
+			t.Fatalf("args %v moved HEAD: %s -> %s", args, beforeHead, got)
+		}
+	}
+
+	code, out, errs := runCLI(t, nil, "task", n.Rel, "--line", "1", "--done", "--allow-human-write")
+	if code != 0 || out != "" {
+		t.Fatalf("allowed: code=%d out=%q stderr=%q", code, out, errs)
+	}
+	if got := taskBody(t, f, n.Rel); got != "- [x] human task\n" {
+		t.Fatalf("body after allowed = %q", got)
+	}
+	code, out, errs = runCLI(t, nil, "task", n.Rel, "--line", "1", "--open", "--author", "human", "--allow-human-write")
+	if code != 0 || out != "" {
+		t.Fatalf("human author allowed: code=%d out=%q stderr=%q", code, out, errs)
+	}
+	if got := taskBody(t, f, n.Rel); got != "- [ ] human task\n" {
+		t.Fatalf("body after human author = %q", got)
+	}
+}
+
+func TestTaskCLIHelp(t *testing.T) {
+	code, out, _ := runCLI(t, nil, "help", "task")
+	if code != 0 {
+		t.Fatalf("help task code %d", code)
+	}
+	for _, want := range []string{"abyss task", "--line", "--done", "--open", "--if-updated", "--force", "--allow-human-write"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("task help missing %q: %q", want, out)
+		}
+	}
+	code, out, _ = runCLI(t, nil, "-h")
+	if code != 0 || !strings.Contains(out, "\n  task ") {
+		t.Fatalf("global help missing task entry: code=%d out=%q", code, out)
+	}
+	code, _, errs := runCLI(t, nil, "task")
+	if code != 2 || !strings.Contains(errs, "|task|") {
+		t.Fatalf("usage line missing task: code=%d stderr=%q", code, errs)
 	}
 }
