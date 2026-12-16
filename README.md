@@ -9,6 +9,7 @@ UI for the human, a CLI for the agent, one Go core for both.
   returns all of it.
 - Every write is committed locally. Auto sync runs only while `abyss serve` is
   running (10 minutes after the last write).
+- Pin tags and notes from the web UI; pinned notes live on `/pins`.
 
 ## Install
 

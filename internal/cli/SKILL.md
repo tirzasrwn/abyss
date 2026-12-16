@@ -8,7 +8,8 @@ description: Project memory for Abyss, a markdown note repo shared with the huma
 Abyss is a git-backed markdown note repo shared by an agent and a human. The
 agent writes under `agent/`, the human's notes live under `human/`.
 
-Notes carry one or more **tags** (frontmatter `tags:`). A tag is a canonical
+Notes carry one or more **tags** (frontmatter `tags:`). The web UI can pin tags
+and individual notes; pinned notes are listed at `/pins`. A tag is a canonical
 slug: lowercase `[a-z0-9._-]`, so `Web UI` and `web-ui` are the same tag.
 
 ## Start of a session
